@@ -12,7 +12,7 @@ import type {
   Shell,
 } from "../types";
 import { assistantCommands } from "./commands";
-import { claudeHeroes, heroFor } from "./Connections";
+import { antigravityHeroes, claudeHeroes, heroFor } from "./Connections";
 import { ACTIVITY_GROUPS, ACTIVITY_PAGE, Confirmation } from "./presentation";
 import { useAssistantSnapshots } from "./useAssistantSnapshots";
 import { useNavigationAck } from "./useNavigationAck";
@@ -87,7 +87,10 @@ export function useAssistantSettings(shell: Shell, page: Page) {
 
   const [confirming, setConfirming] = useState<Confirmation | null>(null);
 
-  const [terminalHelp, setTerminalHelp] = useState(false);
+  // Which tool's terminal help is open: "" for none.
+  const [terminalHelp, setTerminalHelp] = useState<
+    "" | "claude_code" | "antigravity"
+  >("");
 
   const [busy, setBusy] = useState(false);
   useNavigationAck(
@@ -148,6 +151,8 @@ export function useAssistantSettings(shell: Shell, page: Page) {
 
   const claudeActive = !!integration?.claude_code?.active;
 
+  const antigravityActive = !!integration?.antigravity?.active;
+
   // A switched-off tool found after install is offered once it appears.
   const found = new Set(
     (integration?.connection_alerts || [])
@@ -178,6 +183,20 @@ export function useAssistantSettings(shell: Shell, page: Page) {
             ] as [string, { tone: string; title: string }][])
           : found.has("claude_code")
             ? ([["Claude Code", offer]] as [
+                string,
+                { tone: string; title: string },
+              ][])
+            : []),
+        ...(antigravityActive
+          ? ([
+              [
+                "Antigravity",
+                antigravityHeroes[integration.antigravity!.install?.state] ||
+                  antigravityHeroes.invalid,
+              ],
+            ] as [string, { tone: string; title: string }][])
+          : found.has("antigravity")
+            ? ([["Antigravity", offer]] as [
                 string,
                 { tone: string; title: string },
               ][])
@@ -232,6 +251,7 @@ export function useAssistantSettings(shell: Shell, page: Page) {
     codexActive,
     preview,
     claudeActive,
+    antigravityActive,
     setTerminalHelp,
     busy,
     setBusy,

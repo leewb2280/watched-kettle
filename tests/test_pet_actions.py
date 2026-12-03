@@ -29,12 +29,13 @@ class PetActionsTests(unittest.TestCase):
         self.home, self.error = Mock(), Mock()
         self.opener = Mock(return_value=AppOpenResult(True))
         self.claude = Mock(return_value=AppOpenResult(True))
+        self.desktop = Mock(return_value=AppOpenResult(True))
         self.actions = PetDoubleClickActions(
             self.pet,
             self.preferences,
             self.home,
             self.error,
-            dict(codex=self.opener, claude=self.claude),
+            dict(codex=self.opener, claude=self.claude, claude_desktop=self.desktop),
         )
         self.addCleanup(self.actions.close)
 
@@ -79,12 +80,28 @@ class PetActionsTests(unittest.TestCase):
         self.error.assert_called_once_with("실행 실패")
         self.assertEqual(self.preferences.load_double_click_action(), "claude")
 
+    def test_claude_desktop_opens_only_the_app_and_failure_falls_back_to_home(self):
+        self.preferences.save_double_click_action("claude_desktop")
+        self.pet.double_click_requested.emit()
+        self.desktop.assert_called_once_with()
+        self.claude.assert_not_called()
+        self.home.assert_not_called()
+        self.desktop.return_value = AppOpenResult(False, "실행 실패")
+        self.pet.double_click_requested.emit()
+        self.home.assert_called_once_with()
+        self.error.assert_called_once_with("실행 실패")
+        self.assertEqual(self.preferences.load_double_click_action(), "claude_desktop")
+
     def test_default_launchers_are_imported_only_when_their_action_runs(self):
         actions = PetDoubleClickActions(GesturePet(), self.preferences, Mock(), Mock())
         self.addCleanup(actions.close)
         for action, target in (
             ("codex", "watched_kettle.integrations.codex_launcher.open_codex"),
             ("claude", "watched_kettle.integrations.vscode_launcher.open_vscode"),
+            (
+                "claude_desktop",
+                "watched_kettle.integrations.claude_desktop_launcher.open_claude_desktop",
+            ),
         ):
             with patch(target, return_value=AppOpenResult(True)) as launcher:
                 self.assertTrue(actions.openers[action]().opened)

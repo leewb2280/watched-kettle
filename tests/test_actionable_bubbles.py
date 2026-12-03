@@ -940,3 +940,16 @@ class CardTests(unittest.TestCase):
         rect = QRect(positions[0], QSize(296, 103))
         self.assertGreater(rect.top(), 155)
         self.assertTrue(QRect(8, 8, 304, 784).contains(rect))
+
+    def test_long_usage_notice_keeps_three_line_elision(self):
+        long_summary = (
+            "Antigravity Claude · GPT 7일 잔여 12% · 1234567890 "
+            "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ "
+            "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        )[:120]
+        self.notifications.submit(
+            NoticeRequest("system", long_summary, category="usage")
+        )
+        self.controller._render()
+        window = self.controller.visible_windows[0]
+        self.assertTrue(window.label.text().endswith("…"))

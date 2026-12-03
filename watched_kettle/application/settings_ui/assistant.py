@@ -33,7 +33,18 @@ from watched_kettle.application.settings_ui.core import (
 )
 from watched_kettle.app_preferences import USAGE_CHART_DAYS
 from watched_kettle.application.diagnostics import _safe_snapshot
-from watched_kettle.usage.models import usage_limit_groups, usage_limit_options
+from watched_kettle.preferences.models import (
+    USAGE_WIDGET_EMPHASES,
+    USAGE_WIDGET_PROVIDERS,
+    normalize_usage_widget_auto_excluded,
+    normalize_usage_widget_provider_emphasis,
+)
+from watched_kettle.usage.models import (
+    usage_duration_label,
+    usage_limit_groups,
+    usage_limit_options,
+    widget_emphasis_options,
+)
 from watched_kettle.usage.trends import current_hours, daily_series
 from watched_kettle.usage.reset_time import RESET_DISPLAYS
 from watched_kettle.usage.task_query import ORDERS
@@ -44,6 +55,142 @@ from watched_kettle.ui.project_bubble_rows import _badge_presentation
 
 # Plan key for a tool switch; hook repairs are keyed by their provider.
 TOOL_PLAN = "tool"
+# Claude Code and Antigravity report the decrease of their 5-hour limit.
+FIVE_HOURS = 300
+
+
+def device_activity(vm, limits, claude_code, antigravity, now=None):
+    """Today's tokens and limit decrease on this PC, one column per tool.
+
+    Only connected tools get a column, and a total leads once two do. Limit
+    percents of different tools cannot be added, so the total has none.
+    """
+    now = (now or datetime.now()).astimezone()
+    today = now.date()
+    columns, moments = [], []
+
+    def is_today(moment):
+        return moment is not None and moment.astimezone(now.tzinfo).date() == today
+
+    if vm.enabled:
+        codex = vm.snapshot
+        selected = next(
+            (item for item in limits if item.key == codex.selected_quota_key), None
+        )
+        window = ""
+        if selected is not None:
+            # The Codex decrease follows the widget's limit; name it.
+            duration = usage_duration_label(selected.window.window_duration_mins)
+            window = (
+                duration if selected.name == "Codex" and duration else selected.label
+            )
+        columns.append(
+            dict(
+                key="codex",
+                label="Codex",
+                tokens=codex.observed_today_tokens,
+                decrease=codex.observed_today_percent_points,
+                window=window
+                if codex.observed_today_percent_points is not None
+                else "",
+            )
+        )
+        moments.append(codex.last_sample_at)
+    for key, label, enabled, snapshot in (
+        ("claude_code", "Claude Code", vm.claude_code_enabled, claude_code),
+        (
+            "antigravity",
+            "Antigravity",
+            getattr(vm, "antigravity_enabled", False),
+            antigravity,
+        ),
+    ):
+        if not enabled or snapshot is None:
+            continue
+        tokens = next(
+            (
+                value
+                for day, value in getattr(snapshot, "daily_tokens", ())
+                if day == today
+            ),
+            None,
+        )
+        spent = (
+            (getattr(snapshot, "trend_quota", None) or {}).get("five_hour") or {}
+        ).get("spent")
+        columns.append(
+            dict(
+                key=key,
+                label=label,
+                tokens=tokens,
+                decrease=spent,
+                window=usage_duration_label(FIVE_HOURS) if spent is not None else "",
+            )
+        )
+        moments.extend(
+            record.completed_at for record in getattr(snapshot, "latest_tasks", ())
+        )
+    if len(columns) > 1:
+        values = [item["tokens"] for item in columns if item["tokens"] is not None]
+        columns.insert(
+            0,
+            dict(
+                key="total",
+                label=t("usage.device_activity_total"),
+                tokens=sum(values) if values else None,
+                decrease=None,
+                window="",
+            ),
+        )
+    return dict(
+        columns=columns,
+        last_at=max((m for m in moments if is_today(m)), default=None),
+    )
+
+
+def summary_controls(vm):
+    """One daily summary switch per connected tool, then the hour they share.
+
+    Codex counts the account; Claude Code and Antigravity count this PC.
+    """
+    group = dict(groupId="usage_notices", group=t("message.0493"))
+    switches = []
+    if vm.enabled:
+        switches.append(
+            control(
+                "quiet_summary", t("message.0482"), vm.quiet_summary_enabled, **group
+            )
+        )
+    if vm.claude_code_enabled:
+        switches.append(
+            control(
+                "daily_summary_claude_code",
+                t("usage.daily_summary_claude_code"),
+                vm.claude_code_summary_enabled,
+                **group,
+            )
+        )
+    if getattr(vm, "antigravity_enabled", False):
+        switches.append(
+            control(
+                "daily_summary_antigravity",
+                t("usage.daily_summary_antigravity"),
+                vm.antigravity_summary_enabled,
+                **group,
+            )
+        )
+    if not switches:
+        return []
+    hour = control(
+        "daily_summary_hour",
+        t("usage.daily_summary_hour"),
+        vm.summary_hour,
+        "select",
+        options=[dict(value=h, label=f"{h:02d}:00") for h in range(24)],
+        disabled=not any(item["value"] for item in switches),
+        **group,
+    )
+    return [*switches, hour]
 
 
 class AssistantSettingsAdapter:
@@ -53,6 +200,9 @@ class AssistantSettingsAdapter:
         self.plans = {}
         self.usage.snapshot_changed.connect(lambda _s: core.changed.emit("usage"))
         self.usage.claude_code_changed.connect(lambda _s: core.changed.emit("usage"))
+        antigravity_changed = getattr(self.usage, "antigravity_changed", None)
+        if antigravity_changed is not None:
+            antigravity_changed.connect(lambda _s: core.changed.emit("usage"))
         runtime.history_vm.snapshot_changed.connect(
             lambda _s: core.changed.emit("activity")
         )
@@ -74,16 +224,24 @@ class AssistantSettingsAdapter:
         # Acrylic follows the app theme; a custom color or opacity does not apply.
         acrylic = vm.widget_material == "acrylic" and acrylic_available()
         limits = usage_limit_options(vm.snapshot.buckets)
+        emphasis_options_by_provider = widget_emphasis_options(vm.snapshot.buckets)
+        provider_emphases = vm.widget_emphasis_providers
+        auto_excluded = vm.widget_auto_excluded
+        emphasis_options = [
+            dict(value=v, label=label)
+            for v, label in (
+                ("auto", t("message.0506")),
+                ("five_hour", t("message.0333")),
+                ("seven_day", t("message.0334")),
+            )
+        ]
+        if vm.widget_emphasis == "custom":
+            emphasis_options.append(
+                dict(value="custom", label=t("widget.emphasis_custom"), disabled=True)
+            )
         hotkey = vm.widget_click_through_hotkey
         controls = [
-            control(
-                "quiet_summary",
-                t("message.0482"),
-                vm.quiet_summary_enabled,
-                groupId="usage_notices",
-                group=t("message.0493"),
-                disabled=not vm.enabled,
-            ),
+            *summary_controls(vm),
             control(
                 "widget_visible",
                 t("message.0483"),
@@ -113,18 +271,10 @@ class AssistantSettingsAdapter:
                 t("message.0485"),
                 vm.widget_emphasis,
                 "select",
-                options=[
-                    dict(value=v, label=label)
-                    for v, label in (
-                        ("auto", t("message.0506")),
-                        ("five_hour", t("message.0333")),
-                        ("seven_day", t("message.0334")),
-                    )
-                ],
+                options=emphasis_options,
                 groupId="widget",
                 group=t("message.0494"),
                 disabled=hidden,
-                description=t("message.0495"),
             ),
             control(
                 "widget_reset_display",
@@ -158,7 +308,6 @@ class AssistantSettingsAdapter:
                 groupId="widget",
                 group=t("message.0494"),
                 disabled=hidden,
-                description=t("message.0496"),
             ),
             control(
                 "widget_click_through",
@@ -179,7 +328,6 @@ class AssistantSettingsAdapter:
                 ),
                 groupId="widget",
                 group=t("message.0494"),
-                description=t("click_through.hotkey_description"),
             ),
             control(
                 "widget_material",
@@ -260,10 +408,18 @@ class AssistantSettingsAdapter:
             ),
         ]
         claude_code = vm.claude_code_snapshot
+        antigravity = getattr(vm, "antigravity_snapshot", None)
+        antigravity_enabled = getattr(vm, "antigravity_enabled", False)
+        emphasis_providers: tuple[tuple[wire_types.Provider, str, bool], ...] = (
+            ("codex", "Codex", bool(vm.enabled)),
+            ("claude_code", "Claude Code", bool(vm.claude_code_enabled)),
+            ("antigravity", "Antigravity", bool(antigravity_enabled)),
+        )
         return dict(
             epoch=self.core.account_epoch,
             enabled=vm.enabled,
             claude_code_enabled=vm.claude_code_enabled,
+            antigravity_enabled=antigravity_enabled,
             any_enabled=vm.any_enabled,
             data=wire(vm.snapshot),
             limits=wire(limits),
@@ -272,11 +428,26 @@ class AssistantSettingsAdapter:
                     limits,
                     codex_enabled=vm.enabled,
                     claude_code_enabled=vm.claude_code_enabled,
+                    antigravity_enabled=antigravity_enabled,
                 )
+            ),
+            widget_emphasis_detail=dict(
+                providers=[
+                    dict(
+                        provider=provider_key,
+                        label=provider_label,
+                        enabled=provider_enabled,
+                        mode=provider_emphases.get(provider_key, "auto"),
+                        auto_excluded=list(auto_excluded.get(provider_key, ())),
+                        options=emphasis_options_by_provider.get(provider_key, []),
+                    )
+                    for provider_key, provider_label, provider_enabled in emphasis_providers
+                ]
             ),
             controls=controls,
             hours=list(vm.widget_hour_range),
-            trends=wire(self._trends(claude_code)),
+            trends=wire(self._trends(claude_code, antigravity)),
+            device_activity=wire(device_activity(vm, limits, claude_code, antigravity)),
             claude_code=dict(
                 data=wire(claude_code),
                 # Limit cards explain when the status line is not connected.
@@ -287,14 +458,25 @@ class AssistantSettingsAdapter:
             )
             if claude_code is not None
             else None,
+            antigravity=dict(
+                data=wire(antigravity),
+                status_line=(self._antigravity_status_line_snapshot() or {}).get(
+                    "state"
+                )
+                if getattr(vm, "antigravity_enabled", False)
+                else None,
+            )
+            if antigravity is not None
+            else None,
         )
 
-    def _trends(self, claude_code):
+    def _trends(self, claude_code, antigravity=None):
         """The overview charts' values for each tool (usage.trends)."""
         vm = self.usage
         days = vm.chart_days
         codex = vm.snapshot
         now = datetime.now().astimezone()
+        antigravity_enabled = getattr(vm, "antigravity_enabled", False)
         # Codex recomputes on its own refreshes; right after midnight the
         # profile can still be yesterday's and must not fill today's hours.
         return dict(
@@ -315,6 +497,14 @@ class AssistantSettingsAdapter:
                 ),
                 quota=getattr(claude_code, "trend_quota", None) or {},
                 daily=daily_series(getattr(claude_code, "daily_tokens", ()), days),
+            ),
+            antigravity=dict(
+                enabled=bool(antigravity_enabled and antigravity is not None),
+                hours=current_hours(
+                    getattr(antigravity, "trend_hours", None), now.date()
+                ),
+                quota=getattr(antigravity, "trend_quota", None) or {},
+                daily=daily_series(getattr(antigravity, "daily_tokens", ()), days),
             ),
         )
 
@@ -346,6 +536,9 @@ class AssistantSettingsAdapter:
         elif method == "usage.action" and self._provider(args) == "claude_code":
             choice(args.get("action"), ("clear",))
             vm.claude_code("clear_history")
+        elif method == "usage.action" and self._provider(args) == "antigravity":
+            choice(args.get("action"), ("clear",))
+            vm.antigravity("clear_history")
         elif method == "usage.action":
             self._usage_action(args)
         elif method == "activity.clear":
@@ -386,14 +579,27 @@ class AssistantSettingsAdapter:
         elif method == "integration.set":
             key = choice(
                 args.get("key"),
-                ("claude_code_work_minutes", "claude_code_waiting_minutes"),
+                (
+                    "claude_code_work_minutes",
+                    "claude_code_waiting_minutes",
+                    "antigravity_work_minutes",
+                    "antigravity_waiting_minutes",
+                ),
             )
-            work, waiting = self.runtime.preferences.load_claude_code_timeouts()
-            if key == "claude_code_work_minutes":
-                work = integer(args.get("value"), 1, 120)
+            if key in ("claude_code_work_minutes", "claude_code_waiting_minutes"):
+                work, waiting = self.runtime.preferences.load_claude_code_timeouts()
+                if key == "claude_code_work_minutes":
+                    work = integer(args.get("value"), 1, 120)
+                else:
+                    waiting = integer(args.get("value"), 1, 240)
+                self.runtime.set_claude_code_timeouts(work, waiting)
             else:
-                waiting = integer(args.get("value"), 1, 240)
-            self.runtime.set_claude_code_timeouts(work, waiting)
+                work, waiting = self.runtime.preferences.load_antigravity_timeouts()
+                if key == "antigravity_work_minutes":
+                    work = integer(args.get("value"), 1, 120)
+                else:
+                    waiting = integer(args.get("value"), 1, 240)
+                self.runtime.set_antigravity_timeouts(work, waiting)
             self.core._sync()
         else:
             raise CommandError("unsupported", t("message.0509"))
@@ -489,6 +695,7 @@ class AssistantSettingsAdapter:
             ),
             storage=wire(self.runtime.database.availability),
             claude_code=self._claude_code_snapshot(),
+            antigravity=self._antigravity_snapshot(),
             connection_alerts=[
                 cast(
                     wire_types.ConnectionAlert,
@@ -506,6 +713,8 @@ class AssistantSettingsAdapter:
         # Each tool's own switch lives on the connections page.
         bools = {
             "quiet_summary": vm.set_quiet_summary_enabled,
+            "daily_summary_claude_code": vm.set_claude_code_summary_enabled,
+            "daily_summary_antigravity": vm.set_antigravity_summary_enabled,
             "widget_visible": vm.set_widget_visible,
             "widget_tasks": vm.set_widget_tasks_visible,
             "widget_today": vm.set_widget_today_visible,
@@ -523,7 +732,22 @@ class AssistantSettingsAdapter:
         elif key == "widget_shape":
             vm.set_widget_shape(choice(value, ("rings", "bars", "chips")))
         elif key == "widget_emphasis":
-            vm.set_widget_emphasis(choice(value, ("auto", "five_hour", "seven_day")))
+            vm.set_widget_emphasis(choice(value, USAGE_WIDGET_EMPHASES))
+        elif key == "widget_emphasis_provider":
+            require(isinstance(value, dict))
+            provider = choice(value.get("provider"), USAGE_WIDGET_PROVIDERS)
+            raw_mode = text(value.get("mode"), 120)
+            mode = normalize_usage_widget_provider_emphasis(raw_mode, fallback="")
+            require(mode == raw_mode.casefold() or mode == raw_mode)
+            require(bool(mode))
+            excluded = None
+            if "auto_excluded" in value:
+                raw_excluded = value.get("auto_excluded")
+                require(isinstance(raw_excluded, list))
+                require(all(isinstance(item, str) for item in raw_excluded))
+                excluded = list(normalize_usage_widget_auto_excluded(raw_excluded))
+                require(len(excluded) == len(dict.fromkeys(raw_excluded)))
+            vm.set_widget_emphasis_provider(provider, mode, excluded)
         elif key == "widget_reset_display":
             vm.set_widget_reset_display(choice(value, RESET_DISPLAYS))
         elif key == "widget_material":
@@ -539,6 +763,8 @@ class AssistantSettingsAdapter:
             vm.set_widget_scale_percent(integer(value, 70, 130))
         elif key == "chart_days":
             vm.set_chart_days(choice(value, USAGE_CHART_DAYS))
+        elif key == "daily_summary_hour":
+            vm.set_summary_hour(integer(value, 0, 23))
         elif key == "widget_hours":
             require(isinstance(value, list) and len(value) == 2)
             start, end = integer(value[0], 0, 23), integer(value[1], 1, 24)
@@ -552,24 +778,28 @@ class AssistantSettingsAdapter:
         vm = self.usage
         kind = choice(args.get("kind"), ("projects", "conversations", "tasks"))
         search = text(args.get("search", ""), 200)
-        claude = self._provider(args) == "claude_code"
+        provider = self._provider(args)
+        local_source = provider in ("claude_code", "antigravity")
         orders = {
-            "projects": ("recent", "name") if claude else ("recent", "name", "custom"),
+            "projects": ("recent", "name")
+            if local_source
+            else ("recent", "name", "custom"),
             "conversations": ("recent", "top"),
             "tasks": ORDERS,
         }
         order = choice(args.get("order", "recent"), orders[kind])
         offset = integer(args.get("offset", 0), 0, 10000000)
-        if claude:
+        if local_source:
+            dispatch = vm.claude_code if provider == "claude_code" else vm.antigravity
             if kind == "tasks":
-                vm.claude_code(
+                dispatch(
                     "set_task_query",
                     search,
                     order,
                     integer(args.get("limit", 100), 100, 10000),
                 )
             else:
-                vm.claude_code(
+                dispatch(
                     "set_project_query"
                     if kind == "projects"
                     else "set_conversation_query",
@@ -593,8 +823,10 @@ class AssistantSettingsAdapter:
         vm = self.usage
         kind = choice(args.get("kind"), ("project", "conversation"))
         key = text(args.get("key"), 2048)
-        if self._provider(args) == "claude_code":
-            vm.claude_code(
+        provider = self._provider(args)
+        if provider in ("claude_code", "antigravity"):
+            dispatch = vm.claude_code if provider == "claude_code" else vm.antigravity
+            dispatch(
                 "select_usage_project"
                 if kind == "project"
                 else "select_usage_conversation",
@@ -625,10 +857,11 @@ class AssistantSettingsAdapter:
         provider = choice(
             args.get("provider", "codex"), self.runtime.active_providers()
         )
-        # Tool hooks follow the tool's switch; only the status line, an
-        # option of Claude Code, connects and disconnects on its own.
+        # Tool hooks follow the tool's switch; only status lines connect and
+        # disconnect on their own.
         require(
-            operation == "repair" or provider == "claude_code_status_line",
+            operation == "repair"
+            or provider in {"claude_code_status_line", "antigravity_status_line"},
             t("message.0480"),
             "unsupported",
         )
@@ -664,10 +897,63 @@ class AssistantSettingsAdapter:
             raise CommandError("expired", t("message.0499"))
 
     def _provider(self, args):
-        providers = ("codex",) + (
-            ("claude_code",) if self.usage.claude_code_snapshot is not None else ()
+        providers = (
+            ("codex",)
+            + (("claude_code",) if self.usage.claude_code_snapshot is not None else ())
+            + (
+                ("antigravity",)
+                if getattr(self.usage, "antigravity_snapshot", None) is not None
+                else ()
+            )
         )
         return choice(args.get("provider", "codex"), providers)
+
+    def _antigravity_snapshot(self):
+        vm = self.runtime.integrations_vm
+        if "antigravity" not in vm.providers:
+            return None
+        work, waiting = self.runtime.preferences.load_antigravity_timeouts()
+        if not getattr(self.usage, "antigravity_enabled", False):
+            return dict(
+                active=False,
+                install=dict(
+                    state="inactive",
+                    message="",
+                    installed_events=0,
+                    expected_events=0,
+                    detected=self.runtime.antigravity_detected(),
+                ),
+                work_minutes=work,
+                waiting_minutes=waiting,
+                status_line=None,
+            )
+        install = vm.install_status("antigravity")
+        return dict(
+            active=True,
+            install=dict(
+                state=install.state,
+                message=install.message,
+                installed_events=install.installed_events,
+                expected_events=install.expected_events,
+                detected=install.detected,
+            ),
+            work_minutes=work,
+            waiting_minutes=waiting,
+            status_line=self._antigravity_status_line_snapshot(),
+        )
+
+    def _antigravity_status_line_snapshot(self):
+        vm = self.runtime.integrations_vm
+        if "antigravity_status_line" not in vm.providers:
+            return None
+        status = vm.install_status("antigravity_status_line")
+        antigravity = getattr(self.usage, "antigravity_snapshot", None)
+        return dict(
+            state=status.state,
+            message=status.message,
+            has_original=status.has_original,
+            observed_at=wire(getattr(antigravity, "limits_observed_at", None)),
+        )
 
     def _claude_code_snapshot(self):
         vm = self.runtime.integrations_vm

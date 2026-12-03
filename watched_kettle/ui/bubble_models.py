@@ -6,8 +6,12 @@ from dataclasses import dataclass
 
 from watched_kettle.ui import design_tokens
 
-# Agent sources shown as a colored dot when both are in use (stage 14).
-SOURCE_MARK_TOKENS = {"codex": "source-codex", "claude_code": "source-claude-code"}
+# Agent sources shown as a colored dot when two or more are in use (stage 14).
+SOURCE_MARK_TOKENS = {
+    "codex": "source-codex",
+    "claude_code": "source-claude-code",
+    "antigravity": "source-antigravity",
+}
 
 
 @dataclass(frozen=True)
@@ -35,12 +39,17 @@ def source_display_label(value):
         "openai-codex": "codex",
         "claude": "claude_code",
         "claude-code": "claude_code",
+        "antigravity-cli": "antigravity",
+        "antigravity-ide": "antigravity",
+        "agy": "antigravity",
+        "gemini": "antigravity",
         "calendar": "schedule",
         "reminder": "schedule",
     }.get(source, source or "manual")
     return {
         "codex": "Codex",
         "claude_code": "Claude Code",
+        "antigravity": "Antigravity",
         "schedule": t("message.0205"),
         "system": t("message.0251"),
     }.get(source, source)

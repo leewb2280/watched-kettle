@@ -80,8 +80,11 @@ Item {
                     spacing: layout.px(4)
 
                     Row {
+                        id: mainRow
+                        width: parent.width
                         spacing: layout.px(6)
                         Text {
+                            id: mainValue
                             text: row.limited ? Style.valueText(row.provider.main) : ""
                             color: row.levelColor
                             font.pixelSize: layout.px(19)
@@ -90,7 +93,9 @@ Item {
                             font.weight: Font.Bold
                         }
                         Text {
-                            anchors.baseline: parent.children[0].baseline
+                            anchors.baseline: mainValue.baseline
+                            width: Math.max(0, mainRow.width - mainValue.width - mainRow.spacing)
+                            elide: Text.ElideRight
                             text: row.limited
                                 ? row.provider.main.labelRemainingText
                                   + (row.provider.main.resetText ? " · " + row.provider.main.resetText : "")

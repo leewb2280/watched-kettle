@@ -29,8 +29,9 @@ class StructuredStorageTests(unittest.TestCase):
         self.temp.cleanup()
 
     def record(self, account="account", thread="thread"):
+        # Inside the 90-day retention, or append() prunes it at once.
         return TaskUsageRecord(
-            datetime(2026, 9, 4, tzinfo=timezone.utc),
+            datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=1),
             account,
             thread,
             "done",
@@ -290,8 +291,8 @@ class StructuredStorageTests(unittest.TestCase):
 
     def test_public_release_databases_upgrade_with_a_backup(self):
         # Public 0.15.3-0.15.6 shipped schema 8; 0.13 betas, before Claude
-        # Code, schema 7. 0.15.7 and later ship the current schema.
-        for version in (7, 8):
+        # Code, schema 7; 0.15.7-0.15.12 shipped schema 9.
+        for version in (7, 8, 9):
             with self.subTest(version=version):
                 self.database_at(version)
                 self.database = DatabaseManager(self.path)

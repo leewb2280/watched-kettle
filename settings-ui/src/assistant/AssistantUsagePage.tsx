@@ -9,7 +9,14 @@ import {
 } from "lucide-react";
 import { Empty, Fields, Heading, Section, TabList } from "../components";
 import type { Control, Provider, UsageSetting } from "../types";
-import { Details, number, Pager, Segmented, time } from "./presentation";
+import {
+  Details,
+  number,
+  Pager,
+  Segmented,
+  time,
+  updated,
+} from "./presentation";
 import { QuotaGroups } from "./QuotaGroups";
 import { Trends } from "./Trends";
 import type { AssistantSettingsState } from "./useAssistantSettings";
@@ -76,6 +83,7 @@ export function AssistantUsagePage({
   // Both sources share one history row; only the wording and the clear
   // command differ.
   const remaining = h && "import_remaining" in h ? h.import_remaining : 0;
+  const activity = usage?.device_activity ?? { columns: [], last_at: null };
   const historyClear =
     source === "claude_code"
       ? {
@@ -94,20 +102,37 @@ export function AssistantUsagePage({
               }),
           },
         }
-      : {
-          status: t("message.1276"),
-          disabled:
-            !usage?.enabled || !!u?.clearing_history || !!u?.account_checking,
-          confirm: {
-            title: t("message.0727"),
-            body: t("message.0728"),
-            label: t("message.0628"),
-            run: () => call("usage.action", { action: "clear" }),
-          },
-        };
+      : source === "antigravity"
+        ? {
+            status:
+              (h?.availability?.message ?? "") +
+              (remaining ? t("message.0698", { value0: remaining }) : ""),
+            disabled: !usage?.antigravity_enabled,
+            confirm: {
+              title: t("antigravity.clear_title"),
+              body: t("antigravity.clear_body"),
+              label: t("message.0628"),
+              run: () =>
+                call("usage.action", {
+                  action: "clear",
+                  provider: "antigravity",
+                }),
+            },
+          }
+        : {
+            status: t("message.1276"),
+            disabled:
+              !usage?.enabled || !!u?.clearing_history || !!u?.account_checking,
+            confirm: {
+              title: t("message.0727"),
+              body: t("message.0728"),
+              label: t("message.0628"),
+              run: () => call("usage.action", { action: "clear" }),
+            },
+          };
   return (
     <div className="page">
-      <Heading title={t("message.0204")} subtitle={t("message.0680")}>
+      <Heading title={t("message.0204")}>
         <div className="heading-actions">
           <button
             className="button compact"
@@ -151,6 +176,7 @@ export function AssistantUsagePage({
                 />
                 <strong>Codex</strong>
                 {[
+                  u.last_updated_at ? updated(u.last_updated_at) : "",
                   u.account_email,
                   u.account_plan,
                   // A working account needs no sentence; anything else
@@ -177,13 +203,23 @@ export function AssistantUsagePage({
                 <span className="small-dot" />
                 <strong>Claude Code</strong>
                 <span>
-                  {usage!.claude_code.data?.limits_observed_at
-                    ? t("message.0684", {
-                        value0: time(
-                          usage!.claude_code.data.limits_observed_at,
-                        ),
-                      })
-                    : t("message.0685")}
+                  {updated(usage!.claude_code.data?.limits_observed_at)}
+                </span>
+              </span>
+            )}
+            {usage!.antigravity_enabled && usage!.antigravity && (
+              <span
+                className="availability-item"
+                data-state={
+                  usage!.antigravity.data?.limits_observed_at
+                    ? "available"
+                    : "checking"
+                }
+              >
+                <span className="small-dot" />
+                <strong>Antigravity</strong>
+                <span>
+                  {updated(usage!.antigravity.data?.limits_observed_at)}
                 </span>
               </span>
             )}
@@ -215,50 +251,59 @@ export function AssistantUsagePage({
             <div>
               <div className="section-heading">
                 <h2>{t("message.0662")}</h2>
-                <span>
-                  {u.last_updated_at
-                    ? t("message.0689", { value0: time(u.last_updated_at) })
-                    : ""}
-                </span>
               </div>
               <QuotaGroups usage={usage!} />
-              {usage!.enabled && (
+              {activity.columns.length > 0 && (
                 <Section
                   title={t("message.0690")}
                   note={
-                    u.last_sample_at
-                      ? t("message.0684", { value0: time(u.last_sample_at) })
+                    activity.last_at
+                      ? t("message.0684", { value0: time(activity.last_at) })
                       : t("message.0685")
                   }
                 >
-                  {[
-                    u.observed_today_tokens,
-                    u.unclassified_today_tokens,
-                    u.observed_today_percent_points,
-                  ].every((value) => typeof value !== "number") ? (
+                  {activity.columns.every(
+                    (column) =>
+                      typeof column.tokens !== "number" &&
+                      typeof column.decrease !== "number",
+                  ) ? (
                     <p className="paused-note">{t("message.0691")}</p>
                   ) : (
-                    <div className="activity-summary">
-                      {(
-                        [
-                          [t("message.0692"), u.observed_today_tokens, ""],
-                          [t("message.0693"), u.unclassified_today_tokens, ""],
-                          [
-                            t("message.0694"),
-                            u.observed_today_percent_points,
-                            "%p",
-                          ],
-                        ] as [string, number | null | undefined, string][]
-                      ).map(([label, value, unit]) => (
-                        <div key={label}>
-                          <span>{label}</span>
-                          <strong>
-                            {number(value)}
-                            {typeof value === "number" && unit && (
-                              <small>{unit}</small>
-                            )}
-                          </strong>
-                        </div>
+                    <div
+                      className="activity-summary"
+                      style={{
+                        gridTemplateColumns: `auto repeat(${activity.columns.length}, minmax(0, 1fr))`,
+                      }}
+                    >
+                      <span />
+                      {activity.columns.map((column) => (
+                        <span key={column.key} className="activity-tool">
+                          {column.label}
+                        </span>
+                      ))}
+                      <span>{t("message.0692")}</span>
+                      {activity.columns.map((column) => (
+                        <strong key={column.key}>
+                          {typeof column.tokens === "number"
+                            ? number(column.tokens)
+                            : "—"}
+                        </strong>
+                      ))}
+                      <span>{t("message.0694")}</span>
+                      {/* The total has no decrease: limits of different tools
+                          cannot be added. The limit name sits under the value. */}
+                      {activity.columns.map((column) => (
+                        <strong key={column.key}>
+                          {typeof column.decrease === "number" ? (
+                            <>
+                              {number(column.decrease)}
+                              <small>%p</small>
+                              {column.window && <em>{column.window}</em>}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </strong>
                       ))}
                     </div>
                   )}
@@ -302,7 +347,9 @@ export function AssistantUsagePage({
                 (
                   source === "claude_code"
                     ? usage!.claude_code_enabled
-                    : usage!.enabled
+                    : source === "antigravity"
+                      ? usage!.antigravity_enabled
+                      : usage!.enabled
                 )
                   ? ""
                   : "is-paused"
@@ -312,10 +359,13 @@ export function AssistantUsagePage({
                 {historySources.length > 1 && (
                   <Segmented
                     label={t("message.0697")}
-                    options={[
-                      ["codex", "Codex"],
-                      ["claude_code", "Claude Code"],
-                    ]}
+                    options={(
+                      [
+                        ["codex", "Codex"],
+                        ["claude_code", "Claude Code"],
+                        ["antigravity", "Antigravity"],
+                      ] as [string, string][]
+                    ).filter(([key]) => historySources.includes(key))}
                     value={source}
                     select={selectProvider}
                   />
@@ -330,6 +380,25 @@ export function AssistantUsagePage({
                 >
                   {t("message.0701")}
                 </button>
+                {source === "codex" && (
+                  // Codex alone keeps device records read from its local
+                  // logs (today's device activity); cleared separately.
+                  <button
+                    className="text-button danger"
+                    disabled={!usage?.enabled}
+                    onClick={() =>
+                      setConfirming({
+                        title: t("message.0723"),
+                        body: t("message.0724"),
+                        label: t("message.0628"),
+                        run: () =>
+                          call("usage.action", { action: "clear_device" }),
+                      })
+                    }
+                  >
+                    {t("message.0723")}
+                  </button>
+                )}
               </div>
               <div className="filter-row">
                 <label className="search">
@@ -555,32 +624,6 @@ export function AssistantUsagePage({
                   call("usage.set", { key, value } as UsageSetting)
                 }
               />
-              {usage!.enabled && (
-                <Section title={t("message.0720")}>
-                  <div className="setting-row">
-                    <div className="field-label">
-                      <label>{t("message.0721")}</label>
-                      <p className="field-description">{t("message.0722")}</p>
-                    </div>
-                    <button
-                      className="button danger"
-                      onClick={() =>
-                        setConfirming({
-                          title: t("message.0723"),
-                          body: t("message.0724"),
-                          label: t("message.0628"),
-                          run: () =>
-                            call("usage.action", {
-                              action: "clear_device",
-                            }),
-                        })
-                      }
-                    >
-                      {t("message.0628")}
-                    </button>
-                  </div>
-                </Section>
-              )}
             </>
           )}
         </div>

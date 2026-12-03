@@ -6,7 +6,9 @@ A VS Code panel session opens through the Claude Code extension's URI handler,
 session is never reopened elsewhere: the CLI still owns the session after a
 turn ends, and two processes would write to it. A CLI session in VS Code's
 terminal brings its folder's window forward instead. One in another terminal
-has no target, so the caller shows the activity list.
+has no target, so the caller shows the activity list. A Claude desktop app
+session brings the app forward; it has no documented link to the
+conversation, so the row says "open app" rather than "open conversation".
 
 The folder is the one the session started in: the user ran ``claude`` there,
 so it is the VS Code window the session lives in, even after the session moves
@@ -17,7 +19,6 @@ and is never stored or logged.
 from __future__ import annotations
 
 from watched_kettle.localization import t
-from watched_kettle.localization.collections import MessageId, MessageMapping
 
 import json
 import os
@@ -27,29 +28,26 @@ import subprocess
 from PySide6.QtCore import QUrl
 
 from watched_kettle.integrations.claude_code_transcript import locate_transcript
+from watched_kettle.integrations.claude_desktop_launcher import (
+    installed_claude_desktop,
+    open_claude_desktop,
+)
+from watched_kettle.integrations.launcher_links import (
+    ACTION_LABELS,
+    CWD_SCAN_BYTES,
+    OPEN_APP,
+    OPEN_FOLDER,
+    OPEN_LIST,
+    OPEN_SESSION,
+    folder_url,
+)
 from watched_kettle.integrations.vscode_launcher import installed_vscode
 from watched_kettle.integrations.windows_paths import system_program
 
 
 CLAUDE_CODE_EXTENSION = "anthropic.claude-code"
-# The first entries carry the folder the session started in. When they do not
-# fit (a very long first message), the newest folder at the end is used.
-CWD_SCAN_BYTES = 64 * 1024
 _SESSION_UUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
-# A local folder with a drive letter; network shares are not opened.
-_DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")
-
-OPEN_SESSION = "session"
-OPEN_FOLDER = "folder"
-OPEN_LIST = "list"
 CLIENT_ACTIONS = {"vscode-panel": OPEN_SESSION, "vscode-terminal": OPEN_FOLDER}
-ACTION_LABELS = MessageMapping(
-    {
-        OPEN_SESSION: MessageId("message.0077"),
-        OPEN_FOLDER: MessageId("message.0078"),
-        OPEN_LIST: MessageId("message.0079"),
-    }
-)
 
 
 # The child gets no console, so nothing it starts can attach to ours.
@@ -106,16 +104,6 @@ def session_url(session_id):
     return url
 
 
-def folder_url(cwd):
-    if not isinstance(cwd, str) or not _DRIVE_PATH.match(cwd):
-        return None
-    url = QUrl()
-    url.setScheme("vscode")
-    url.setHost("file")
-    url.setPath("/" + cwd.replace("\\", "/").rstrip("/"))
-    return url
-
-
 def transcript_cwd(session_id, config_dir=None):
     """The folder the session started in from its transcript, or None."""
     path = locate_transcript(session_id, config_dir)
@@ -147,10 +135,19 @@ def _first_cwd(lines):
 class ClaudeCodeLauncher:
     """Pick and open a Claude Code row's target from where its session runs."""
 
-    def __init__(self, opener, vscode_available=None, cwd_reader=transcript_cwd):
+    def __init__(
+        self,
+        opener,
+        vscode_available=None,
+        cwd_reader=transcript_cwd,
+        app_opener=open_claude_desktop,
+        desktop_available=None,
+    ):
         self.opener = opener
         self._vscode_available = vscode_available
         self.cwd_reader = cwd_reader
+        self.app_opener = app_opener
+        self._desktop_available = desktop_available
 
     @property
     def vscode_available(self):
@@ -158,7 +155,15 @@ class ClaudeCodeLauncher:
             self._vscode_available = installed_vscode()
         return self._vscode_available
 
+    @property
+    def desktop_available(self):
+        if self._desktop_available is None:
+            self._desktop_available = installed_claude_desktop()
+        return self._desktop_available
+
     def action(self, client):
+        if client == "desktop-app":
+            return OPEN_APP if self.desktop_available else OPEN_LIST
         action = CLIENT_ACTIONS.get(client, OPEN_LIST)
         if action == OPEN_LIST or not self.vscode_available:
             return OPEN_LIST
@@ -170,6 +175,11 @@ class ClaudeCodeLauncher:
     def open(self, session_id, client):
         """Return (opened, message); the message tells the user what happened."""
         action = self.action(client)
+        if action == OPEN_APP:
+            result = self.app_opener()
+            if getattr(result, "opened", False):
+                return True, ""
+            return False, getattr(result, "message", "")
         if action == OPEN_SESSION and self._open(session_url(session_id)):
             return True, ""
         if action in {OPEN_SESSION, OPEN_FOLDER}:

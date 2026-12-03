@@ -11,6 +11,7 @@ export const PAGE_SIZE = 100;
 export const SOURCE_CLASSES: Record<string, string> = {
   Codex: "source-codex",
   "Claude Code": "source-claude-code",
+  Antigravity: "source-antigravity",
 };
 
 export function SourceTag({ name }: { name: string }) {
@@ -51,6 +52,25 @@ export const time = (value: string | number | null | undefined) =>
         minute: "2-digit",
       })
     : t("message.0336");
+
+// "4:48 PM 갱신": the time alone today, with the date on other days.
+export const updated = (value: string | number | null | undefined) => {
+  if (!value) return t("message.0685");
+  const date = new Date(value);
+  const today = new Date();
+  const sameDay =
+    date.getFullYear() === today.getFullYear() &&
+    date.getMonth() === today.getMonth() &&
+    date.getDate() === today.getDate();
+  return t("usage.updated_at", {
+    time: sameDay
+      ? date.toLocaleTimeString(locale(), {
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : time(value),
+  });
+};
 
 export const clock = (value: string | number | null | undefined) =>
   new Date(value!).toLocaleTimeString(locale(), {
@@ -310,12 +330,10 @@ export function HourRange({
     <div className={`setting-row hour-range ${disabled ? "is-disabled" : ""}`}>
       <div className="field-label">
         <label>{t("message.0892")}</label>
-        {message ? (
+        {message && (
           <p className="field-description danger" role="alert">
             {message}
           </p>
-        ) : (
-          <p className="field-description">{t("message.0893")}</p>
         )}
       </div>
       <div
@@ -351,8 +369,10 @@ export const WAITING_MINUTES = [10, 15, 30, 60, 120, 240];
 export const minuteOptions = (choices: number[], current: number) =>
   [...new Set([...choices, current])].sort((a, b) => a - b);
 
-export const TERMINAL_KEYBINDING = {
-  key: "ctrl+shift+'",
+// A VS Code keybinding that opens a CLI in a new terminal tab of the right
+// editor group, with the Python project's venv turned on first.
+const terminalKeybinding = (key: string, command: string, name: string) => ({
+  key,
   command: "runCommands",
   args: {
     commands: [
@@ -366,9 +386,9 @@ export const TERMINAL_KEYBINDING = {
             args: [
               "-NoLogo",
               "-Command",
-              "if ($env:VSCODE_PYTHON_PWSH_ACTIVATE) { Invoke-Expression $env:VSCODE_PYTHON_PWSH_ACTIVATE }; claude",
+              `if ($env:VSCODE_PYTHON_PWSH_ACTIVATE) { Invoke-Expression $env:VSCODE_PYTHON_PWSH_ACTIVATE }; ${command}`,
             ],
-            name: "Claude Code",
+            name,
           },
           location: { viewColumn: -1 },
         },
@@ -376,7 +396,19 @@ export const TERMINAL_KEYBINDING = {
       "workbench.action.lockEditorGroup",
     ],
   },
-};
+});
+
+export const TERMINAL_KEYBINDING = terminalKeybinding(
+  "ctrl+shift+'",
+  "claude",
+  "Claude Code",
+);
+// A different key, so both can sit in the same keybindings.json.
+export const ANTIGRAVITY_KEYBINDING = terminalKeybinding(
+  "ctrl+alt+'",
+  "agy",
+  "Antigravity",
+);
 
 export type Confirmation = {
   title: string;

@@ -370,6 +370,11 @@ class LimitPolicyTests(unittest.TestCase):
 
         self.assertEqual(len(crossed), 1)
         self.assertIn("Claude Code 5시간 잔여 28%", crossed[0].message)
+        self.assertEqual(crossed[0].urgency, "normal")
+        reached = threshold_notices(self.sample(92), self.sample(100), NOW)
+        self.assertEqual(len(reached), 1)
+        self.assertIn("Claude Code 5시간 사용량 한도 도달", reached[0].message)
+        self.assertEqual(reached[0].urgency, "high")
         self.assertEqual(threshold_notices(self.sample(72), self.sample(75), NOW), ())
         self.assertEqual(threshold_notices(None, self.sample(95), NOW), ())
         new_window = threshold_notices(

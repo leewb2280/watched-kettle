@@ -229,8 +229,8 @@ CODEX_WINDOWS = {300: "five_hour", 10080: "seven_day"}
 def codex_quota_trend(samples, local_day, local_timezone, now, limit_id="codex"):
     """Remaining-percent lines for one Codex limit's 5-hour and 7-day windows.
 
-    The service passes the main limit (models.main_codex_limit_id); others,
-    such as a reserve, are left out of the chart.
+    The service passes the limit the widget emphasizes, or the main limit
+    (models.main_codex_limit_id) before limits arrive; others are left out.
     """
     groups: dict[str, list[tuple]] = {"five_hour": [], "seven_day": []}
     for sample in samples:

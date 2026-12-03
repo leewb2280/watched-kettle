@@ -1,17 +1,21 @@
+import { useState } from "react";
 import { t } from "../../localization.cjs";
 import { Empty, Fields, Heading, Section } from "../components";
 import type { Control, UsageSetting } from "../types";
 import { HourRange } from "./presentation";
 import type { AssistantSettingsState } from "./useAssistantSettings";
+import { WidgetEmphasisDialog } from "./WidgetEmphasisDialog";
 import { WidgetPreview } from "./WidgetPreview";
 export function AssistantWidgetPage({
   usage,
   call,
   widgetVisible,
 }: Pick<AssistantSettingsState, "usage" | "call" | "widgetVisible">) {
+  const [emphasisOpen, setEmphasisOpen] = useState(false);
+
   return (
     <div className="page">
-      <Heading title={t("message.0494")} subtitle={t("message.0729")} />
+      <Heading title={t("message.0494")} />
       {!usage ? (
         <Empty>{t("message.0730")}</Empty>
       ) : (
@@ -24,6 +28,18 @@ export function AssistantWidgetPage({
             change={(key, value) =>
               call("usage.set", { key, value } as UsageSetting)
             }
+            fieldLeading={{
+              widget_emphasis: usage!.widget_emphasis_detail ? (
+                <button
+                  type="button"
+                  className="button compact"
+                  disabled={!widgetVisible}
+                  onClick={() => setEmphasisOpen(true)}
+                >
+                  {t("widget.emphasis_detail_button")}
+                </button>
+              ) : undefined,
+            }}
             groupFooters={{
               widget: (
                 <span className="footer-actions">
@@ -89,6 +105,18 @@ export function AssistantWidgetPage({
               </button>
             </div>
           </Section>
+          {emphasisOpen && usage!.widget_emphasis_detail && (
+            <WidgetEmphasisDialog
+              detail={usage!.widget_emphasis_detail}
+              change={(value) =>
+                call("usage.set", {
+                  key: "widget_emphasis_provider",
+                  value,
+                } as UsageSetting)
+              }
+              close={() => setEmphasisOpen(false)}
+            />
+          )}
         </>
       )}
     </div>

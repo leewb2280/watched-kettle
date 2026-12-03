@@ -369,14 +369,7 @@ export function App() {
           {shell ? (
             <div className={page === "home" ? "page home-page" : undefined}>
               {page === "home" && (
-                <Heading
-                  title={t("message.0590")}
-                  subtitle={
-                    assistant
-                      ? t("home.subtitle_assistant")
-                      : t("home.subtitle")
-                  }
-                />
+                <Heading title={t("message.0590")} />
               )}
               <CorePages shell={shell} page={page} />
               {assistant && (

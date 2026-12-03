@@ -9,7 +9,11 @@ tool that is not named keeps both.
 
 from __future__ import annotations
 
-TOOL_FLAGS = {"--codex": "codex", "--claude-code": "claude_code"}
+TOOL_FLAGS = {
+    "--codex": "codex",
+    "--claude-code": "claude_code",
+    "--antigravity": "antigravity",
+}
 
 
 def parse_tool_choices(arguments):
@@ -26,6 +30,12 @@ def parse_tool_choices(arguments):
 
 
 def default_installers():
+    from watched_kettle.integrations.antigravity_install import (
+        AntigravityHookInstaller,
+    )
+    from watched_kettle.integrations.antigravity_status_line_install import (
+        AntigravityStatusLineInstaller,
+    )
     from watched_kettle.integrations.claude_code_install import (
         ClaudeCodeHookInstaller,
     )
@@ -38,6 +48,8 @@ def default_installers():
         "codex": CodexHookInstaller(),
         "claude_code": ClaudeCodeHookInstaller(),
         "claude_code_status_line": ClaudeCodeStatusLineInstaller(),
+        "antigravity": AntigravityHookInstaller(),
+        "antigravity_status_line": AntigravityStatusLineInstaller(),
     }
 
 

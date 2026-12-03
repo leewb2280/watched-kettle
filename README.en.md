@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[Roadmap (Korean)](ROADMAP.md) · [0.15.12 release notes](docs/release-notes/v0.15.12.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
+[Roadmap (Korean)](ROADMAP.md) · [0.15.13 release notes](docs/release-notes/v0.15.13.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
 
 **A desktop pet that keeps you posted on your coding agents**
 
@@ -12,7 +12,7 @@
 
 Windows 10 or later · 64-bit · Korean and English UI · Beta
 
-While Codex and Claude Code work, a small pet on your desktop shows their status.
+While Codex, Claude Code, and Antigravity work, a small pet on your desktop shows their status.
 See completed tasks and requests for your attention in speech bubbles, and check your remaining usage limits in a widget.
 You can also use the pet on its own, without connecting an agent.
 
@@ -26,8 +26,8 @@ You can also use the pet on its own, without connecting an agent.
 
 > A watched pot never boils — let the pet do the watching.
 
-> **Unofficial project.** Watched Kettle is not made or endorsed by, or affiliated with, OpenAI or Anthropic.
-> Codex is an OpenAI product; Claude Code is an Anthropic product.
+> **Unofficial project.** Watched Kettle is not made or endorsed by, or affiliated with, OpenAI, Anthropic, or Google.
+> Codex is an OpenAI product; Claude Code is an Anthropic product; Antigravity is a Google product.
 
 ## Quick start
 
@@ -35,11 +35,11 @@ You can also use the pet on its own, without connecting an agent.
    `WatchedKettle-<version>-public-unsigned-setup.exe` and its matching `.exe.sha256` file.
    Verify the SHA-256 as described below, then run the installer.
 2. **Choose an edition:** Select **Pet only** (`펫만`) for a desktop companion, or **Pet + assistant** (`펫 + 비서`) for task status and usage information too.
-3. **Choose your tools:** For Pet + assistant, select the Codex and/or Claude Code tools you use on this PC.
+3. **Choose your tools:** For Pet + assistant, select the Codex and/or Claude Code tools you use on this PC (Antigravity is turned on under **Connections & diagnostics** after installation).
    Install and sign in to those tools separately first.
 4. **Launch and check:** Start Watched Kettle, right-click the pet, and open **Settings** (`설정`).
    In the assistant edition, open **Connections & diagnostics** (`연결·진단`), check each selected tool, and click **Check connection** (`연결 점검`).
-   **Restart any Claude Code sessions that were already open**, then run a new task to check the status display.
+   **Restart any Claude Code or Antigravity sessions that were already open**, then run a new task to check the status display.
 
 The app installs for the current user without administrator privileges. The installer and uninstaller offer Korean and English;
 the app also supports both languages. Choose a language in App settings and restart.
@@ -77,7 +77,7 @@ Both editions use one installer. The **Pet only** edition does not include the a
 | Desktop pet, settings, Windows startup | ✅ | ✅ |
 | Task status, project bubbles, notifications | – | ✅ |
 | Usage widget, notification history | – | ✅ |
-| Codex / Claude Code hooks | Not installed | Choose separately for each tool |
+| Codex / Claude Code / Antigravity hooks | Not installed | Choose separately for each tool |
 
 Connecting a tool adds only this app's hooks (entries that report task status) to that tool's user settings.
 Disconnecting, changing editions, or uninstalling removes only the managed entries, preserving other hooks and settings.
@@ -88,7 +88,7 @@ Disconnecting, changing editions, or uninstalling removes only the managed entri
 
 Pet + assistant shows working, needs attention, completed, and failed states through the pet's animation and project speech bubbles.
 Review past notifications on the **Notification history** page, or pause notifications while you focus.
-When using both tools, navy dots identify Codex and orange dots identify Claude Code.
+When using more than one tool, navy dots identify Codex, orange dots identify Claude Code, and teal dots identify Antigravity.
 
 See [supported environments below](#supported-environments) for what happens when you click a conversation title.
 Display timing and controls are covered in [project bubbles](docs/user-guide.en.md#project-bubbles).
@@ -96,8 +96,8 @@ Display timing and controls are covered in [project bubbles](docs/user-guide.en.
 ### Check remaining usage limits
 
 In Pet + assistant, the widget and **Usage** (`사용량`) page show remaining limits, reset times, and today's hourly activity.
-**Claude Code limit collection is off by default.** In **Connections & diagnostics** (`연결·진단`), turn on **Claude Code enabled** (`Claude Code 사용`) and then **Collect Claude Code limits** (`한도 가져오기`).
-It updates when you use Claude Code in a terminal; using only the VS Code extension panel does not update it.
+Turn on a tool (**Claude Code enabled** or **Antigravity enabled**) and its limit-fetching switch under **Connections & diagnostics** (`연결·진단`) to receive limits through `statusLine`:
+Claude Code limits update from terminal sessions (using only the VS Code extension panel does not update them), and Antigravity limits update from Antigravity CLI sessions.
 
 <img src="docs/public/images/settings-usage.en.png" alt="The Usage overview in settings showing remaining Codex limits and reset times as cards" width="720">
 
@@ -111,7 +111,7 @@ The pet follows your pointer with its gaze, performs idle actions, and can optio
 Adjust its size, opacity, shadow, and always-on-top setting, or add your own pet.
 The app remembers your last pet and its position, restoring it to a safe location if your monitor arrangement changes.
 It also includes a tray menu, Windows startup, and duplicate-instance prevention.
-Double-clicking the pet opens the settings home; you can switch this to **Open Codex** or **Open Claude Code (VS Code)**.
+Double-clicking the pet opens the settings home; you can switch this to **Open VS Code**, **Open Codex**, **Open Claude Code**, or **Open Antigravity**.
 When the pet or widget covers another window, **lock** it so clicks pass through to the window behind, and toggle the lock with a global shortcut of your choice.
 Besides PNG/WebP images, pets can be imported from a pet ZIP or folder, a CodexPetDB or Pets Codex install command, or pets installed in Codex.
 The **About** page shows the version, what's new in it, and open-source licenses.
@@ -135,8 +135,12 @@ Multi-selection shows progress and partial failures and can stop the remaining i
 | Claude Code — VS Code extension panel | Attempts to open that conversation in the panel; actual click behavior remains unverified |
 | Claude Code — VS Code integrated terminal | Brings forward the VS Code window for that folder, without selecting a specific terminal tab |
 | Claude Code — other terminals | Opens Watched Kettle's activity list |
+| Claude Code — Claude desktop app | Brings forward the Claude app, without going to that conversation; actual click behavior remains unverified |
+| Antigravity — VS Code integrated terminal | Brings forward the VS Code window for that folder |
+| Antigravity — app or IDE | Brings forward or starts the Antigravity app |
+| Antigravity — plain CLI terminal | Opens Watched Kettle's activity list |
 
-Support for the Claude desktop app, other IDEs, and `claude -p` has not been verified.
+For the Claude desktop app only hook runs have been observed; support for other IDEs and `claude -p` has not been verified.
 See [support scope](docs/support-scope.en.md) and
 [Claude Code support](docs/support-claude-code.en.md) for environments and verification history.
 The pet keeps running if an integration fails.
@@ -176,12 +180,12 @@ and applies them the next time the app starts; when the full installer is needed
 You can also run a newer installer directly to upgrade.
 
 Uninstall through Windows Installed apps. Choose to keep data (the default), delete history only, or delete all app data.
-The uninstaller removes this app's integration entries without deleting Codex or Claude Code conversations.
+The uninstaller removes this app's integration entries without deleting Codex, Claude Code, or Antigravity conversations.
 [Updates](docs/user-guide.en.md#updates) · [Uninstalling and data](docs/user-guide.en.md#uninstalling-and-data)
 
 ## Data and privacy
 
-This app has no server of its own and stores its data on this PC. Task status and history come from local Codex and Claude Code data.
+This app has no server of its own and stores its data on this PC. Task status and history come from local Codex, Claude Code, and Antigravity data.
 Account and task identifiers are stored as hashes. Prompts, responses, commands, tool output, file paths, and email addresses
 are not written to the usage database or logs.
 

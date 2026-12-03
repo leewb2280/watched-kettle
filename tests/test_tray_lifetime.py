@@ -162,10 +162,10 @@ class TrayLifetimeTests(unittest.TestCase):
             self.tray.refresh()
             self.flush()
             if i % 1000 == 999:
-                # 28 fixed actions include the hidden connection and Claude
-                # Code usage lines and the separators around the home and
-                # usage entries.
-                self.assertEqual(self.counts(), (7, 28, 0, 0))
+                # 29 fixed actions include the hidden connection, Claude Code
+                # and Antigravity usage lines and the separators around the home
+                # and usage entries.
+                self.assertEqual(self.counts(), (7, 29, 0, 0))
             if i == 4999:
                 warm = _resources().get("private_bytes")
         final = _resources().get("private_bytes")

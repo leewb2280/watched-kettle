@@ -15,13 +15,32 @@ def _open_claude():
     return open_vscode()
 
 
+def _open_claude_desktop():
+    from watched_kettle.integrations.claude_desktop_launcher import (
+        open_claude_desktop,
+    )
+
+    return open_claude_desktop()
+
+
+def _open_antigravity():
+    from watched_kettle.integrations.antigravity_launcher import open_antigravity
+
+    return open_antigravity()
+
+
 class PetDoubleClickActions:
     def __init__(self, pet, preferences, open_home, show_error, openers=None):
         self.pet = pet
         self.preferences = preferences
         self.open_home = open_home
         self.show_error = show_error
-        self.openers = dict(codex=_open_codex, claude=_open_claude)
+        self.openers = dict(
+            codex=_open_codex,
+            claude=_open_claude,
+            claude_desktop=_open_claude_desktop,
+            antigravity=_open_antigravity,
+        )
         self.openers.update(openers or {})
         self.closed = False
         pet.double_click_requested.connect(self.execute)

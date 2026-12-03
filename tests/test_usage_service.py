@@ -14,7 +14,7 @@ from watched_kettle.app_preferences import ApplicationPreferences
 from watched_kettle.storage.usage_repository import VolatileUsageRepository
 from watched_kettle.usage.service import CodexUsageService
 from watched_kettle.usage.turn_log import TurnUsageEvidence
-from watched_kettle.usage.models import TaskUsageRecord
+from watched_kettle.usage.models import TaskUsageRecord, parse_reset_credits
 from watched_kettle.usage.identifiers import hash_identifier
 from tests.test_pet_preferences import FakeSettings
 
@@ -261,6 +261,59 @@ class UsageServiceTests(unittest.TestCase):
 
         self.assertEqual(self.service.snapshot.reset_credit_count, 0)
 
+    def test_reset_credit_details_survive_count_only_reads_while_count_holds(self):
+        credit = {
+            "id": "opaque-backend-id",
+            "resetType": "codexRateLimits",
+            "status": "available",
+            "grantedAt": 1_793_569_989,
+            "expiresAt": 1_796_161_989,
+            "title": "Full reset\n(Weekly + 5 hr)",
+            "description": "One free reset.",
+        }
+        self.service._handle_limits(
+            {"rateLimitResetCredits": {"availableCount": 1, "credits": [credit]}},
+            sparse=True,
+        )
+        details = self.service.snapshot.reset_credits
+        self.assertEqual(len(details), 1)
+        self.assertEqual(details[0].title, "Full reset (Weekly + 5 hr)")
+        self.assertEqual(details[0].status, "available")
+        self.assertEqual(details[0].expires_at.timestamp(), 1_796_161_989)
+        self.assertNotIn("opaque-backend-id", repr(details))
+
+        # Background reads skip the detail lookup: the list stays while the
+        # count matches, and is dropped once the count says it is stale.
+        self.service._handle_limits(
+            {"rateLimitResetCredits": {"availableCount": 1, "credits": None}},
+            sparse=True,
+        )
+        self.assertEqual(self.service.snapshot.reset_credits, details)
+        self.service._handle_limits(
+            {"rateLimitResetCredits": {"availableCount": 0, "credits": None}},
+            sparse=True,
+        )
+        self.assertEqual(self.service.snapshot.reset_credit_count, 0)
+        self.assertIsNone(self.service.snapshot.reset_credits)
+
+    def test_reset_credits_sort_by_expiry_and_reject_bad_values(self):
+        count, credits = parse_reset_credits(
+            {
+                "availableCount": "2",
+                "credits": [
+                    {"status": "surprise", "expiresAt": None, "title": 5},
+                    {"status": "redeemed", "expiresAt": 1_796_161_989},
+                    "not a credit",
+                ],
+            }
+        )
+        self.assertEqual(count, 2)
+        self.assertEqual([credit.status for credit in credits], ["redeemed", "unknown"])
+        self.assertIsNone(credits[1].expires_at)
+        self.assertEqual(credits[1].title, "")
+        self.assertEqual(parse_reset_credits({"availableCount": -1}), (None, None))
+        self.assertEqual(parse_reset_credits(None), (None, None))
+
     def test_thresholds_are_silent_initially_and_deduplicated_per_reset(self):
         notices = []
         self.service.assistant_notice_ready.connect(notices.append)
@@ -327,6 +380,68 @@ class UsageServiceTests(unittest.TestCase):
         )
         self.assertEqual(len(notices), 3)
         self.assertIn("잔여 29%", notices[-1]["message"])
+
+        self.client.notification_received.emit(
+            "account/rateLimits/updated",
+            {
+                "rateLimitsByLimitId": {
+                    "codex": {
+                        "limitName": "Codex",
+                        "primary": {
+                            "usedPercent": 40,
+                            "windowDurationMins": 300,
+                            "resetsAt": 1900000000,
+                        },
+                        "secondary": {
+                            "usedPercent": 40,
+                            "windowDurationMins": 10080,
+                            "resetsAt": 1900000000,
+                        },
+                    },
+                    "base_model_inference": {
+                        "limitName": "GPT reserve",
+                        "primary": {
+                            "usedPercent": 50,
+                            "windowDurationMins": 10080,
+                            "resetsAt": 1900000000,
+                        },
+                    },
+                }
+            },
+        )
+        self.client.notification_received.emit(
+            "account/rateLimits/updated",
+            {
+                "rateLimitsByLimitId": {
+                    "codex": {
+                        "limitName": "Codex",
+                        "primary": {
+                            "usedPercent": 70.6,
+                            "windowDurationMins": 300,
+                            "resetsAt": 1900000000,
+                        },
+                        "secondary": {
+                            "usedPercent": 92.4,
+                            "windowDurationMins": 10080,
+                            "resetsAt": 1900000000,
+                        },
+                    },
+                    "base_model_inference": {
+                        "limitName": "GPT reserve",
+                        "primary": {
+                            "usedPercent": 100,
+                            "windowDurationMins": 10080,
+                            "resetsAt": 1900000000,
+                        },
+                    },
+                }
+            },
+        )
+        recent = [item["message"] for item in notices[3:]]
+        self.assertTrue(any("Codex 5시간 잔여 29%" in m for m in recent))
+        self.assertFalse(any("29.4" in m for m in recent))
+        self.assertTrue(any("Codex 7일 잔여 8%" in m for m in recent))
+        self.assertIn("Codex · GPT reserve 7일 사용량 한도 도달", recent[-1])
 
     def test_prompt_and_done_are_enriched_from_matching_local_turn(self):
         self._ready_and_account()

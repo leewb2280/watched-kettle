@@ -18,6 +18,7 @@ from watched_kettle.usage.models import (
     subtract_thread_usage,
     usage_limit_options,
     usage_limit_groups,
+    widget_emphasis_options,
     UsageWindow,
 )
 
@@ -194,6 +195,93 @@ class UsageModelTests(unittest.TestCase):
         self.assertEqual(
             labels,
             ["Codex · 5시간 한도 · 기본 구간", "Codex · 5시간 한도 · 추가 구간"],
+        )
+
+    def test_widget_emphasis_options_merge_baselines_with_observed_buckets(self):
+        buckets = (
+            RateLimitBucket(
+                "codex",
+                limit_name="Codex",
+                primary=UsageWindow(window_duration_mins=300),
+                secondary=UsageWindow(window_duration_mins=10080),
+            ),
+            RateLimitBucket(
+                "codex-spark",
+                limit_name="Codex Spark",
+                primary=UsageWindow(window_duration_mins=300),
+            ),
+            RateLimitBucket(
+                "antigravity:gemini",
+                limit_name="Gemini Model",
+                primary=UsageWindow(window_duration_mins=300),
+                secondary=UsageWindow(window_duration_mins=10080),
+            ),
+            RateLimitBucket(
+                "antigravity:argon",
+                limit_name="Gemini 4 Argon",
+                secondary=UsageWindow(window_duration_mins=10080),
+            ),
+        )
+        by_provider = widget_emphasis_options(buckets)
+        self.assertEqual(
+            [(o["key"], o["label"], o["observed"]) for o in by_provider["codex"]],
+            [
+                ("codex|primary", "Codex (5시간 한도)", True),
+                ("codex|secondary", "Codex (7일 한도)", True),
+                ("codex-spark|primary", "Codex Spark (5시간 한도)", True),
+            ],
+        )
+        self.assertEqual(
+            [(o["key"], o["observed"]) for o in by_provider["claude_code"]],
+            [("claude_code|primary", False), ("claude_code|secondary", False)],
+        )
+        self.assertEqual(
+            [(o["key"], o["observed"]) for o in by_provider["antigravity"]],
+            [
+                ("antigravity:gemini|primary", True),
+                ("antigravity:gemini|secondary", True),
+                ("antigravity:argon|secondary", True),
+            ],
+        )
+
+    def test_antigravity_widget_emphasis_minimal_baseline_and_dynamic_groups(self):
+        unobserved = widget_emphasis_options(())["antigravity"]
+        self.assertEqual(
+            [(o["key"], o["observed"]) for o in unobserved],
+            [
+                ("antigravity:gemini|primary", False),
+                ("antigravity:gemini|secondary", False),
+            ],
+        )
+
+        dynamic = widget_emphasis_options(
+            (
+                RateLimitBucket(
+                    "antigravity:neon",
+                    limit_name="Neon",
+                    primary=UsageWindow(window_duration_mins=300),
+                ),
+                RateLimitBucket(
+                    "antigravity:gemini_pro",
+                    limit_name="Gemini Pro",
+                    secondary=UsageWindow(window_duration_mins=10080),
+                ),
+                RateLimitBucket(
+                    "antigravity:claude_gpt",
+                    limit_name="Claude · GPT",
+                    secondary=UsageWindow(window_duration_mins=10080),
+                ),
+            )
+        )["antigravity"]
+        self.assertEqual(
+            [(o["key"], o["label"], o["observed"]) for o in dynamic],
+            [
+                ("antigravity:gemini|primary", "Gemini Model (5시간 한도)", False),
+                ("antigravity:gemini|secondary", "Gemini Model (7일 한도)", False),
+                ("antigravity:neon|primary", "Neon (5시간 한도)", True),
+                ("antigravity:gemini_pro|secondary", "Gemini Pro (7일 한도)", True),
+                ("antigravity:claude_gpt|secondary", "Claude · GPT (7일 한도)", True),
+            ],
         )
 
     def test_hourly_activity_uses_only_continuous_same_day_samples(self):

@@ -5,6 +5,7 @@ readiness/relaunch helpers and CurStepChanged body come from the product .iss.
 No product AppId, user data, hooks or running app are used.
 """
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -293,3 +294,182 @@ class InstallerLifecycleTests(unittest.TestCase):
         self.assertEqual(code, 10)
         self.assertEqual(launches, [])
         self.assertEqual((root / "app/runtime/fixture-version.txt").read_text(), "new")
+
+
+HOOK_PROBE = r"""
+function BoolText(Value: Boolean): String;
+begin
+  if Value then Result := '1' else Result := '0';
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  SaveStringToFile(ExpandConstant('{param:OUT}'),
+    'found=' + BoolText(AntigravityFound()) +
+    ' antigravity=' + BoolText(AntigravityManagedHookPresent()) +
+    ' any=' + BoolText(AnyManagedHookPresent()), False);
+  Result := False;
+end;
+"""
+
+
+def hook_probe_source():
+    """The product's tool-folder and managed-hook detection, run on its own."""
+    source = INSTALLER.read_text(encoding="utf-8")
+    messages = source.split("[CustomMessages]", 1)[1].split("[Files]", 1)[0]
+    detection = source.split("function CodexHome(): String;", 1)[1].split(
+        "// For wording only", 1
+    )[0]
+    return (
+        HEADER
+        + "\n[CustomMessages]\n"
+        + messages
+        + "\n[Code]\nfunction CodexHome(): String;"
+        + detection
+        + HOOK_PROBE
+    )
+
+
+@unittest.skipUnless(
+    sys.platform == "win32" and ISCC.is_file(), "requires Windows and Inno Setup"
+)
+class InstallerHookDetectionTests(unittest.TestCase):
+    """Uninstall runs the cleanup helper only when it sees a managed hook."""
+
+    @classmethod
+    def setUpClass(cls):
+        base = ROOT / "build/installer-lifecycle-tests"
+        base.mkdir(parents=True, exist_ok=True)
+        cls.temp = tempfile.TemporaryDirectory(dir=base)
+        cls.root = Path(cls.temp.name)
+        script = cls.root / "probe.iss"
+        script.write_text(hook_probe_source(), encoding="utf-8")
+        compiled = subprocess.run(
+            [
+                str(ISCC),
+                f"/DOutputRoot={cls.root}",
+                f"/DFixtureId=probe-{os.getpid()}",
+                str(script),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if compiled.returncode != 0:
+            raise AssertionError(compiled.stdout + compiled.stderr)
+        cls.setup = cls.root / "fixture-setup.exe"
+        cls.counter = 0
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def probe(self, files=(), folders=(), gemini_setting=None):
+        type(self).counter += 1
+        case = self.root / f"case-{self.counter}"
+        homes = {name: case / name for name in ("codex", "claude", "gemini")}
+        for home in homes.values():
+            home.mkdir(parents=True)
+        for folder in folders:
+            (homes["gemini"] / folder).mkdir(parents=True)
+        for relative, text in files:
+            path = homes["gemini"] / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        env = {
+            **os.environ,
+            "CODEX_HOME": str(homes["codex"]),
+            "CLAUDE_CONFIG_DIR": str(homes["claude"]),
+            "GEMINI_CONFIG_DIR": str(homes["gemini"]),
+        }
+        if gemini_setting is not None:
+            # Relative to a fake profile folder, as the app reads it.
+            env["USERPROFILE"] = str(case)
+            env["GEMINI_CONFIG_DIR"] = gemini_setting
+        out = case / "probe.txt"
+        subprocess.run(
+            [str(self.setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", f"/OUT={out}"],
+            env=env,
+            timeout=25,
+        )
+        return out.read_text(encoding="ascii")
+
+    def test_no_antigravity_means_nothing_to_clean(self):
+        self.assertEqual(self.probe(), "found=0 antigravity=0 any=0")
+
+    def test_antigravity_folder_is_found_without_a_hook(self):
+        self.assertEqual(
+            self.probe(folders=["antigravity-cli"]), "found=1 antigravity=0 any=0"
+        )
+
+    def test_managed_antigravity_hook_alone_needs_the_cleanup_helper(self):
+        hooks = '{"watched-kettle-stop": {"command": "x --managed-id watched-kettle-managed-v1"}}'
+        self.assertEqual(
+            self.probe(files=[("config/hooks.json", hooks)]),
+            "found=1 antigravity=1 any=1",
+        )
+
+    def test_managed_status_line_alone_needs_the_cleanup_helper(self):
+        settings = (
+            '{"statusLine": {"command": "x --managed-id watched-kettle-managed-v1"}}'
+        )
+        self.assertEqual(
+            self.probe(files=[("antigravity-cli/settings.json", settings)]),
+            "found=1 antigravity=1 any=1",
+        )
+
+    def test_user_hooks_without_the_marker_are_not_ours(self):
+        self.assertEqual(
+            self.probe(files=[("config/hooks.json", '{"mine": {"command": "y"}}')]),
+            "found=1 antigravity=0 any=0",
+        )
+
+    def test_encoded_commands_from_a_spaced_install_path_are_ours(self):
+        # A path that needs quoting hides the marker in -EncodedCommand.
+        from watched_kettle.integrations.antigravity_install import (
+            build_managed_commands,
+        )
+        from watched_kettle.integrations.antigravity_status_line_install import (
+            build_antigravity_status_line_command,
+        )
+
+        executable = "C:/Program Files/Watched Kettle/WatchedKettleHookBridge.exe"
+        commands = build_managed_commands(executable=executable)
+        status_line = build_antigravity_status_line_command(executable=executable)
+        for command in (*commands.values(), status_line):
+            self.assertIn("-EncodedCommand", command)
+            self.assertNotIn("watched-kettle-managed-v1", command)
+        hooks = json.dumps(
+            {
+                "watched-kettle": {
+                    event: [{"type": "command", "command": command}]
+                    for event, command in commands.items()
+                }
+            },
+            indent=2,
+        )
+        settings = json.dumps(
+            {"statusLine": {"type": "command", "command": status_line}}, indent=2
+        )
+        for relative, text in (
+            ("config/hooks.json", hooks),
+            ("antigravity-cli/settings.json", settings),
+        ):
+            with self.subTest(relative=relative):
+                self.assertEqual(
+                    self.probe(folders=["brain"], files=[(relative, text)]),
+                    "found=1 antigravity=1 any=1",
+                )
+
+    def test_config_dir_is_trimmed_and_home_expanded_like_the_app(self):
+        settings = (
+            '{"statusLine": {"command": "--managed-id watched-kettle-managed-v1"}}'
+        )
+        self.assertEqual(
+            self.probe(
+                files=[("antigravity-cli/settings.json", settings)],
+                gemini_setting="  ~/gemini  ",
+            ),
+            "found=1 antigravity=1 any=1",
+        )

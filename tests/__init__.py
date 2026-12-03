@@ -16,4 +16,5 @@ os.environ["LOCALAPPDATA"] = ISOLATED_LOCAL_APP_DATA
 # Claude Code transcripts, settings and account file live here instead of the
 # developer's ~/.claude (stage 13 reads transcripts for task history).
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(ISOLATED_LOCAL_APP_DATA, "claude")
+os.environ["GEMINI_CONFIG_DIR"] = os.path.join(ISOLATED_LOCAL_APP_DATA, "gemini")
 atexit.register(shutil.rmtree, ISOLATED_LOCAL_APP_DATA, ignore_errors=True)

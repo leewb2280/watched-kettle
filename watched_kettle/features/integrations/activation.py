@@ -16,8 +16,12 @@ from watched_kettle.localization import t
 
 from dataclasses import dataclass
 
-TOOLS = ("codex", "claude_code")
-TOOL_LABELS = {"codex": "Codex", "claude_code": "Claude Code"}
+TOOLS = ("codex", "claude_code", "antigravity")
+TOOL_LABELS = {
+    "codex": "Codex",
+    "claude_code": "Claude Code",
+    "antigravity": "Antigravity",
+}
 # Settings key of the one-time move from the separate hook and usage switches.
 ACTIVATION_MIGRATION_KEY = "internal/toolActivation"
 # Install states that mean this app's hooks are (partly) in the user's file.
@@ -81,9 +85,13 @@ class ActivationResult:
 
 def _blocked_message(tool, enabled, provider):
     if provider == "claude_code_status_line":
-        if enabled:
-            return t("message.0450")
-        return t("message.0447")
+        return t("message.0450") if enabled else t("message.0447")
+    if provider == "antigravity_status_line":
+        return (
+            t("antigravity.status_line_enable_failed")
+            if enabled
+            else t("antigravity.status_line_disable_failed")
+        )
     label = TOOL_LABELS[tool]
     if enabled:
         return t("message.0448", value0=label)
@@ -97,6 +105,8 @@ def tool_providers(tool, enabled):
     if tool == "claude_code":
         # The status line brings the limits; it can still be turned off alone.
         return ("claude_code", "claude_code_status_line")
+    if tool == "antigravity":
+        return ("antigravity", "antigravity_status_line")
     raise KeyError(tool)
 
 
@@ -110,6 +120,7 @@ class ToolActivation:
         self.switches = switches or {
             "codex": preferences.save_usage_enabled,
             "claude_code": preferences.save_claude_code_usage_enabled,
+            "antigravity": preferences.save_antigravity_usage_enabled,
         }
 
     def installer(self, provider):

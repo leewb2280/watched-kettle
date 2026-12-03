@@ -667,6 +667,72 @@ class AccountRefreshTests(unittest.TestCase):
         self.assertEqual(self.service.snapshot.selected_quota_key, "default|primary")
         self.assertEqual(self.service.snapshot.quota_last_sample_at, now)
 
+    def test_overview_limit_line_follows_the_widget_limit(self):
+        from watched_kettle.usage.models import (
+            QuotaUsageSample,
+            RateLimitBucket,
+            UsageWindow,
+        )
+
+        self.ready()
+        now = self.fixture.now
+        account = hash_identifier("a")
+        reset = now + timedelta(hours=5)
+        self.service._publish(
+            buckets=(
+                RateLimitBucket("default", primary=UsageWindow(10, 90, 300, reset)),
+                RateLimitBucket(
+                    "other", limit_name="other", primary=UsageWindow(40, 60, 300, reset)
+                ),
+            )
+        )
+        self.service.repository.append_server_quota_samples(
+            account,
+            tuple(
+                QuotaUsageSample(
+                    account,
+                    "other",
+                    "other",
+                    "primary",
+                    now + timedelta(minutes=minute),
+                    used,
+                    300,
+                    reset,
+                )
+                for minute, used in ((1, 30), (2, 40))
+            ),
+        )
+        self.service.set_selected_limit_key("other|primary")
+        line = self.service.snapshot.trend_quota["five_hour"]
+        self.assertEqual((line["now_remaining"], line["spent"]), (60.0, 10.0))
+        self.service.set_selected_limit_key("default|primary")
+        self.assertNotEqual(
+            self.service.snapshot.trend_quota["five_hour"]["now_remaining"], 60.0
+        )
+
+    def test_auto_emphasis_charts_the_limit_the_widget_shows(self):
+        from watched_kettle.usage.models import RateLimitBucket, UsageWindow
+
+        self.ready()
+        reset = self.fixture.now + timedelta(hours=5)
+        self.service._publish(
+            buckets=(
+                RateLimitBucket("codex", primary=UsageWindow(40, 60, 300, reset)),
+                RateLimitBucket(
+                    "other",
+                    limit_name="other",
+                    secondary=UsageWindow(90, 10, 10080, reset + timedelta(days=6)),
+                ),
+            )
+        )
+        # The widget's auto mode shows the lowest remaining, not the shortest.
+        self.service.set_selected_limit_key("", "auto", ())
+        self.assertEqual(self.service.snapshot.selected_quota_key, "other|secondary")
+        self.service.set_selected_limit_key("", "auto", ("other|secondary",))
+        self.assertEqual(self.service.snapshot.selected_quota_key, "codex|primary")
+        self.service.set_selected_limit_key("codex|primary")
+        self.assertEqual(self.service.snapshot.selected_quota_key, "codex|primary")
+
     def test_change_mid_probe_discards_result_and_rechecks(self):
         first = self.probes[-1]
         self.monitor.auth_path.write_text("fixture-change", encoding="utf-8")

@@ -25,7 +25,11 @@ function valueColor(theme, provider) {
 }
 
 function sourceColor(theme, key) {
-    return key === "claude_code" ? theme.source_claude_code : theme.source_codex
+    if (key === "claude_code")
+        return theme.source_claude_code
+    if (key === "antigravity")
+        return theme.source_antigravity
+    return theme.source_codex
 }
 
 // One short line for a provider that has no limit to draw.

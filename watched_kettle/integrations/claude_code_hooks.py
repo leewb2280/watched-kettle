@@ -52,13 +52,17 @@ _TIMESTAMPED = frozenset(
 def claude_code_client(environ):
     """Where the session runs, from the environment Claude Code gives hooks.
 
-    The VS Code panel reports ``claude-vscode``; the CLI reports ``cli`` with
-    ``TERM_PROGRAM=vscode`` inside VS Code's terminal. Anything else (``claude
-    -p``, unknown values) is None so the app falls back to the activity list.
+    The VS Code panel reports ``claude-vscode`` and the Claude desktop app
+    ``claude-desktop`` (seen in its transcripts' ``entrypoint``, 2026-11-18);
+    the CLI reports ``cli`` with ``TERM_PROGRAM=vscode`` inside VS Code's
+    terminal. Anything else (``claude -p``, unknown values) is None so the app
+    falls back to the activity list.
     """
     entrypoint = environ.get("CLAUDE_CODE_ENTRYPOINT")
     if entrypoint == "claude-vscode":
         return "vscode-panel"
+    if entrypoint == "claude-desktop":
+        return "desktop-app"
     if entrypoint == "cli":
         return (
             "vscode-terminal" if environ.get("TERM_PROGRAM") == "vscode" else "terminal"

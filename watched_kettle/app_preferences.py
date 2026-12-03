@@ -6,6 +6,8 @@ from watched_kettle.preferences.hotkeys import format_hotkey
 
 
 from watched_kettle.preferences.models import (
+    DEFAULT_SUMMARY_HOUR as DEFAULT_SUMMARY_HOUR,
+    normalize_summary_hour as normalize_summary_hour,
     BUBBLE_SCALE_MIN as BUBBLE_SCALE_MIN,
     BUBBLE_SCALE_MAX as BUBBLE_SCALE_MAX,
     BUBBLE_SCALE_STEP as BUBBLE_SCALE_STEP,
@@ -56,6 +58,10 @@ CLAUDE_CODE_TIMEOUT_FIELDS = (
     ("claude_code/work_timeout_minutes", 10, 1, 120),
     ("claude_code/waiting_timeout_minutes", 30, 1, 240),
 )
+ANTIGRAVITY_TIMEOUT_FIELDS = (
+    ("antigravity/work_timeout_minutes", 10, 1, 120),
+    ("antigravity/waiting_timeout_minutes", 30, 1, 240),
+)
 
 
 def _bounded_int(value, default, low, high):
@@ -77,7 +83,14 @@ PET_ANIMATION_SPEED_MIN = 50
 PET_ANIMATION_SPEED_MAX = 200
 
 
-DOUBLE_CLICK_ACTIONS = ("settings_home", "codex", "claude", "wave_only")
+DOUBLE_CLICK_ACTIONS = (
+    "settings_home",
+    "codex",
+    "claude",
+    "claude_desktop",
+    "antigravity",
+    "wave_only",
+)
 
 
 class ApplicationPreferences:
@@ -198,6 +211,25 @@ class ApplicationPreferences:
     def save_claude_code_usage_enabled(self, enabled):
         self.settings.setValue("usage/claude_code_enabled", bool(enabled))
 
+    def load_antigravity_usage_enabled(self):
+        return self.settings.value("usage/antigravity_enabled", False, type=bool)
+
+    def save_antigravity_usage_enabled(self, enabled):
+        self.settings.setValue("usage/antigravity_enabled", bool(enabled))
+
+    def load_antigravity_timeouts(self):
+        """Return (work, waiting) inactivity minutes for Antigravity sessions."""
+        return tuple(
+            _bounded_int(self.settings.value(key, default), default, low, high)
+            for key, default, low, high in ANTIGRAVITY_TIMEOUT_FIELDS
+        )
+
+    def save_antigravity_timeouts(self, work_minutes, waiting_minutes):
+        for (key, _default, low, high), value in zip(
+            ANTIGRAVITY_TIMEOUT_FIELDS, (work_minutes, waiting_minutes)
+        ):
+            self.settings.setValue(key, max(low, min(high, int(value))))
+
     def load_usage_project_order(self, account):
         value = self.settings.value(f"usage/projects/{account}", "") if account else ""
         try:
@@ -239,6 +271,32 @@ class ApplicationPreferences:
             "usage/quietSummaryEnabled",
             bool(enabled),
         )
+
+    def _load_tool_summary_enabled(self, key):
+        # Follows the Codex summary switch until chosen on its own.
+        if self.settings.value(key, None) is None:
+            return self.load_usage_quiet_summary_enabled()
+        return self.settings.value(key, True, type=bool)
+
+    def load_usage_daily_summary_claude_code_enabled(self):
+        return self._load_tool_summary_enabled("usage/dailySummaryClaudeCode")
+
+    def save_usage_daily_summary_claude_code_enabled(self, enabled):
+        self.settings.setValue("usage/dailySummaryClaudeCode", bool(enabled))
+
+    def load_usage_daily_summary_antigravity_enabled(self):
+        return self._load_tool_summary_enabled("usage/dailySummaryAntigravity")
+
+    def save_usage_daily_summary_antigravity_enabled(self, enabled):
+        self.settings.setValue("usage/dailySummaryAntigravity", bool(enabled))
+
+    def load_usage_daily_summary_hour(self):
+        return normalize_summary_hour(
+            self.settings.value("usage/dailySummaryHour", DEFAULT_SUMMARY_HOUR)
+        )
+
+    def save_usage_daily_summary_hour(self, hour):
+        self.settings.setValue("usage/dailySummaryHour", normalize_summary_hour(hour))
 
     def load_usage_threshold_markers(self):
         value = self.settings.value("usage/thresholdMarkers", "[]")
@@ -436,6 +494,21 @@ class ApplicationPreferences:
 
     def save_usage_widget_emphasis(self, value):
         return self.widget.save_usage_widget_emphasis(value)
+
+    def load_usage_widget_emphasis_providers(self):
+        return self.widget.load_usage_widget_emphasis_providers()
+
+    def save_usage_widget_emphasis_provider(self, provider, value):
+        return self.widget.save_usage_widget_emphasis_provider(provider, value)
+
+    def load_usage_widget_auto_excluded(self):
+        return self.widget.load_usage_widget_auto_excluded()
+
+    def save_usage_widget_auto_excluded(self, provider, excluded):
+        return self.widget.save_usage_widget_auto_excluded(provider, excluded)
+
+    def reset_usage_widget_emphasis_details(self):
+        return self.widget.reset_usage_widget_emphasis_details()
 
     def load_usage_widget_reset_display(self):
         return self.widget.load_usage_widget_reset_display()

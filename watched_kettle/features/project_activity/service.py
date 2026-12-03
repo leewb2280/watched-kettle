@@ -71,14 +71,23 @@ _UNIDENTIFIED_REQUEST_ID = ""
 ATTENTION_STATES = frozenset({"permission", "waiting", "failed"})
 RECENT_PROGRESS_LIMIT = 20
 RECENT_ATTENTION_LIMIT = 50
-# Claude Code sessions share this service with Codex threads. The prefix keeps
-# their keys apart and tells navigation that no Codex deep link exists.
+# Claude Code and Antigravity sessions share this service with Codex threads.
+# The prefix keeps their keys apart and tells navigation which launcher to use.
 CLAUDE_CODE_THREAD_PREFIX = "claude_code:"
+ANTIGRAVITY_THREAD_PREFIX = "antigravity:"
 DEFAULT_TITLES = MessageMapping(
-    {"codex": MessageId("message.0467"), "claude_code": MessageId("message.0025")}
+    {
+        "codex": MessageId("message.0467"),
+        "claude_code": MessageId("message.0025"),
+        "antigravity": MessageId("antigravity.default_title"),
+    }
 )
 DEFAULT_PROJECT_LABELS = MessageMapping(
-    {"codex": MessageId("message.0441"), "claude_code": MessageId("message.0026")}
+    {
+        "codex": MessageId("message.0441"),
+        "claude_code": MessageId("message.0026"),
+        "antigravity": MessageId("antigravity.default_project"),
+    }
 )
 LABELS = MessageMapping(
     {
@@ -119,11 +128,12 @@ def safe_label(value, fallback):
 
 def thread_source(thread_id):
     """Return the agent source that owns a conversation key."""
-    return (
-        "claude_code"
-        if str(thread_id or "").startswith(CLAUDE_CODE_THREAD_PREFIX)
-        else "codex"
-    )
+    text = str(thread_id or "")
+    if text.startswith(CLAUDE_CODE_THREAD_PREFIX):
+        return "claude_code"
+    if text.startswith(ANTIGRAVITY_THREAD_PREFIX):
+        return "antigravity"
+    return "codex"
 
 
 def conversation_title(value):
@@ -299,7 +309,10 @@ def row_status_label(row):
         return t("status.time_wait")
     if getattr(row, "planning", False) and _working(row):
         return t("status.planning")
-    if getattr(row, "source", "codex") == "codex" and row.state == "failed":
+    if (
+        getattr(row, "source", "codex") in {"codex", "antigravity"}
+        and row.state == "failed"
+    ):
         reason = getattr(row, "outcome_reason", "unknown")
         if reason == "usage_limit" and (clock := _resume_text(row)):
             return t("status.usage_limit_resume", time=clock)
@@ -314,7 +327,7 @@ def row_status_tooltip(row):
     """Explain a failure reason, a wait or background work; "" if none."""
     if row.state == "done" and getattr(row, "background_count", 0):
         return t("message.0297")
-    if getattr(row, "source", "codex") != "codex":
+    if getattr(row, "source", "codex") not in {"codex", "antigravity"}:
         return ""
     if row.state == "failed":
         reason = getattr(row, "outcome_reason", "unknown")
@@ -494,20 +507,31 @@ class ProjectActivityService(QObject):
 
     def set_claude_code_title(self, session_id, title):
         """Show a Claude Code session's title; never logged or persisted."""
-        thread = CLAUDE_CODE_THREAD_PREFIX + str(session_id or "")
+        self._set_local_title(
+            CLAUDE_CODE_THREAD_PREFIX, "claude_code", session_id, title
+        )
+
+    def set_antigravity_title(self, session_id, title):
+        """Show an Antigravity session's title; never logged or persisted."""
+        self._set_local_title(
+            ANTIGRAVITY_THREAD_PREFIX, "antigravity", session_id, title
+        )
+
+    def _set_local_title(self, prefix, source, session_id, title):
+        thread = prefix + str(session_id or "")
         title = conversation_title(title)
         self._claude_code_titles[thread] = title
         self._claude_code_titles.move_to_end(thread)
         while len(self._claude_code_titles) > 512:
             self._claude_code_titles.popitem(last=False)
         old = self.metadata.get(thread)
-        if old is not None and old.source == "claude_code" and old.title != title:
+        if old is not None and old.source == source and old.title != title:
             self.metadata[thread] = replace(old, title=title)
             self._diagnose_current(thread, "title_updated")
             self.changed.emit()
 
     def claude_code_client(self, thread_id):
-        """Where a Claude Code session runs, or "" when no hook said so."""
+        """Where a Claude Code or Antigravity session runs, or "" when unknown."""
         return self._claude_code_clients.get(str(thread_id or ""), "")
 
     def set_inactivity_limit(self, source, limit):
@@ -623,9 +647,19 @@ class ProjectActivityService(QObject):
         keep_keys(self._seen, lambda item: item[0])
         keep_keys(self._retired, lambda item: item[0])
         keep_keys(self._stored_closures, lambda item: item[0])
-        claude_prefixes = ("project:claude_code:", "unassigned:claude_code")
+        non_codex_prefixes = {
+            "claude_code": ("project:claude_code:", "unassigned:claude_code"),
+            "antigravity": ("project:antigravity:", "unassigned:antigravity"),
+        }
+        all_non_codex = (
+            *non_codex_prefixes["claude_code"],
+            *non_codex_prefixes["antigravity"],
+        )
         for key in tuple(self._project_order):
-            if key.startswith(claude_prefixes) == (source == "claude_code"):
+            if source in non_codex_prefixes:
+                if key.startswith(non_codex_prefixes[source]):
+                    del self._project_order[key]
+            elif not key.startswith(all_non_codex):
                 del self._project_order[key]
         self.changed.emit()
 
@@ -690,8 +724,6 @@ class ProjectActivityService(QObject):
 
     def effective_scope(self, thread, incoming="unknown"):
         """Identity evidence is independent of names and project assignment."""
-        if thread_source(thread) != "codex":
-            return normalize_agent_scope(incoming) if incoming != "unknown" else "main"
         known = self._confirmed_scopes.get(thread, "unknown")
         incoming = normalize_agent_scope(incoming)
         metadata = self.metadata.get(thread)
@@ -699,6 +731,8 @@ class ProjectActivityService(QObject):
             return "internal"
         if "subagent" in {known, incoming} or (metadata and metadata.parent_thread_id):
             return "subagent"
+        if thread_source(thread) != "codex":
+            return "main"
         return "main" if "main" in {known, incoming} else "unknown"
 
     def _confirm_scope(self, thread, incoming):
@@ -823,10 +857,18 @@ class ProjectActivityService(QObject):
         # on their own. Its card never decides whether the pet sees an event,
         # except compaction: /compact between turns sends no Stop, so it may
         # only extend a turn the card has open.
-        if isinstance(payload, dict) and payload.get("source") == "claude_code":
+        if isinstance(payload, dict) and payload.get("source") in {
+            "claude_code",
+            "antigravity",
+        }:
             if not is_compaction(payload):
                 return True
-            thread = CLAUDE_CODE_THREAD_PREFIX + str(payload.get("session_id") or "")
+            prefix = (
+                CLAUDE_CODE_THREAD_PREFIX
+                if payload.get("source") == "claude_code"
+                else ANTIGRAVITY_THREAD_PREFIX
+            )
+            thread = prefix + str(payload.get("session_id") or "")
             return accepted and thread in self.activities
         return accepted
 
@@ -940,13 +982,21 @@ class ProjectActivityService(QObject):
 
     @staticmethod
     def _source_payload(payload):
-        """Give Claude Code sessions keys that cannot collide with Codex."""
-        if payload.get("source") != "claude_code":
+        """Give Claude Code and Antigravity sessions keys that cannot collide with Codex."""
+        source = payload.get("source")
+        prefix = (
+            CLAUDE_CODE_THREAD_PREFIX
+            if source == "claude_code"
+            else ANTIGRAVITY_THREAD_PREFIX
+            if source == "antigravity"
+            else ""
+        )
+        if not prefix:
             return payload
         payload = dict(payload)
         for key in ("session_id", "parent_session_id"):
             if payload.get(key):
-                payload[key] = CLAUDE_CODE_THREAD_PREFIX + str(payload[key])
+                payload[key] = prefix + str(payload[key])
         return payload
 
     def _observe(self, payload):
@@ -957,21 +1007,36 @@ class ProjectActivityService(QObject):
             return self._observe_turn_mode(payload)
         if is_compaction(payload):
             return self._observe_compaction(payload)
-        if payload.get("source") == "codex" and payload.get("event") == "heartbeat":
+        if (
+            payload.get("source") in {"codex", "antigravity"}
+            and payload.get("event") == "heartbeat"
+        ):
             return self._observe_heartbeat(payload)
         decision = build_decision(payload)
-        if decision is None or decision.source not in {"codex", "claude_code"}:
+        if decision is None or decision.source not in {
+            "codex",
+            "claude_code",
+            "antigravity",
+        }:
             return True
         thread = str(payload.get("thread_id") or payload.get("session_id") or "default")
         turn = str(payload.get("turn_id") or "")
+        parent = str(
+            payload.get("parent_thread_id") or payload.get("parent_session_id") or ""
+        )
+        if parent == thread:
+            parent = ""
+        incoming_scope = (
+            "subagent"
+            if parent and decision.agent_scope != "internal"
+            else decision.agent_scope
+        )
         decision = replace(
-            decision, agent_scope=self.effective_scope(thread, decision.agent_scope)
+            decision, agent_scope=self.effective_scope(thread, incoming_scope)
         )
         event = decision.event
         current = self.activities.get(thread)
-        if self._blocked_child(
-            thread, turn, str(payload.get("parent_session_id") or "")
-        ):
+        if self._blocked_child(thread, turn, parent):
             return self._reject_event("blocked_parent_result")
         stamp = self._valid_stamp(payload.get("collected_at"))
         starts = event in {"prompt", "task_start"}
@@ -1073,7 +1138,8 @@ class ProjectActivityService(QObject):
         if not active:
             if starts:
                 if (
-                    not turn
+                    decision.source != "antigravity"
+                    and not turn
                     and thread in self._closed_threads
                     and (not stamp or stamp <= self._closed_threads[thread])
                 ):
@@ -1161,6 +1227,7 @@ class ProjectActivityService(QObject):
             if not current.turn_id and turn:
                 current.turn_id = turn
                 self._forget_other_stored_closures(thread, turn)
+                self._record_parent_link(thread, parent)
                 self._confirm_scope(thread, decision.agent_scope)
                 self._revise(current)
                 for key in tuple(self._tool_turns):
@@ -1169,7 +1236,9 @@ class ProjectActivityService(QObject):
                 self.changed.emit()
                 return False
             if current.turn_id and (not turn or turn == current.turn_id):
-                if self._confirm_scope(thread, decision.agent_scope):
+                parent_changed = self._record_parent_link(thread, parent)
+                scope_changed = self._confirm_scope(thread, decision.agent_scope)
+                if parent_changed or scope_changed:
                     self.changed.emit()
                 return False
         clears_unidentified = bool(
@@ -1179,7 +1248,7 @@ class ProjectActivityService(QObject):
             and stamp > current.unidentified_permission_at
         )
         tool_kind = payload.get("tool_kind")
-        if decision.source != "codex" or tool_kind not in (
+        if decision.source not in {"codex", "antigravity"} or tool_kind not in (
             "subagent_wait",
             "time_wait",
         ):
@@ -1225,22 +1294,19 @@ class ProjectActivityService(QObject):
         if ((starts and turn) or resumed_stored) and thread in self._blocked_parents:
             self._block_descendants(thread)
             self._blocked_parents.pop(thread, None)
-        parent = str(
-            payload.get("parent_thread_id") or payload.get("parent_session_id") or ""
-        )
         if thread not in self.metadata or parent:
             old = self.metadata.get(thread, ThreadMetadata(thread))
             self.metadata[thread] = replace(
                 old, parent_thread_id=parent or old.parent_thread_id
             )
-        if decision.source == "claude_code":
+        if decision.source in {"claude_code", "antigravity"}:
             # A subagent's card is its parent's; the parent may not have
             # reported yet when the app starts mid-session.
-            for key in filter(None, (thread, parent)):
-                self._remember_claude_code_project(key, payload)
+            for session_key in filter(None, (thread, parent)):
+                self._remember_local_project(session_key, payload, decision.source)
                 if payload.get("client"):
-                    self._claude_code_clients[key] = str(payload["client"])
-                    self._claude_code_clients.move_to_end(key)
+                    self._claude_code_clients[session_key] = str(payload["client"])
+                    self._claude_code_clients.move_to_end(session_key)
             while len(self._claude_code_clients) > 512:
                 self._claude_code_clients.popitem(last=False)
             # A parent reports nothing while its subagent works; the
@@ -1314,6 +1380,8 @@ class ProjectActivityService(QObject):
             current.active_tools.clear()
             current.subagent_waits.clear()
             current.time_waits.clear()
+            if decision.source == "antigravity":
+                current.question_waits.clear()
         if (
             new_activity
             or resumed_stored
@@ -1368,14 +1436,14 @@ class ProjectActivityService(QObject):
         elif event == "tool_start":
             current.active_tools.add(decision.event_id or _UNIDENTIFIED_REQUEST_ID)
             if (
-                decision.source == "codex"
+                decision.source in {"codex", "antigravity"}
                 and decision.event_id
                 and tool_kind == "subagent_wait"
                 and len(current.subagent_waits) < 4096
             ):
                 current.subagent_waits.add(decision.event_id)
             elif (
-                decision.source == "codex"
+                decision.source in {"codex", "antigravity"}
                 and decision.event_id
                 and tool_kind == "time_wait"
                 and len(current.time_waits) < 4096
@@ -1434,6 +1502,8 @@ class ProjectActivityService(QObject):
                 if event == "cancelled":
                     self._block_parent_result(current)
                 self._apply_usage_failure(current)
+            elif decision.source == "antigravity":
+                current.outcome_reason = outcome_reason(payload.get("outcome_reason"))
             if current.turn_id:
                 self._retire(thread, current.turn_id)
             if (
@@ -1479,9 +1549,7 @@ class ProjectActivityService(QObject):
                 self._tool_turns.popitem(last=False)
         if current.state != old_state:
             current.state_changed_at = at
-        if decision.agent_scope == "main" and (
-            current.state != old_state or new_activity
-        ):
+        if current.scope == "main" and (current.state != old_state or new_activity):
             self._remember(ActivityRecord(thread, current.state, time.time()))
         if decision.source == "codex":
             self._bound_unverified(thread)
@@ -1489,14 +1557,17 @@ class ProjectActivityService(QObject):
         return True
 
     def _remember_claude_code_project(self, thread, payload):
+        self._remember_local_project(thread, payload, "claude_code")
+
+    def _remember_local_project(self, thread, payload, source):
         """Fix the card on the session's first folder; never request metadata."""
         old = self.metadata.get(thread, ThreadMetadata(thread))
-        if old.source == "claude_code" and old.project_id:
+        if old.source == source and old.project_id:
             return
         reference = str(payload.get("project_ref") or "")
         self.metadata[thread] = replace(
             old,
-            source="claude_code",
+            source=source,
             project_id=reference,
             project_label=str(payload.get("project_label") or "") if reference else "",
             title=self._claude_code_titles.get(thread, ""),
@@ -1846,6 +1917,9 @@ class ProjectActivityService(QObject):
 
     def _remember_closed(self, thread):
         self._clear_tool_turns(thread)
+        for identity in tuple(self._seen):
+            if identity[0] == thread and not identity[1]:
+                del self._seen[identity]
         self._closed_threads[thread] = self.wall_now()
         self._closed_threads.move_to_end(thread)
         while len(self._closed_threads) > 4096:
@@ -1949,19 +2023,61 @@ class ProjectActivityService(QObject):
         # Metadata must not enter the pet's activity-event path.
         return False
 
+    def _record_parent_link(self, thread, parent):
+        """Record parent link and seed non-Codex parent metadata when needed."""
+        if not thread or not parent or parent == thread:
+            return False
+        old = self.metadata.get(
+            thread, ThreadMetadata(thread, source=thread_source(thread))
+        )
+        changed = False
+        if old.parent_thread_id != parent:
+            self.metadata[thread] = replace(old, parent_thread_id=parent)
+            changed = True
+        if parent not in self.metadata and old.source in {
+            "claude_code",
+            "antigravity",
+        }:
+            self.metadata[parent] = ThreadMetadata(
+                parent,
+                project_id=old.project_id,
+                project_label=old.project_label,
+                source=old.source,
+                title=self._claude_code_titles.get(parent, ""),
+            )
+            changed = True
+        return changed
+
     def _observe_heartbeat(self, payload):
         thread = str(payload.get("thread_id") or payload.get("session_id") or "")
+        if not thread:
+            return True
+        incoming_scope = normalize_agent_scope(payload.get("agent_scope", "unknown"))
+        parent = str(
+            payload.get("parent_thread_id") or payload.get("parent_session_id") or ""
+        )
+        if parent == thread:
+            parent = ""
         current = self.activities.get(thread)
         if current is None or current.expires:
+            if payload.get("source") == "antigravity" and (
+                incoming_scope in {"subagent", "internal"} or parent
+            ):
+                meta_changed = self._record_parent_link(thread, parent)
+                scope_changed = self._confirm_scope(thread, incoming_scope)
+                if meta_changed or scope_changed:
+                    self.changed.emit()
             return True
         turn = str(payload.get("turn_id") or "")
-        if self._blocked_child(thread, turn):
+        if self._blocked_child(thread, turn, parent):
             return False
         if current.turn_id and turn and current.turn_id != turn:
             return False
         self._recovery_deadlines.pop(thread, None)
-        self._confirm_scope(thread, payload.get("agent_scope", "unknown"))
-        current.last_seen_at = self.now()
+        self._record_parent_link(thread, parent)
+        self._confirm_scope(thread, incoming_scope)
+        at = self.now()
+        current.last_seen_at = at
         current.last_confirmed_at = self.wall_now()
         current.recovered = False
         self._revise(current)
@@ -1970,6 +2086,10 @@ class ProjectActivityService(QObject):
         if current.uncertain and current.compaction_since is None:
             current.uncertain = False
             self.uncertain_recovered_count += 1
+        if parent:
+            parent_activity = self.activities.get(parent)
+            if parent_activity is not None and not parent_activity.expires:
+                parent_activity.last_seen_at = at
         self.changed.emit()
         return True
 
@@ -2234,6 +2354,8 @@ class ProjectActivityService(QObject):
         roots: dict[str, list[Activity]] = {}
         for item in self.activities.values():
             if item.state == "done":
+                continue
+            if item.scope == "subagent" and item.expires:
                 continue
             if item.source == "codex" and self._blocked_child(
                 item.thread_id, item.turn_id

@@ -67,8 +67,16 @@ class ResetTimeTests(unittest.TestCase):
         resets = NOW + timedelta(hours=3, minutes=20)
         self.assertEqual(notice_reset_text(resets, NOW), " · 3시간 20분 후 초기화")
         self.assertEqual(
+            notice_reset_text(NOW + timedelta(days=1, hours=2), NOW),
+            " · 1일 2시간 후 초기화",
+        )
+        self.assertEqual(
             notice_reset_text(NOW + timedelta(minutes=7), NOW), " · 7분 후 초기화"
         )
+        self.assertEqual(
+            notice_reset_text(NOW + timedelta(seconds=20), NOW), " · 1분 후 초기화"
+        )
+        self.assertEqual(notice_reset_text(NOW, NOW), "")
         self.assertEqual(
             notice_reset_text(at(23, 0), NOW, "clock", KST), " · 오후 11:00 초기화"
         )
@@ -128,6 +136,10 @@ class ResetTimeTests(unittest.TestCase):
         )
         self.assertEqual(
             notice_reset_text(at(23, 0), NOW, "clock", KST), " · Resets 11:00 PM"
+        )
+        self.assertEqual(
+            notice_reset_text(NOW + timedelta(days=1, hours=2), NOW),
+            " · Resets in 1d 2h",
         )
 
 

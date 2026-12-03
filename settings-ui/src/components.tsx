@@ -1,5 +1,5 @@
 import { t } from "../localization.cjs";
-import { Check, ChevronDown, Info, X } from "lucide-react";
+import { Check, Info, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   Control,
@@ -630,19 +630,16 @@ export function Field({
   field,
   change,
   preview,
+  leading,
   extra,
-  descriptionTipLabel,
 }: {
   field: Control;
   change: (value: Scalar | undefined) => void;
   /** Live slider values before `change` saves the last one. */
   preview?: (value: number) => void;
+  leading?: ReactNode;
   extra?: ReactNode;
-  descriptionTipLabel?: string;
 }) {
-  const descriptionAsTooltip = Boolean(
-    descriptionTipLabel && field.description,
-  );
   const described =
     field.description && field.kind !== "pet_size"
       ? `field-${field.key}-description`
@@ -653,40 +650,19 @@ export function Field({
         field.kind === "pet_size" ? "pet-size-row" : ""
       } ${field.kind === "optional_number" ? "optional-number-row" : ""} ${
         field.disabled ? "is-disabled" : ""
-      } ${descriptionAsTooltip ? "description-tooltip-row" : ""}`}
+      }`}
     >
       {field.description && field.kind !== "pet_size" ? (
         <div className="field-label">
-          {descriptionAsTooltip ? (
-            <div className="heading-title">
-              <label
-                id={`field-${field.key}-label`}
-                htmlFor={`field-${field.key}`}
-              >
-                {field.label}
-              </label>
-              <InfoTip
-                label={descriptionTipLabel || field.label}
-                text={field.description}
-                id={described}
-              />
-            </div>
-          ) : (
-            <>
-              <label
-                id={`field-${field.key}-label`}
-                htmlFor={`field-${field.key}`}
-              >
-                {field.label}
-              </label>
-              <p
-                id={`field-${field.key}-description`}
-                className="field-description"
-              >
-                {field.description}
-              </p>
-            </>
-          )}
+          <label id={`field-${field.key}-label`} htmlFor={`field-${field.key}`}>
+            {field.label}
+          </label>
+          <p
+            id={`field-${field.key}-description`}
+            className="field-description"
+          >
+            {field.description}
+          </p>
         </div>
       ) : (
         <label id={`field-${field.key}-label`} htmlFor={`field-${field.key}`}>
@@ -694,6 +670,7 @@ export function Field({
         </label>
       )}
       <div className="row-control">
+        {leading}
         {field.kind === "bool" ? (
           <Switch
             id={`field-${field.key}`}
@@ -710,7 +687,6 @@ export function Field({
         ) : field.kind === "select" ? (
           <>
             <select
-              className={descriptionAsTooltip ? "button" : undefined}
               id={`field-${field.key}`}
               aria-label={field.label}
               aria-describedby={described}
@@ -741,13 +717,6 @@ export function Field({
                 </option>
               ))}
             </select>
-            {descriptionAsTooltip && (
-              <ChevronDown
-                className="select-chevron"
-                size={14}
-                aria-hidden="true"
-              />
-            )}
           </>
         ) : field.kind === "color" ? (
           <input
@@ -836,17 +805,17 @@ export function Fields({
   change,
   groupFooters,
   hideTitles,
+  fieldLeading,
   fieldExtras,
   groupRows,
-  descriptionTips,
 }: {
   controls: Control[];
   change: (key: string, value: Scalar | undefined) => void;
   groupFooters?: Record<string, ReactNode>;
   hideTitles?: boolean;
+  fieldLeading?: Record<string, ReactNode>;
   fieldExtras?: Record<string, ReactNode>;
   groupRows?: Record<string, ReactNode>;
-  descriptionTips?: Record<string, string>;
 }) {
   return (
     <>
@@ -868,8 +837,8 @@ export function Fields({
                 key={field.key}
                 field={field}
                 change={(value) => change(field.key, value)}
+                leading={fieldLeading?.[field.key]}
                 extra={fieldExtras?.[field.key]}
-                descriptionTipLabel={descriptionTips?.[field.key]}
               />
             ))}
           {groupRows?.[group]}
@@ -881,20 +850,18 @@ export function Fields({
     </>
   );
 }
+// Pages show only their title, with no description line under it.
 export function Heading({
   title,
-  subtitle,
   children,
 }: {
   title: string;
-  subtitle: string;
   children?: ReactNode;
 }) {
   return (
     <div className="page-heading compact">
       <div>
         <h1>{title}</h1>
-        <p>{subtitle}</p>
       </div>
       {children}
     </div>

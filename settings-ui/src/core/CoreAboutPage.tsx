@@ -26,7 +26,7 @@ export function CoreAboutPage({
   ];
   return (
     <div className="page">
-      <Heading title={t("about.nav")} subtitle={t("about.subtitle")} />
+      <Heading title={t("about.nav")} />
       <Section title={t("about.app_section")}>
         <div className="setting-row">
           <div>

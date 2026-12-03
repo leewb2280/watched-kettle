@@ -39,7 +39,10 @@ CLAUDE_CODE_INACTIVITY_LIMIT = InactivityLimit(
     work_ms=10 * 60 * 1_000,
     waiting_ms=30 * 60 * 1_000,
 )
-DEFAULT_INACTIVITY_LIMITS = {"claude_code": CLAUDE_CODE_INACTIVITY_LIMIT}
+DEFAULT_INACTIVITY_LIMITS = {
+    "claude_code": CLAUDE_CODE_INACTIVITY_LIMIT,
+    "antigravity": CLAUDE_CODE_INACTIVITY_LIMIT,
+}
 
 
 @dataclass(frozen=True)
@@ -142,7 +145,10 @@ class AgentSessionManager:
                 agent_scope=decision.agent_scope,
                 open_tool_ids=self._open_tools(decision, existing),
             )
-        if decision.source == "claude_code" and decision.parent_session_id:
+        if (
+            decision.source in {"claude_code", "antigravity"}
+            and decision.parent_session_id
+        ):
             # A parent reports nothing while its subagent works; the
             # subagent's events keep the parent from going silent.
             parent = self._sessions.get(decision.parent_session_id)
@@ -215,6 +221,8 @@ class AgentSessionManager:
         )
         if decision.event == "prompt":
             wait_ids.clear()
+            if decision.source == "antigravity":
+                question_ids.clear()
             unidentified = False
         if decision.event == "permission_resolved" or (
             decision.event == "permission" and decision.approval_actor != "unknown"

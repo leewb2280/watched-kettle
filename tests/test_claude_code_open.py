@@ -33,6 +33,7 @@ from watched_kettle.integrations.claude_code_launcher import (
     transcript_cwd,
 )
 from watched_kettle.integrations.codex_hooks import sanitize_pet_event
+from watched_kettle.integrations.windows_apps import AppOpenResult
 from watched_kettle.ui import design_tokens
 from watched_kettle.ui.actionable_bubbles import ActionableBubbleController
 from watched_kettle.ui.speech_bubble_window import SpeechBubbleWindow
@@ -70,6 +71,13 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(
             claude_code_client({"CLAUDE_CODE_ENTRYPOINT": "cli"}), "terminal"
         )
+        # The desktop app's own terminal variables never make it a terminal.
+        self.assertEqual(
+            claude_code_client(
+                {"CLAUDE_CODE_ENTRYPOINT": "claude-desktop", "TERM_PROGRAM": "vscode"}
+            ),
+            "desktop-app",
+        )
         self.assertIsNone(claude_code_client({"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}))
         self.assertIsNone(claude_code_client({}))
 
@@ -77,6 +85,9 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(
             claude("UserPromptSubmit", "vscode-panel")["client"], "vscode-panel"
         )
+        desktop = claude("UserPromptSubmit", "desktop-app")
+        self.assertEqual(desktop["client"], "desktop-app")
+        self.assertEqual(sanitize_pet_event(desktop)["client"], "desktop-app")
         self.assertNotIn("client", claude("UserPromptSubmit", "emacs"))
         forged = dict(claude("UserPromptSubmit"), client="C:/secret")
         self.assertNotIn("client", sanitize_pet_event(forged))
@@ -152,6 +163,62 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(launcher.label("vscode-panel"), "목록 보기")
         self.assertEqual(launcher.open(SESSION, "vscode-panel"), (False, ""))
         self.assertEqual(self.opened, [])
+
+    def desktop_launcher(self, available=True, result=None):
+        calls = []
+
+        def app_opener():
+            calls.append(True)
+            return result or AppOpenResult(True, operation="activated")
+
+        launcher = ClaudeCodeLauncher(
+            self.opener,
+            vscode_available=False,
+            cwd_reader=lambda _id: "C:\\work\\kettle",
+            app_opener=app_opener,
+            desktop_available=available,
+        )
+        return launcher, calls
+
+    def test_desktop_sessions_bring_the_app_forward_without_a_link(self):
+        # Even without VS Code; no conversation link exists, so the row says
+        # "open app" and nothing is navigated.
+        launcher, calls = self.desktop_launcher()
+        self.assertEqual(launcher.label("desktop-app"), "앱 열기")
+        self.assertEqual(launcher.open(SESSION, "desktop-app"), (True, ""))
+        self.assertEqual(calls, [True])
+        self.assertEqual(self.opened, [])
+        # Other clients keep their own targets.
+        self.assertEqual(launcher.label("vscode-panel"), "목록 보기")
+        self.assertEqual(launcher.label("terminal"), "목록 보기")
+
+    def test_desktop_sessions_without_the_app_show_the_list(self):
+        launcher, calls = self.desktop_launcher(available=False)
+        self.assertEqual(launcher.label("desktop-app"), "목록 보기")
+        self.assertEqual(launcher.open(SESSION, "desktop-app"), (False, ""))
+        self.assertEqual(calls, [])
+
+    def test_a_failed_desktop_open_says_why(self):
+        launcher, calls = self.desktop_launcher(
+            result=AppOpenResult(False, "Claude 창을 앞으로 가져오지 못했습니다.")
+        )
+        self.assertEqual(
+            launcher.open(SESSION, "desktop-app"),
+            (False, "Claude 창을 앞으로 가져오지 못했습니다."),
+        )
+        self.assertEqual(calls, [True])
+
+    def test_desktop_install_is_looked_up_only_for_desktop_rows(self):
+        with patch(
+            "watched_kettle.integrations.claude_code_launcher.installed_claude_desktop",
+            return_value=True,
+        ) as installed:
+            launcher = self.launcher()
+            self.assertEqual(launcher.label("vscode-panel"), "대화 열기")
+            installed.assert_not_called()
+            self.assertEqual(launcher.label("desktop-app"), "앱 열기")
+            self.assertEqual(launcher.label("desktop-app"), "앱 열기")
+            installed.assert_called_once_with()
 
     def write_transcript(self, config, lines):
         folder = Path(config, "projects", "c--work")
@@ -259,6 +326,25 @@ class RouterTests(unittest.TestCase):
         self.assertTrue(self.router.open(self.router.register("thread", THREAD)))
         self.assertEqual(self.opened, [ActionTarget("projects")])
         self.assertEqual(len(self.failures), 1)
+
+    def test_desktop_session_failure_says_why_and_opens_the_list(self):
+        self.clients[THREAD] = "desktop-app"
+        self.router.claude_code_launcher.app_opener = lambda: AppOpenResult(
+            False, "Claude 앱을 찾지 못했습니다."
+        )
+        self.router.claude_code_launcher._desktop_available = True
+        self.assertEqual(self.router.label("thread", THREAD), "앱 열기")
+        self.assertTrue(self.router.open(self.router.register("thread", THREAD)))
+        self.assertEqual(self.opened, [ActionTarget("projects")])
+        self.assertEqual(self.failures, ["Claude 앱을 찾지 못했습니다."])
+
+    def test_desktop_session_opens_the_app(self):
+        self.clients[THREAD] = "desktop-app"
+        self.router.claude_code_launcher.app_opener = lambda: AppOpenResult(True)
+        self.router.claude_code_launcher._desktop_available = True
+        self.assertTrue(self.router.open(self.router.register("thread", THREAD)))
+        self.assertEqual(self.opened, [])
+        self.assertEqual(self.failures, [])
 
     def test_unknown_client_keeps_the_list_quietly(self):
         self.assertEqual(self.router.label("thread", THREAD), "목록 보기")

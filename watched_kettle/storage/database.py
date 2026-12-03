@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from watched_kettle.application.logging import log_event
 from watched_kettle.localization import t
 
+import logging
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -11,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 # Copies kept next to the database; older ones are removed (newest first).
 KEEP_MIGRATION_BACKUPS = 2
 KEEP_CORRUPT_COPIES = 2
@@ -56,6 +58,25 @@ class StorageAvailability:
 class UnsupportedSchema(sqlite3.DatabaseError):
     """An intact database which this release must not modify."""
 
+    def __init__(self, code, found=None):
+        super().__init__(code)
+        # Highest schema version found in the file, when it could be read.
+        self.found = found
+
+
+def _log_open_failure(event, reason, error=None):
+    """Record why storage stayed closed; never the path or the SQL text."""
+    fields = dict(reason=reason, supported_version=SCHEMA_VERSION)
+    if error is not None:
+        fields["error_code"] = type(error).__name__
+        name = getattr(error, "sqlite_errorname", None)
+        if name:
+            fields["sqlite_error"] = name
+        found = getattr(error, "found", None)
+        if found is not None:
+            fields["found_version"] = found
+    log_event("storage.database", event, logging.WARNING, **fields)
+
 
 class DatabaseManager:
     """Own the sole application database connection and its migrations."""
@@ -84,18 +105,26 @@ class DatabaseManager:
                 connection = None
             if not self._looks_corrupt(error):
                 self.connection = None
+                code = (
+                    str(error)
+                    if isinstance(error, UnsupportedSchema)
+                    else "storage_open_failed"
+                )
+                _log_open_failure("open_failed", code, error)
                 self.availability = StorageAvailability(
                     False,
-                    t("storage.open_preserved"),
-                    code=str(error)
-                    if isinstance(error, UnsupportedSchema)
-                    else "storage_open_failed",
+                    # A newer release wrote this file; updating is the fix.
+                    t("storage.newer_version")
+                    if code == "newer_schema"
+                    else t("storage.open_preserved"),
+                    code=code,
                 )
                 return self.availability
             recovered = self._preserve_corrupt_database()
             if recovered is not None:
                 self._prune_copies(CORRUPT_COPY_PATTERN, KEEP_CORRUPT_COPIES)
             if recovered is None:
+                _log_open_failure("open_failed", "preservation_failed", error)
                 self.availability = StorageAvailability(
                     False,
                     t("storage.preserve_failed"),
@@ -105,16 +134,18 @@ class DatabaseManager:
             try:
                 connection = self._connect()
                 self._migrate(connection, backup_existing=False)
-            except OSError, sqlite3.DatabaseError:
+            except (OSError, sqlite3.DatabaseError) as retry_error:
                 if connection is not None:
                     connection.close()
                 self.connection = None
+                _log_open_failure("open_failed", "recreate_failed", retry_error)
                 self.availability = StorageAvailability(
                     False,
                     t("storage.open_failed"),
                     recovered,
                 )
                 return self.availability
+            _log_open_failure("recreated", "corrupt", error)
             self.connection = connection
             self.availability = StorageAvailability(
                 True,
@@ -188,10 +219,13 @@ class DatabaseManager:
             if exists
             else set()
         )
-        if any(not isinstance(v, int) or v > SCHEMA_VERSION or v < 1 for v in applied):
+        if any(not isinstance(v, int) or v < 1 for v in applied):
             raise UnsupportedSchema("unsupported_schema")
-        if applied != set(range(1, max(applied, default=0) + 1)):
-            raise UnsupportedSchema("incomplete_schema_history")
+        found = max(applied, default=0)
+        if found > SCHEMA_VERSION:
+            raise UnsupportedSchema("newer_schema", found)
+        if applied != set(range(1, found + 1)):
+            raise UnsupportedSchema("incomplete_schema_history", found)
         return applied
 
     @staticmethod
@@ -420,6 +454,17 @@ class DatabaseManager:
                 connection.execute(
                     "INSERT INTO schema_migrations VALUES (?, ?)",
                     (9, datetime.now(timezone.utc).isoformat()),
+                )
+
+            if 10 in pending:
+                from watched_kettle.storage.antigravity_repository import (
+                    migrate_antigravity_storage,
+                )
+
+                migrate_antigravity_storage(connection)
+                connection.execute(
+                    "INSERT INTO schema_migrations VALUES (?, ?)",
+                    (10, datetime.now(timezone.utc).isoformat()),
                 )
 
     def _partial_repairs(self, connection, applied, pending):

@@ -1,5 +1,7 @@
 """widget preferences; existing QSettings keys are preserved."""
 
+import json
+
 from .hotkeys import format_hotkey
 
 from .models import (
@@ -9,16 +11,19 @@ from .models import (
     USAGE_WIDGET_CONFIG_VERSION,
     USAGE_WIDGET_EMPHASES,
     USAGE_WIDGET_EMPHASIS_LIMIT_KEYS,
+    USAGE_WIDGET_PROVIDERS,
     USAGE_WIDGET_RESET_DISPLAYS,
     USAGE_WIDGET_SCALE_BASIS_VERSION,
     USAGE_WIDGET_SHAPES,
     USAGE_WIDGET_MATERIALS,
     USAGE_WIDGET_THEME_MODES,
     migrate_legacy_usage_widget_scale,
+    normalize_usage_widget_auto_excluded,
     normalize_usage_widget_choice,
     normalize_usage_widget_color,
     normalize_usage_widget_hour_range,
     normalize_usage_widget_opacity,
+    normalize_usage_widget_provider_emphasis,
     normalize_usage_widget_scale,
 )
 
@@ -159,13 +164,88 @@ class WidgetPreferences:
     def save_usage_widget_shape(self, shape):
         return self._save_choice("usage/widgetShape", shape, USAGE_WIDGET_SHAPES)
 
+    def _load_json_dict(self, key):
+        self._ensure_usage_widget_settings()
+        raw = self.settings.value(key, None)
+        if isinstance(raw, dict):
+            return dict(raw)
+        if isinstance(raw, str) and raw.strip():
+            try:
+                parsed = json.loads(raw)
+            except TypeError, ValueError, json.JSONDecodeError:
+                return {}
+            if isinstance(parsed, dict):
+                return dict(parsed)
+        return {}
+
+    def _save_json_dict(self, key, value):
+        self._ensure_usage_widget_settings()
+        self.settings.setValue(
+            key, json.dumps(value, ensure_ascii=False, sort_keys=True)
+        )
+
+    def load_usage_widget_emphasis_providers(self):
+        base = self._load_choice("usage/widgetEmphasis", USAGE_WIDGET_EMPHASES)
+        raw = self._load_json_dict("usage/widgetEmphasisProviders")
+        return {
+            provider: normalize_usage_widget_provider_emphasis(
+                raw.get(provider), fallback=base
+            )
+            for provider in USAGE_WIDGET_PROVIDERS
+        }
+
+    def save_usage_widget_emphasis_provider(self, provider, emphasis):
+        if provider not in USAGE_WIDGET_PROVIDERS:
+            return self.load_usage_widget_emphasis_providers()
+        current = self.load_usage_widget_emphasis_providers()
+        current[provider] = normalize_usage_widget_provider_emphasis(emphasis)
+        self._save_json_dict("usage/widgetEmphasisProviders", current)
+        unique = set(current.values())
+        if len(unique) == 1:
+            only = next(iter(unique))
+            if only in USAGE_WIDGET_EMPHASES:
+                self.settings.setValue("usage/widgetEmphasis", only)
+        return current
+
+    def load_usage_widget_auto_excluded(self):
+        raw = self._load_json_dict("usage/widgetAutoExcluded")
+        return {
+            provider: list(normalize_usage_widget_auto_excluded(raw.get(provider)))
+            for provider in USAGE_WIDGET_PROVIDERS
+        }
+
+    def save_usage_widget_auto_excluded(self, provider, excluded):
+        if provider not in USAGE_WIDGET_PROVIDERS:
+            return self.load_usage_widget_auto_excluded()
+        current = self.load_usage_widget_auto_excluded()
+        current[provider] = list(normalize_usage_widget_auto_excluded(excluded))
+        self._save_json_dict("usage/widgetAutoExcluded", current)
+        return current
+
+    def reset_usage_widget_emphasis_details(self):
+        self._ensure_usage_widget_settings()
+        self.settings.remove("usage/widgetEmphasisProviders")
+        self.settings.remove("usage/widgetAutoExcluded")
+        self.settings.setValue("usage/widgetEmphasis", "auto")
+
     def load_usage_widget_emphasis(self):
-        return self._load_choice("usage/widgetEmphasis", USAGE_WIDGET_EMPHASES)
+        providers = self.load_usage_widget_emphasis_providers()
+        unique = set(providers.values())
+        if len(unique) == 1:
+            only = next(iter(unique))
+            if only in USAGE_WIDGET_EMPHASES:
+                return only
+        return "custom"
 
     def save_usage_widget_emphasis(self, emphasis):
-        return self._save_choice(
+        value = self._save_choice(
             "usage/widgetEmphasis", emphasis, USAGE_WIDGET_EMPHASES
         )
+        self._save_json_dict(
+            "usage/widgetEmphasisProviders",
+            {provider: value for provider in USAGE_WIDGET_PROVIDERS},
+        )
+        return value
 
     def load_usage_widget_reset_display(self):
         return self._load_choice(
@@ -207,7 +287,10 @@ class WidgetPreferences:
 
     def load_usage_widget_limit_key(self):
         """The Codex limit the usage service charts hourly, from the emphasis."""
-        return USAGE_WIDGET_EMPHASIS_LIMIT_KEYS[self.load_usage_widget_emphasis()]
+        codex_mode = self.load_usage_widget_emphasis_providers()["codex"]
+        if codex_mode in USAGE_WIDGET_EMPHASIS_LIMIT_KEYS:
+            return USAGE_WIDGET_EMPHASIS_LIMIT_KEYS[codex_mode]
+        return codex_mode if "|" in codex_mode else ""
 
     def load_usage_widget_background_color(self):
         return normalize_usage_widget_color(

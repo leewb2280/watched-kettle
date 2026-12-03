@@ -3,6 +3,7 @@ import { Download, RotateCcw } from "lucide-react";
 import { Empty, Heading, Section } from "../components";
 import type { IntegrationSetting } from "../types";
 import {
+  AntigravitySection,
   CheckList,
   ClaudeCodeSection,
   CodexSection,
@@ -18,6 +19,7 @@ export function AssistantIntegrationPage({
   codexActive,
   preview,
   claudeActive,
+  antigravityActive,
   call,
   setTerminalHelp,
   busy,
@@ -32,6 +34,7 @@ export function AssistantIntegrationPage({
   | "codexActive"
   | "preview"
   | "claudeActive"
+  | "antigravityActive"
   | "call"
   | "setTerminalHelp"
   | "busy"
@@ -40,7 +43,7 @@ export function AssistantIntegrationPage({
 >) {
   return (
     <div className="page">
-      <Heading title={t("message.0594")} subtitle={t("message.0666")}>
+      <Heading title={t("message.0594")}>
         <button
           className="button compact"
           onClick={() =>
@@ -95,7 +98,28 @@ export function AssistantIntegrationPage({
                   value: layout,
                 })
               }
-              openHelp={() => setTerminalHelp(true)}
+              openHelp={() => setTerminalHelp("claude_code")}
+            />
+          )}
+          {integration.antigravity && !antigravityActive && (
+            <ToolOffSection
+              name="Antigravity"
+              detected={!!integration.antigravity!.install?.detected}
+              preview={(operation) => preview(operation, "antigravity")}
+            />
+          )}
+          {antigravityActive && integration.antigravity && (
+            <AntigravitySection
+              antigravity={integration.antigravity}
+              diagnostics={integration.diagnostics.antigravity || {}}
+              preview={(operation) => preview(operation, "antigravity")}
+              previewStatusLine={(operation) =>
+                preview(operation, "antigravity_status_line")
+              }
+              setSetting={(key, value) =>
+                call("integration.set", { key, value } as IntegrationSetting)
+              }
+              openHelp={() => setTerminalHelp("antigravity")}
             />
           )}
           <Section title={t("message.0669")}>
@@ -112,14 +136,14 @@ export function AssistantIntegrationPage({
               [
                 ...(codexActive ? [["Codex", "codex"]] : []),
                 ...(claudeActive ? [["Claude Code", "claude_code"]] : []),
+                ...(antigravityActive
+                  ? [["Antigravity", "antigravity"]]
+                  : []),
               ] as [string, string][]
             ).map(([name, provider]) => (
               <div className="setting-row" key={provider}>
                 <div className="field-label">
                   <label>{t("connection.repair_title", { name })}</label>
-                  <p className="field-description">
-                    {t("connection.repair_note", { name })}
-                  </p>
                 </div>
                 <button
                   className="button"
@@ -133,7 +157,6 @@ export function AssistantIntegrationPage({
             <div className="setting-row">
               <div className="field-label">
                 <label>{t("message.0676")}</label>
-                <p className="field-description">{t("message.0677")}</p>
               </div>
               <button
                 className="button"

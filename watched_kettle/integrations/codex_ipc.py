@@ -31,6 +31,7 @@ from watched_kettle.integrations.codex_hooks import (
 from watched_kettle.integrations.codex_spool import (
     DEFAULT_HOOK_HEALTH_PATH,
     DEFAULT_SPOOL_DIRECTORY,
+    DEFAULT_USER_ANTIGRAVITY_HOOK_HEALTH_PATH,
     DEFAULT_USER_CLAUDE_CODE_HOOK_HEALTH_PATH,
     DEFAULT_USER_HOOK_HEALTH_PATH,
     DEFAULT_USER_SPOOL_DIRECTORY,
@@ -77,6 +78,7 @@ class CodexHookServer(QObject):
         managed_spool_directory=_AUTO_MANAGED_RUNTIME,
         managed_hook_health_path=_AUTO_MANAGED_RUNTIME,
         claude_code_hook_health_path=_AUTO_MANAGED_RUNTIME,
+        antigravity_hook_health_path=_AUTO_MANAGED_RUNTIME,
     ):
         super().__init__(parent)
         self.server_name = server_name or configured_pet_server_name(create=True)
@@ -109,9 +111,14 @@ class CodexHookServer(QObject):
         self.last_claude_code_hook_received_at = None
         self.claude_code_status_line_count = 0
         self.last_claude_code_status_line_at = None
+        self.antigravity_hook_event_count = 0
+        self.last_antigravity_hook_received_at = None
+        self.antigravity_status_line_count = 0
+        self.last_antigravity_status_line_at = None
         self.last_error = ""
         self.log_monitor = None
         self.transcript_monitor = None
+        self.antigravity_transcript_monitor = None
         # Optional ``trace(event, **fields)``; see ProjectActivityService.trace.
         self.trace = None
         self.activity_diagnostics = DiagnosticRecorder()
@@ -148,6 +155,17 @@ class CodexHookServer(QObject):
         self.claude_code_hook_health_path = (
             Path(claude_code_hook_health_path)
             if claude_code_hook_health_path is not None
+            else None
+        )
+        if antigravity_hook_health_path is _AUTO_MANAGED_RUNTIME:
+            antigravity_hook_health_path = (
+                DEFAULT_USER_ANTIGRAVITY_HOOK_HEALTH_PATH
+                if production_runtime
+                else None
+            )
+        self.antigravity_hook_health_path = (
+            Path(antigravity_hook_health_path)
+            if antigravity_hook_health_path is not None
             else None
         )
         self.hook_health_paths = [self.hook_health_path]
@@ -188,6 +206,7 @@ class CodexHookServer(QObject):
         self.spool_timer.stop()
         self.attach_log_monitor(None)
         self.attach_transcript_monitor(None)
+        self.attach_antigravity_transcript_monitor(None)
         for socket in tuple(self._buffers):
             socket.abort()
             socket.deleteLater()
@@ -224,6 +243,21 @@ class CodexHookServer(QObject):
             except RuntimeError, TypeError:
                 pass
         self.transcript_monitor = monitor
+        if monitor is not None:
+            monitor.payload_detected.connect(self._receive_transcript_payload)
+
+    def attach_antigravity_transcript_monitor(self, monitor):
+        """Attach the Antigravity transcript title and tool wait monitor."""
+        if self.antigravity_transcript_monitor is monitor:
+            return
+        if self.antigravity_transcript_monitor is not None:
+            try:
+                self.antigravity_transcript_monitor.payload_detected.disconnect(
+                    self._receive_transcript_payload
+                )
+            except RuntimeError, TypeError:
+                pass
+        self.antigravity_transcript_monitor = monitor
         if monitor is not None:
             monitor.payload_detected.connect(self._receive_transcript_payload)
 
@@ -416,14 +450,28 @@ class CodexHookServer(QObject):
         self.transport_event_counts[transport] += 1
         if payload.get("source") == "codex" and transport != JSONL_TRANSPORT:
             self.codex_hook_event_count += 1
-        elif payload.get("event") == "rate_limits":
+        elif (
+            payload.get("source") == "claude_code"
+            and payload.get("event") == "rate_limits"
+        ):
             self.claude_code_status_line_count += 1
             self.last_claude_code_status_line_at = received_at
+        elif (
+            payload.get("source") == "antigravity"
+            and payload.get("event") == "rate_limits"
+        ):
+            self.antigravity_status_line_count += 1
+            self.last_antigravity_status_line_at = received_at
         elif (
             payload.get("source") == "claude_code" and transport != TRANSCRIPT_TRANSPORT
         ):
             self.claude_code_hook_event_count += 1
             self.last_claude_code_hook_received_at = received_at
+        elif (
+            payload.get("source") == "antigravity" and transport != TRANSCRIPT_TRANSPORT
+        ):
+            self.antigravity_hook_event_count += 1
+            self.last_antigravity_hook_received_at = received_at
         self.last_event = payload["event"]
         self.last_transport = transport
         self.last_received_at = received_at
@@ -434,6 +482,12 @@ class CodexHookServer(QObject):
             and transport != TRANSCRIPT_TRANSPORT
         ):
             self.transcript_monitor.observe(payload)
+        if (
+            self.antigravity_transcript_monitor is not None
+            and payload.get("source") == "antigravity"
+            and transport != TRANSCRIPT_TRANSPORT
+        ):
+            self.antigravity_transcript_monitor.observe(payload)
         return True
 
     @diagnostic_guard
@@ -724,6 +778,25 @@ class CodexHookServer(QObject):
             "codex_environment": codex_environment,
             "jsonl_monitor": log_monitor,
             "claude_code": self.claude_code_diagnostics(),
+            "antigravity": self.antigravity_diagnostics(),
+        }
+
+    def antigravity_diagnostics(self):
+        """Antigravity receive state; installation is reported by its installer."""
+        monitor = self.antigravity_transcript_monitor
+        return {
+            "hook_event_count": self.antigravity_hook_event_count,
+            "last_hook_received_at": self.last_antigravity_hook_received_at,
+            "status_line_count": self.antigravity_status_line_count,
+            "last_status_line_at": self.last_antigravity_status_line_at,
+            "hook_health": read_hook_health(self.antigravity_hook_health_path)
+            if self.antigravity_hook_health_path is not None
+            else None,
+            "turn_end_monitor": {
+                "attached": monitor is not None,
+                "active_turns": len(monitor.watched_sessions) if monitor else 0,
+                "detected_count": monitor.detected_count if monitor else 0,
+            },
         }
 
     def claude_code_diagnostics(self):

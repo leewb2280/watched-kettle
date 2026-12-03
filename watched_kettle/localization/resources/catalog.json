@@ -239,13 +239,6 @@
       "context": "watched_kettle\\usage\\conversation_models.py",
       "domain": "core"
     },
-    "message.0028": {
-      "value": "원본 스프라이트 셀은 192×208px입니다. 80~224px는 표준 크기, 256~352px는 큰 화면용 확장 크기입니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\core.py",
-      "domain": "core"
-    },
     "message.0029": {
       "value": "Codex를 감지하지 못했어요 · 펫 기능은 그대로 사용할 수 있어요",
       "revision": 1,
@@ -2756,15 +2749,6 @@
       "context": "watched_kettle\\usage\\models.py:638",
       "domain": "assistant"
     },
-    "message.0367": {
-      "value": "오늘 계정 에이전트 토큰 활동 {value0}",
-      "revision": 1,
-      "variables": {
-        "value0": "string"
-      },
-      "context": "watched_kettle\\usage\\notice_policy.py:134",
-      "domain": "assistant"
-    },
     "message.0368": {
       "value": " · 7일 평균보다 {value0}% {value1}",
       "revision": 1,
@@ -2776,10 +2760,11 @@
       "domain": "assistant"
     },
     "message.0369": {
-      "value": "Codex 잔여 {value0}",
-      "revision": 1,
+      "value": "{value0} 잔여 {value1}%",
+      "revision": 2,
       "variables": {
-        "value0": "string"
+        "value0": "string",
+        "value1": "string"
       },
       "context": "watched_kettle\\usage\\notice_policy.py:74",
       "domain": "assistant"
@@ -3554,8 +3539,8 @@
       "domain": "assistant"
     },
     "message.0482": {
-      "value": "조용한 사용량 요약",
-      "revision": 1,
+      "value": "Codex 하루 사용량 요약",
+      "revision": 3,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\assistant.py:71",
       "domain": "assistant"
@@ -3644,20 +3629,6 @@
       "context": "watched_kettle\\application\\settings_ui\\assistant.py:77; shared: settings-ui/src/App.tsx",
       "domain": "core"
     },
-    "message.0495": {
-      "value": "Codex와 Claude Code에 함께 적용합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\assistant.py:110",
-      "domain": "assistant"
-    },
-    "message.0496": {
-      "value": "시간대별 토큰을 그립니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\assistant.py:125",
-      "domain": "assistant"
-    },
     "message.0497": {
       "value": "위젯 외관",
       "revision": 1,
@@ -3680,8 +3651,8 @@
       "domain": "assistant"
     },
     "message.0500": {
-      "value": "아크릴은 위젯 뒤를 흐리게 비추고 앱 테마 색을 따릅니다. Windows 투명 효과를 끄거나 고대비를 쓰면 단색으로 그립니다. 단색은 배경 농도로 투명도를 조절합니다.",
-      "revision": 1,
+      "value": "Windows 투명 효과를 끄거나 고대비를 쓰면 단색으로 그립니다.",
+      "revision": 2,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\assistant.py:139",
       "domain": "assistant"
@@ -4008,13 +3979,6 @@
       "context": "watched_kettle\\application\\settings_ui\\core.py:961",
       "domain": "core"
     },
-    "message.0548": {
-      "value": "말풍선 꾸미기에서 적용하면 내가 꾸민 디자인이 만들어져요.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\core.py:335",
-      "domain": "core"
-    },
     "message.0549": {
       "value": "실패·중단",
       "revision": 1,
@@ -4069,13 +4033,6 @@
       "revision": 1,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\core.py:242",
-      "domain": "core"
-    },
-    "message.0557": {
-      "value": " 지금은 펫 기본 디자인으로 표시됩니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\core.py:337",
       "domain": "core"
     },
     "message.0558": {
@@ -4470,13 +4427,6 @@
       "context": "settings-ui\\src\\App.tsx",
       "domain": "core"
     },
-    "message.0614": {
-      "value": "확인할 알림과 이번 실행의 작업 이벤트를 모아 봅니다.",
-      "revision": 2,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantActivityPage.tsx",
-      "domain": "assistant"
-    },
     "message.0615": {
       "value": "알림을 불러오는 중입니다.",
       "revision": 2,
@@ -4819,13 +4769,6 @@
       "context": "settings-ui\\src\\assistant\\AssistantHomePage.tsx",
       "domain": "assistant"
     },
-    "message.0666": {
-      "value": "Codex·Claude Code 작업 상태를 받는 연결을 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantIntegrationPage.tsx",
-      "domain": "assistant"
-    },
     "message.0667": {
       "value": "새로고침",
       "revision": 1,
@@ -4877,13 +4820,6 @@
       "context": "settings-ui\\src\\assistant\\AssistantIntegrationPage.tsx; shared: settings-ui/electron/main.cjs",
       "domain": "core"
     },
-    "message.0677": {
-      "value": "문제를 알릴 때 첨부할 수 있는 ZIP 파일입니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantIntegrationPage.tsx",
-      "domain": "assistant"
-    },
     "message.0678": {
       "value": "진단 ZIP을 저장했습니다.",
       "revision": 1,
@@ -4896,13 +4832,6 @@
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\AssistantIntegrationPage.tsx",
-      "domain": "assistant"
-    },
-    "message.0680": {
-      "value": "남은 한도와 이 기기에서 관측한 작업을 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
       "domain": "assistant"
     },
     "message.0681": {
@@ -4963,15 +4892,6 @@
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
       "domain": "assistant"
     },
-    "message.0689": {
-      "value": "{value0} 확인",
-      "revision": 1,
-      "variables": {
-        "value0": "string"
-      },
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
     "message.0690": {
       "value": "오늘의 기기 활동",
       "revision": 1,
@@ -4980,28 +4900,21 @@
       "domain": "assistant"
     },
     "message.0691": {
-      "value": "오늘 이 기기에서 관측한 Codex 작업이 아직 없습니다. 작업을 하면 토큰과 한도 감소가 여기에 표시됩니다.",
-      "revision": 1,
+      "value": "오늘 이 기기에서 관측한 작업이 아직 없습니다. 작업을 하면 도구별 토큰과 한도 감소가 여기에 표시됩니다.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
       "domain": "assistant"
     },
     "message.0692": {
-      "value": "관측한 토큰",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
-    "message.0693": {
-      "value": "미분류 토큰",
+      "value": "토큰",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
       "domain": "assistant"
     },
     "message.0694": {
-      "value": "관측한 한도 감소",
+      "value": "한도 감소",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
@@ -5155,27 +5068,6 @@
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
       "domain": "assistant"
     },
-    "message.0720": {
-      "value": "데이터 관리",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
-    "message.0721": {
-      "value": "Codex 기기 관측 기록",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
-    "message.0722": {
-      "value": "이 Windows 사용자의 Codex 로그에서 관측한 토큰·한도 변화입니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
     "message.0723": {
       "value": "기기 관측 기록 지우기",
       "revision": 1,
@@ -5202,13 +5094,6 @@
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
-      "domain": "assistant"
-    },
-    "message.0729": {
-      "value": "펫 옆 사용량 위젯의 모양과 표시 항목, 색과 크기를 설정합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\AssistantWidgetPage.tsx",
       "domain": "assistant"
     },
     "message.0730": {
@@ -5527,13 +5412,6 @@
     },
     "message.0773": {
       "value": "Claude Code hook이 연결되지 않았어요",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0774": {
-      "value": "hook을 연결해야 CLI와 VS Code의 Claude Code 작업을 펫이 알려 줍니다.",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Connections.tsx",
@@ -5864,31 +5742,6 @@
       "context": "Complete sentence / reorderable slots",
       "domain": "assistant"
     },
-    "message.0825": {
-      "value": "끄면 이 앱의 hook을 지우고 {value0} 파일을 더 읽지 않으며, 홈·사용량·기록·트레이·위젯에서 숨깁니다. 저장된 기록은 남습니다.",
-      "revision": 1,
-      "variables": {
-        "value0": "string"
-      },
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0826": {
-      "value": "켜면 {value0} 사용자 설정에 이 앱의 hook만 추가하고 작업 상태와 사용량을 보여 줍니다.",
-      "revision": 1,
-      "variables": {
-        "value0": "string"
-      },
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0827": {
-      "value": "적용 전에 바뀌는 내용을 먼저 보여 줍니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
     "message.0828": {
       "value": "{value0} 사용",
       "revision": 1,
@@ -5921,27 +5774,6 @@
     },
     "message.0834": {
       "value": "터미널(CLI·VS Code 터미널 모드)에서만 갱신되고, VS Code 그래픽 패널에서는 갱신되지 않습니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0835": {
-      "value": "쓰던 status line은 그대로 보여 주고, 없으면 짧은 한도 문구를 보여 줍니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0836": {
-      "value": "Claude Code를 쓰는 동안에만 값이 들어와, 15분 넘게 새 값이 없으면 위젯에 회색과 \"n분 전\"으로 표시합니다. Codex는 5분마다 다시 확인해 회색이 되지 않습니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx",
-      "domain": "assistant"
-    },
-    "message.0837": {
-      "value": "Claude Code 하단 status line으로 5시간·7일 한도를 받습니다. (",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Connections.tsx",
@@ -6318,13 +6150,6 @@
       "context": "settings-ui\\src\\assistant\\presentation.tsx",
       "domain": "assistant"
     },
-    "message.0893": {
-      "value": "오늘 흐름 그래프에 표시할 하루 중 시간대입니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\presentation.tsx",
-      "domain": "assistant"
-    },
     "message.0894": {
       "value": "위젯 시작 시각",
       "revision": 1,
@@ -6399,8 +6224,8 @@
       "domain": "assistant"
     },
     "message.0906": {
-      "value": "Claude Code 한도는 터미널에서 Claude Code를 쓸 때만 갱신됩니다. 한동안 쓰지 않았거나 웹·데스크톱 앱에서 쓴 양은 반영되지 않으며, 초기화 시각이 지나면 다시 쓸 때까지 100%로 추정합니다.",
-      "revision": 1,
+      "value": "CLI에서 쓸 때만 갱신돼요.",
+      "revision": 3,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\QuotaGroups.tsx",
       "domain": "assistant"
@@ -6440,13 +6265,6 @@
         "value0": "string",
         "value1": "string"
       },
-      "context": "settings-ui\\src\\assistant\\Trends.tsx",
-      "domain": "assistant"
-    },
-    "message.0912": {
-      "value": "Claude Code 기록을 아직 읽지 못했습니다.",
-      "revision": 1,
-      "variables": {},
       "context": "settings-ui\\src\\assistant\\Trends.tsx",
       "domain": "assistant"
     },
@@ -6542,18 +6360,8 @@
       "context": "settings-ui\\src\\assistant\\Trends.tsx",
       "domain": "assistant"
     },
-    "message.0924": {
-      "value": "회색 면은 지난 7일 중 기록이 있는 {value0}일의 같은 시간 평균이고, 평소 대비는 지금 시간까지 비교합니다. ",
-      "revision": 2,
-      "variables": {
-        "value0": "number"
-      },
-      "context": "settings-ui\\src\\assistant\\Trends.tsx",
-      "domain": "assistant",
-      "plural": "value0"
-    },
     "message.0925": {
-      "value": "평균을 낼 기록이 {value0}일뿐입니다. 3일이 쌓이면 평소 모양을 그립니다. ",
+      "value": "평균을 낼 기록이 {value0}일뿐입니다. 3일이 쌓이면 평소 모양을 그립니다.",
       "revision": 2,
       "variables": {
         "value0": "number"
@@ -6616,20 +6424,6 @@
         "value2": "string",
         "value3": "string"
       },
-      "context": "settings-ui\\src\\assistant\\Trends.tsx",
-      "domain": "assistant"
-    },
-    "message.0935": {
-      "value": "세로 점선은 한도 초기화 시점이고, 옅은 선은 마지막 관측 뒤 지금까지입니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Trends.tsx",
-      "domain": "assistant"
-    },
-    "message.0936": {
-      "value": "Codex 기본 한도의 남은 비율입니다. 위젯에서 크게 보여 줄 한도와는 따로 고릅니다.",
-      "revision": 1,
-      "variables": {},
       "context": "settings-ui\\src\\assistant\\Trends.tsx",
       "domain": "assistant"
     },
@@ -6715,21 +6509,14 @@
       "domain": "assistant"
     },
     "message.0947": {
-      "value": "서버가 제공한 계정 전체(다른 PC 포함)의 일별 토큰입니다. ",
+      "value": "서버가 제공한 계정 전체(다른 PC 포함)의 일별 토큰입니다.",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Trends.tsx",
       "domain": "assistant"
     },
     "message.0948": {
-      "value": "이 PC의 Claude Code 대화 기록 기준이며, 다른 PC의 사용량은 들어가지 않습니다. ",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Trends.tsx",
-      "domain": "assistant"
-    },
-    "message.0949": {
-      "value": "선은 7일 이동 평균입니다(7일 중 4일 이상 기록이 있을 때).",
+      "value": "이 PC의 Claude Code 대화 기록 기준이며, 다른 PC의 사용량은 들어가지 않습니다.",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Trends.tsx",
@@ -6785,8 +6572,8 @@
       "domain": "assistant"
     },
     "usage.widget_color_description": {
-      "value": "배경 재질이 단색이고 색이 배경색 직접 지정일 때 쓸 수 있습니다. 색 창의 사각형에서 위아래로 움직이면 밝기, 좌우로 움직이면 진하기가 바뀝니다.",
-      "revision": 1,
+      "value": "배경 재질이 단색이고 색이 배경색 직접 지정일 때 쓸 수 있습니다.",
+      "revision": 2,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\assistant.py",
       "domain": "assistant"
@@ -6870,16 +6657,9 @@
       "context": "settings-ui\\src\\assistant\\WidgetPreview.tsx",
       "domain": "assistant"
     },
-    "message.0968": {
-      "value": "펫 옆 위젯과 같은 방식으로 그린 모습입니다. 설정을 바꾸면 바로 반영됩니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\WidgetPreview.tsx",
-      "domain": "assistant"
-    },
     "message.0969": {
-      "value": " 아크릴은 실제 위젯에서만 뒤를 흐리게 비추므로, 미리보기는 어두운 바탕 위의 색으로 보여 줍니다.",
-      "revision": 1,
+      "value": "흐림 효과는 실제 위젯에서만 보입니다.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\WidgetPreview.tsx",
       "domain": "assistant"
@@ -7538,13 +7318,6 @@
       "context": "settings-ui\\src\\core\\bubbleTheme.ts",
       "domain": "core"
     },
-    "message.1076": {
-      "value": "시작, 화면 테마와 업데이트를 설정합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
-      "domain": "core"
-    },
     "message.1077": {
       "value": "앱 시작",
       "revision": 1,
@@ -7559,16 +7332,9 @@
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
       "domain": "core"
     },
-    "message.1079": {
-      "value": "현재 실행 파일과 연결되어 있어요.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
-      "domain": "core"
-    },
     "message.1080": {
-      "value": "설정 변경 시 현재 실행 경로로 등록합니다.",
-      "revision": 1,
+      "value": "다른 위치의 실행 파일로 등록돼 있어요. 껐다 켜면 지금 실행 파일로 바뀌어요.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
       "domain": "core"
@@ -7644,8 +7410,8 @@
       "domain": "core"
     },
     "message.1091": {
-      "value": "배경 재질과 농도는 상단·사이드바에 적용되며 본문은 불투명하게 유지됩니다. 고대비·투명 효과 끄기에서는 단색을 사용합니다. OS의 움직임 줄이기도 반영됩니다.",
-      "revision": 1,
+      "value": "배경 재질과 농도는 상단·사이드바에만 적용됩니다. 고대비나 투명 효과를 끄면 단색으로 그립니다.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
       "domain": "core"
@@ -7665,17 +7431,10 @@
       "domain": "core"
     },
     "message.1094": {
-      "value": "하루에 한 번 새 버전이 있는지 확인해요. 자동 설치를 끄면 새 버전을 펫이 알려 주기만 해요.",
-      "revision": 2,
+      "value": "하루에 한 번 새 버전이 있는지 확인해요.",
+      "revision": 3,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
-      "domain": "core"
-    },
-    "message.1095": {
-      "value": "말풍선 디자인과 표시 방식, 표시 시간을 설정합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
       "domain": "core"
     },
     "message.1096": {
@@ -7727,13 +7486,6 @@
       "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
       "domain": "core"
     },
-    "message.1103": {
-      "value": "알림을 켜면 잠시 쉬는 시간을 선택할 수 있어요.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
-      "domain": "core"
-    },
     "message.1104": {
       "value": "알림 쉬는 중",
       "revision": 1,
@@ -7741,16 +7493,9 @@
       "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
       "domain": "core"
     },
-    "message.1107": {
-      "value": "필요할 때 잠시 조용하게",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
-      "domain": "core"
-    },
     "message.1108": {
-      "value": "선택한 시간 동안 말풍선을 모두 숨깁니다. 그동안 온 일반·일정 알림은 나중에 다시 띄우지 않고, 아직 진행 중인 작업은 다시 나타나요.",
-      "revision": 1,
+      "value": "선택한 시간 동안 말풍선을 모두 숨깁니다.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
       "domain": "core"
@@ -7762,25 +7507,11 @@
       "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
       "domain": "core"
     },
-    "message.1110": {
-      "value": "펫만 구성에서는 디자인과 미리보기를 제공합니다. 비서 알림은 생성하지 않습니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreBubblePage.tsx",
-      "domain": "core"
-    },
     "message.1111": {
       "value": "펫 선택",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreDialogs.tsx",
-      "domain": "core"
-    },
-    "message.1112": {
-      "value": "표시할 펫을 고르고 크기와 동작을 설정합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
     },
     "message.1113": {
@@ -7820,20 +7551,6 @@
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
     },
-    "message.1118": {
-      "value": "화면에 표시 중",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
-    "message.1119": {
-      "value": "숨김 상태",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
     "message.1120": {
       "value": "펫 다시 표시",
       "revision": 1,
@@ -7862,13 +7579,6 @@
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
     },
-    "message.1124": {
-      "value": "화면 밖으로 나갔거나 찾기 어려울 때 데려와요.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
     "message.1125": {
       "value": "화면 가운데로 불러오기",
       "revision": 1,
@@ -7883,29 +7593,8 @@
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
     },
-    "message.1127": {
-      "value": "다운로드한 펫 스프라이트를 추가합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
     "message.1128": {
       "value": "펫 관리",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
-    "message.1129": {
-      "value": "펫을 추가하고 표시·순서·휴지통을 관리합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
-    "message.1130": {
-      "value": "색과 모양, 장식을 바꿉니다.",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
@@ -7932,13 +7621,6 @@
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
     },
-    "message.1134": {
-      "value": "화면 위의 펫에서 바로 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CorePetPage.tsx",
-      "domain": "core"
-    },
     "message.1135": {
       "value": "현재 동작: ",
       "revision": 1,
@@ -7954,8 +7636,8 @@
       "domain": "core"
     },
     "message.1137": {
-      "value": "선택한 이동 디스플레이에서 잠깐 실제로 걸어요. 걷기를 꺼 두어도 한 번 실행돼요.",
-      "revision": 1,
+      "value": "걷기를 꺼 두어도 한 번 걸어요.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CorePetPage.tsx",
       "domain": "core"
@@ -8937,9 +8619,11 @@
       "domain": "core"
     },
     "message.1290": {
-      "value": "Codex 사용량 한도 도달",
-      "revision": 1,
-      "variables": {},
+      "value": "{value0} 사용량 한도 도달",
+      "revision": 2,
+      "variables": {
+        "value0": "string"
+      },
       "context": "watched_kettle\\usage\\notice_policy.py",
       "domain": "core"
     },
@@ -9325,6 +9009,70 @@
       "domain": "assistant",
       "plural": "count"
     },
+    "usage.updated_at": {
+      "value": "{time} 갱신",
+      "revision": 1,
+      "variables": {
+        "time": "string"
+      },
+      "context": "사용량 화면 상단 수집 상태 줄에서 도구별 한도를 마지막으로 받은 시각. 오늘이면 시각만, 아니면 날짜와 시각",
+      "domain": "assistant"
+    },
+    "usage.reset_credits_title": {
+      "value": "사용량 리셋권",
+      "revision": 1,
+      "variables": {},
+      "context": "리셋권 개수 배지를 누르면 열리는 상세 대화상자 제목",
+      "domain": "assistant"
+    },
+    "usage.reset_credit_expires": {
+      "value": "{date}까지 · {days}일 남음",
+      "revision": 1,
+      "variables": {
+        "date": "string",
+        "days": "number"
+      },
+      "context": "리셋권 상세의 만료일과 남은 일수. date는 월·일",
+      "domain": "assistant",
+      "plural": "days"
+    },
+    "usage.reset_credit_no_expiry": {
+      "value": "만료 없음",
+      "revision": 1,
+      "variables": {},
+      "context": "리셋권 상세에서 서버가 만료 시각을 주지 않은 리셋권",
+      "domain": "assistant"
+    },
+    "usage.reset_credit_granted": {
+      "value": "{date} 받음",
+      "revision": 1,
+      "variables": {
+        "date": "string"
+      },
+      "context": "리셋권 상세의 받은 날짜. date는 월·일",
+      "domain": "assistant"
+    },
+    "usage.reset_credit_pending": {
+      "value": "상세 정보는 다음 한도 갱신 때 보여요.",
+      "revision": 1,
+      "variables": {},
+      "context": "리셋권 상세 대화상자에서 아직 리셋권별 정보를 받지 못했을 때",
+      "domain": "assistant"
+    },
+    "usage.reset_credit_redeeming": {
+      "value": "사용 중",
+      "revision": 1,
+      "variables": {},
+      "context": "리셋권 상세의 상태 배지: 서버에서 사용 처리 중",
+      "domain": "assistant"
+    },
+    "usage.reset_credit_redeemed": {
+      "value": "사용됨",
+      "revision": 1,
+      "variables": {},
+      "context": "리셋권 상세의 상태 배지: 이미 사용한 리셋권",
+      "domain": "assistant"
+    },
     "usage.projects": {
       "value": "프로젝트 · {count}개",
       "revision": 1,
@@ -9576,15 +9324,6 @@
       "context": "Complete sentence / reorderable slots",
       "domain": "assistant"
     },
-    "connection.repair_note": {
-      "value": "이 앱의 hook을 다시 맞춥니다. 끄려면 위의 {name} 사용 스위치를 씁니다.",
-      "revision": 1,
-      "variables": {
-        "name": "string"
-      },
-      "context": "Complete sentence / reorderable slots",
-      "domain": "assistant"
-    },
     "usage.quota_missing": {
       "value": "오늘 관측한 {window} 한도 값이 없습니다.",
       "revision": 1,
@@ -9719,6 +9458,16 @@
       "context": "Suffix of a usage limit notice in clock mode when the limit resets on another day (leading separator included)",
       "domain": "assistant"
     },
+    "usage.notice_reset_days": {
+      "value": " · {value0}일 {value1}시간 후 초기화",
+      "revision": 1,
+      "variables": {
+        "value0": "string",
+        "value1": "string"
+      },
+      "context": "Suffix of a usage limit notice in remaining-time mode when at least 1 day remains (leading separator included)",
+      "domain": "assistant"
+    },
     "time.clock_am": {
       "value": "오전 {hour}:{minute}",
       "revision": 1,
@@ -9821,8 +9570,8 @@
       "domain": "assistant"
     },
     "widget.reset_display_description": {
-      "value": "한도가 갱신될 때까지 남은 시간이나 갱신 시각을 보여 줍니다. 한도 알림에도 같은 방식이 적용됩니다.",
-      "revision": 1,
+      "value": "한도 알림에도 같은 방식이 적용됩니다.",
+      "revision": 2,
       "variables": {},
       "context": "Description under the reset display setting",
       "domain": "assistant"
@@ -9909,20 +9658,6 @@
       "context": "Application restart and language settings",
       "domain": "core"
     },
-    "home.subtitle": {
-      "value": "펫을 꾸미고 자주 쓰는 설정을 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\App.tsx",
-      "domain": "core"
-    },
-    "home.subtitle_assistant": {
-      "value": "펫과 알림, 진행 중인 대화, 사용량, 연결 상태를 한눈에 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\App.tsx; Home subtitle in the pet + assistant edition",
-      "domain": "core"
-    },
     "home.my_pet": {
       "value": "나의 펫",
       "revision": 1,
@@ -9960,13 +9695,6 @@
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
       "domain": "core"
     },
-    "double_click.description": {
-      "value": "손 흔들기와 함께 실행할 동작을 선택합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreAppPage.tsx",
-      "domain": "core"
-    },
     "double_click.settings_home": {
       "value": "설정창 홈",
       "revision": 1,
@@ -9982,8 +9710,8 @@
       "domain": "core"
     },
     "double_click.claude": {
-      "value": "Claude Code 열기 (VS Code)",
-      "revision": 1,
+      "value": "VS Code 열기",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\doubleClick.ts; brings the VS Code window forward",
       "domain": "core"
@@ -10062,15 +9790,15 @@
       "domain": "core"
     },
     "click_through.pet_description": {
-      "value": "클릭이 펫을 지나 뒤에 있는 창으로 갑니다. 트레이 메뉴나 단축키로 풀 수 있습니다.",
-      "revision": 1,
+      "value": "클릭이 펫을 지나 뒤 창으로 갑니다.",
+      "revision": 2,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\core.py",
       "domain": "core"
     },
     "click_through.widget_description": {
-      "value": "클릭이 위젯을 지나 뒤에 있는 창으로 갑니다. 트레이 메뉴, 펫 메뉴나 단축키로 풀 수 있습니다.",
-      "revision": 1,
+      "value": "클릭이 위젯을 지나 뒤 창으로 갑니다.",
+      "revision": 2,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\assistant.py",
       "domain": "assistant"
@@ -10089,22 +9817,8 @@
       "context": "watched_kettle\\application\\settings_ui\\assistant.py",
       "domain": "assistant"
     },
-    "click_through.hotkey_description": {
-      "value": "어느 앱에서든 누르면 고정을 켜고 끕니다. Ctrl이나 Alt를 함께 눌러야 합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\core.py and assistant.py",
-      "domain": "core"
-    },
     "click_through.bubbles": {
-      "value": "고정할 때 버튼 말풍선도 통과",
-      "revision": 1,
-      "variables": {},
-      "context": "watched_kettle\\application\\settings_ui\\core.py",
-      "domain": "assistant"
-    },
-    "click_through.bubbles_description": {
-      "value": "펫을 고정하는 동안 버튼이 있는 말풍선도 클릭할 수 없습니다.",
+      "value": "고정 중 버튼 말풍선도 클릭 통과",
       "revision": 1,
       "variables": {},
       "context": "watched_kettle\\application\\settings_ui\\core.py",
@@ -10187,13 +9901,6 @@
       "context": "settings-ui\\src\\App.tsx; menu and page title",
       "domain": "core"
     },
-    "about.subtitle": {
-      "value": "버전과 새로운 기능, 저장소와 라이선스를 확인합니다.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\core\\CoreAboutPage.tsx",
-      "domain": "core"
-    },
     "about.app_section": {
       "value": "앱 정보",
       "revision": 1,
@@ -10209,8 +9916,8 @@
       "domain": "core"
     },
     "about.unofficial": {
-      "value": "비공식 프로젝트입니다. OpenAI 또는 Anthropic이 만들거나 승인한 제품이 아니며 두 회사와 관계가 없습니다.",
-      "revision": 1,
+      "value": "비공식 프로젝트입니다. OpenAI, Anthropic 또는 Google이 만들거나 승인한 제품이 아니며 각 회사와 관계가 없습니다.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAboutPage.tsx",
       "domain": "core"
@@ -10579,13 +10286,6 @@
       "context": "settings-ui\\src\\assistant\\Connections.tsx; connection hero title",
       "domain": "assistant"
     },
-    "integration.other_copy_body": {
-      "value": "설치판과 소스 실행은 같은 이벤트 폴더를 써서 이 앱에도 작업 상태가 와요. 그 실행본을 지우거나 옮길 거라면 이 실행본으로 옮겨 두세요.",
-      "revision": 1,
-      "variables": {},
-      "context": "settings-ui\\src\\assistant\\Connections.tsx; connection hero body",
-      "domain": "assistant"
-    },
     "integration.other_copy_action": {
       "value": "이 실행본으로 옮기기",
       "revision": 1,
@@ -10633,8 +10333,8 @@
       "domain": "core"
     },
     "update.auto_install_description": {
-      "value": "새 버전을 찾으면 바뀐 파일을 받아 두고 다음에 앱을 시작할 때 적용해요. 전체 설치 파일이 필요하면 받지 않고 알려 드려요.",
-      "revision": 1,
+      "value": "받아 두었다가 다음에 앱을 시작할 때 적용해요. 끄면 새 버전을 알려 주기만 해요.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx; switch description",
       "domain": "core"
@@ -10654,8 +10354,8 @@
       "domain": "core"
     },
     "app.settings_gpu_description": {
-      "value": "끄면 설정창이 쓰는 메모리가 약 120MB 줄어요. 대신 화면 전환과 흐림 효과가 덜 부드러울 수 있어요. 설정창을 닫았다 다시 열면 적용돼요.",
-      "revision": 1,
+      "value": "끄면 메모리가 약 120MB 줄지만 화면 전환이 덜 부드러울 수 있어요. 설정창을 다시 열면 적용돼요.",
+      "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx; switch description",
       "domain": "core"
@@ -10683,40 +10383,6 @@
       "context": "펫의 자동·수동 외형 전환",
       "domain": "core"
     },
-    "pet.appearance.current": {
-      "value": "현재: {name}",
-      "revision": 1,
-      "variables": {
-        "name": "string"
-      },
-      "context": "펫의 자동·수동 외형 전환",
-      "domain": "core"
-    },
-    "pet.appearance.pending": {
-      "value": "{name}(으)로 전환 대기",
-      "revision": 1,
-      "variables": {
-        "name": "string"
-      },
-      "context": "펫의 자동·수동 외형 전환",
-      "domain": "core"
-    },
-    "pet.appearance.transitioning": {
-      "value": "모습 전환 중",
-      "revision": 1,
-      "variables": {},
-      "context": "펫의 자동·수동 외형 전환",
-      "domain": "core"
-    },
-    "pet.appearance.description": {
-      "value": "{state} · 자동은 펫이 정면으로 쉬고 있을 때 정한 간격마다 다른 모습으로 바꿔요. 직접 고르면 자동이 꺼져요.",
-      "revision": 2,
-      "variables": {
-        "state": "string"
-      },
-      "context": "펫의 자동·수동 외형 전환",
-      "domain": "core"
-    },
     "pet.appearance.invalid_package": {
       "value": "펫의 외형 전환 자산이나 설정이 올바르지 않습니다.",
       "revision": 1,
@@ -10729,13 +10395,6 @@
       "revision": 1,
       "variables": {},
       "context": "펫의 자동·수동 외형 전환",
-      "domain": "core"
-    },
-    "pet.appearance.help": {
-      "value": "모습 안내",
-      "revision": 2,
-      "variables": {},
-      "context": "머리 모습 선택 옆 정보 아이콘의 접근성 이름",
       "domain": "core"
     },
     "pet.import.file_heading": {
@@ -12521,53 +12180,670 @@
       "context": "말풍선 미리보기의 확대·화면 이동·설정 패널 조작",
       "domain": "core"
     },
-    "whats_new.01512.reset_clock": {
-      "value": "사용량 위젯의 한도 갱신을 남은 시간 대신 '오후 12:39 갱신'처럼 갱신 시각으로 볼 수 있어요.",
+    "whats_new.01513.antigravity_activity": {
+      "value": "Antigravity CLI·IDE·앱의 작업 상태·도구 대기·완료 알림과 프로젝트 말풍선을 지원해요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.12 새 기능; 사용량 위젯의 갱신 시각 표시",
+      "context": "0.15.13 새 기능; Antigravity 작업 상태·말풍선 연동",
       "domain": "core"
     },
-    "whats_new.01512.memory": {
-      "value": "평소 쓰는 메모리를 줄였어요. 펫 그림을 압축해 두고, Codex 연결을 하나로 합쳤어요.",
+    "whats_new.01513.antigravity_limits": {
+      "value": "Antigravity CLI statusLine으로 Gemini·Argon·Carbon·Claude·GPT 남은 한도와 초기화 시각을 실시간으로 보여 줘요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.12 새 기능; 상주 메모리 감소",
+      "context": "0.15.13 새 기능; Antigravity statusLine 실측 다중 모델 한도",
       "domain": "core"
     },
-    "whats_new.01512.settings_gpu": {
-      "value": "앱 설정에서 설정창 하드웨어 가속을 끄면 설정창이 쓰는 메모리가 약 120MB 줄어요.",
+    "whats_new.01513.antigravity_usage": {
+      "value": "Antigravity 대화 기록과 요약 DB에서 프로젝트·대화별 토큰 사용량을 모아 볼 수 있어요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.12 새 기능; 설정창 하드웨어 가속 설정",
+      "context": "0.15.13 새 기능; Antigravity 프로젝트·대화별 사용량 기록",
       "domain": "core"
     },
-    "whats_new.01512.settings_window": {
-      "value": "닫은 설정창은 1분 뒤 메모리에서 내려가고, 다시 열면 보던 탭이 그대로 열려요.",
+    "whats_new.01513.antigravity_launcher": {
+      "value": "펫 더블클릭 동작에 'Antigravity 열기'를 더했고, 말풍선에서 VS Code 터미널 창이나 앱을 바로 열 수 있어요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.12 새 기능; 설정창 숨김 종료 1분과 탭 유지",
+      "context": "0.15.13 새 기능; Antigravity 더블클릭 및 말풍선 열기",
       "domain": "core"
     },
-    "whats_new.01512.usage_refresh": {
-      "value": "Codex 작업이 끝나면 몇 초 안에 위젯과 한도 알림의 남은 한도가 맞춰져요.",
-      "revision": 1,
+    "whats_new.01513.limit_percent_format": {
+      "value": "사용량 위젯·트레이·한도 카드와 한도 알림 말풍선의 남은 비율을 정수로 맞추고 도달·초기화 문구를 통일했어요.",
+      "revision": 2,
       "variables": {},
-      "context": "0.15.12 새 기능; Codex 작업 중 1분·완료 5초 뒤 한도 갱신",
+      "context": "0.15.13 새 기능; 남은 한도 잔여율 정수 표시 및 한도 알림 문구 통일",
       "domain": "core"
     },
-    "whats_new.01512.pet_on_top": {
-      "value": "펫과 위젯이 다른 창 아래로 내려가면 5초 안에 다시 위로 올라와요.",
+    "whats_new.01513.widget_emphasis": {
+      "value": "위젯 '크게 보여 줄 한도'를 Codex·Claude Code·Antigravity마다 따로 고르고 자동 비교 대상을 정할 수 있어요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.12 새 기능; 펫 창 항상 위 5초 복구",
+      "context": "0.15.13 새 기능; 도구별 위젯 강조 한도 상세 설정",
       "domain": "core"
+    },
+    "antigravity.default_title": {
+      "value": "Antigravity 대화",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\features\\project_activity\\service.py",
+      "domain": "core"
+    },
+    "antigravity.default_project": {
+      "value": "Antigravity 작업",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\features\\project_activity\\service.py",
+      "domain": "core"
+    },
+    "antigravity.limit_notice": {
+      "value": "Antigravity {value0} 잔여 {value1}%",
+      "revision": 2,
+      "variables": {
+        "value0": "string",
+        "value1": "string"
+      },
+      "context": "watched_kettle\\usage\\antigravity_limits.py",
+      "domain": "core"
+    },
+    "antigravity.limit_reached": {
+      "value": "Antigravity {value0} 사용량 한도 도달",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\usage\\antigravity_limits.py",
+      "domain": "core"
+    },
+    "claude_code.limit_reached": {
+      "value": "Claude Code {value0} 사용량 한도 도달",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\usage\\claude_code_limits.py",
+      "domain": "assistant"
+    },
+    "antigravity.usage_disabled": {
+      "value": "Antigravity 사용량 표시가 꺼져 있어요.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\usage\\antigravity_service.py",
+      "domain": "core"
+    },
+    "antigravity.history_cleared": {
+      "value": "Antigravity 사용 기록을 비웠어요.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\usage\\antigravity_service.py",
+      "domain": "core"
+    },
+    "antigravity.usage_ready": {
+      "value": "Antigravity 대화 기록에서 집계함",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\usage\\antigravity_service.py",
+      "domain": "core"
+    },
+    "antigravity.usage_importing": {
+      "value": "Antigravity 대화 기록을 불러오는 중이에요.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\usage\\antigravity_service.py",
+      "domain": "core"
+    },
+    "antigravity.tray_unavailable": {
+      "value": "Antigravity 사용량: 확인 불가",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\ui\\assistant_tray.py",
+      "domain": "core"
+    },
+    "antigravity.tray_usage": {
+      "value": "Antigravity 사용량: {value0}",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\ui\\assistant_tray.py",
+      "domain": "core"
+    },
+    "antigravity.tray_tooltip": {
+      "value": "\nAntigravity 사용량: {value0}",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\ui\\assistant_tray.py",
+      "domain": "core"
+    },
+    "double_click.antigravity": {
+      "value": "Antigravity 열기",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\core\\doubleClick.ts",
+      "domain": "core"
+    },
+    "antigravity.quota_note": {
+      "value": "CLI에서 쓸 때만 갱신돼요.",
+      "revision": 4,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\QuotaGroups.tsx",
+      "domain": "core"
+    },
+    "antigravity.quota_waiting": {
+      "value": "Antigravity CLI에서 대화를 시작하면 실제 남은 한도가 여기에 표시돼요.",
+      "revision": 2,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\QuotaGroups.tsx",
+      "domain": "core"
+    },
+    "antigravity.quota_waiting_disconnected": {
+      "value": "연결·진단에서 Antigravity 한도 가져오기를 켜 주세요.",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\QuotaGroups.tsx",
+      "domain": "core"
+    },
+    "antigravity.clear_title": {
+      "value": "Antigravity 사용 기록을 비울까요?",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
+      "domain": "core"
+    },
+    "antigravity.clear_body": {
+      "value": "앱이 저장한 Antigravity 토큰 집계와 한도 추이를 지우고 로컬 대화 파일에서 다시 읽어요.",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\AssistantUsagePage.tsx",
+      "domain": "core"
+    },
+    "antigravity.hero_installed_title": {
+      "value": "Antigravity와 연결되어 있어요",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.hero_not_installed_title": {
+      "value": "Antigravity hook이 아직 연결되지 않았어요",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.hero_partial_title": {
+      "value": "Antigravity hook 설정을 다시 맞춰야 해요",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.hero_invalid_title": {
+      "value": "Antigravity hooks.json 파일을 확인해 주세요",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.status_line_installed": {
+      "value": "Antigravity 한도를 받는 statusLine이 연결되어 있습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_not_installed": {
+      "value": "Antigravity 한도를 받는 statusLine이 연결되어 있지 않습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_install_change": {
+      "value": "Antigravity CLI statusLine으로 실시간 한도 받기",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_keep_settings": {
+      "value": "다른 Antigravity CLI 설정은 보존합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_stack_note": {
+      "value": "기본 statusLine과 함께 표시하도록 설정합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_switch_label": {
+      "value": "Antigravity 한도 가져오기",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.status_line_waiting": {
+      "value": "Antigravity CLI 응답 후 표시",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.hooks_disabled": {
+      "value": "Antigravity 설정에서 모든 hook이 꺼져 있습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_install.py",
+      "domain": "core"
+    },
+    "antigravity.hooks_keep_settings": {
+      "value": "다른 Antigravity 설정과 hook은 보존합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_install.py",
+      "domain": "core"
+    },
+    "antigravity.hooks_restart_note": {
+      "value": "이미 열려 있는 Antigravity 세션은 다시 시작해야 적용됩니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_install.py",
+      "domain": "core"
+    },
+    "antigravity.hooks_stale": {
+      "value": "Antigravity hooks.json이 미리보기 후 변경되어 다시 확인해야 합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_install.py",
+      "domain": "core"
+    },
+    "antigravity.hooks_invalid": {
+      "value": "Antigravity hooks.json 형식을 지원하지 않습니다: {value0}",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\integrations\\antigravity_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_stale": {
+      "value": "Antigravity CLI settings.json이 미리보기 후 변경되어 다시 확인해야 합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_invalid": {
+      "value": "Antigravity CLI settings.json 형식을 지원하지 않습니다: {value0}",
+      "revision": 1,
+      "variables": {
+        "value0": "string"
+      },
+      "context": "watched_kettle\\integrations\\antigravity_status_line_install.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_enable_failed": {
+      "value": "Antigravity statusLine을 바꾸지 못해 한도를 받을 수 없습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\features\\integrations\\activation.py",
+      "domain": "core"
+    },
+    "antigravity.status_line_disable_failed": {
+      "value": "Antigravity statusLine을 되돌리지 못했습니다. 설정 파일을 확인해 주세요.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\features\\integrations\\activation.py",
+      "domain": "core"
+    },
+    "antigravity.work_minutes_description": {
+      "value": "이 시간 동안 Antigravity 신호가 없으면 작업 중 표시를 풉니다. 도구 실행 중에는 확인 대기 시간을 씁니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "settings-ui\\src\\assistant\\Connections.tsx",
+      "domain": "core"
+    },
+    "antigravity.usage_offline": {
+      "value": "기록 저장소를 사용할 수 없어 Antigravity 기록을 모으지 않습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle\\usage\\antigravity_service.py",
+      "domain": "core"
+    },
+    "launcher.open_app_action": {
+      "value": "앱 열기",
+      "revision": 1,
+      "variables": {},
+      "context": "watched_kettle/integrations/launcher_links.py; row action that only brings the app forward, without opening the conversation",
+      "domain": "core"
+    },
+    "double_click.claude_desktop": {
+      "value": "Claude Code 열기",
+      "revision": 2,
+      "variables": {},
+      "context": "settings-ui/src/core/doubleClick.ts; brings the Claude desktop app forward",
+      "domain": "core"
+    },
+    "widget.emphasis_detail_button": {
+      "value": "상세 설정",
+      "revision": 1,
+      "variables": {},
+      "context": "Button next to the widget emphasis dropdown to open per-provider details",
+      "domain": "assistant"
+    },
+    "widget.emphasis_custom": {
+      "value": "개별 설정",
+      "revision": 1,
+      "variables": {},
+      "context": "Outer widget emphasis dropdown label when per-provider overrides are active",
+      "domain": "assistant"
+    },
+    "widget.emphasis_modal_title": {
+      "value": "크게 보여 줄 한도 상세 설정",
+      "revision": 1,
+      "variables": {},
+      "context": "Modal title for per-provider widget emphasis settings",
+      "domain": "assistant"
+    },
+    "widget.emphasis_provider_select": {
+      "value": "표시 한도",
+      "revision": 1,
+      "variables": {},
+      "context": "Per-provider select label in the widget emphasis details modal",
+      "domain": "assistant"
+    },
+    "widget.emphasis_auto_pool": {
+      "value": "자동 선택 대상",
+      "revision": 1,
+      "variables": {},
+      "context": "Label for the checkbox list of targets compared in auto mode",
+      "domain": "assistant"
+    },
+    "widget.emphasis_auto_pool_hint": {
+      "value": "체크한 항목 중 남은 비율이 가장 적은 한도를 표시합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "Helper text under the auto targets checkbox list",
+      "domain": "assistant"
+    },
+    "widget.emphasis_select_all": {
+      "value": "모두 선택",
+      "revision": 1,
+      "variables": {},
+      "context": "Action button to re-check every target in a provider's auto pool",
+      "domain": "assistant"
+    },
+    "widget.emphasis_observed": {
+      "value": "확인됨",
+      "revision": 1,
+      "variables": {},
+      "context": "Badge for a model/window option already observed on this device",
+      "domain": "assistant"
+    },
+    "widget.emphasis_unobserved": {
+      "value": "미관측",
+      "revision": 1,
+      "variables": {},
+      "context": "Badge for a known model/window option not observed yet",
+      "domain": "assistant"
+    },
+    "widget.emphasis_provider_off": {
+      "value": "사용 꺼짐",
+      "revision": 1,
+      "variables": {},
+      "context": "Status badge when a provider is turned off in connections",
+      "domain": "assistant"
+    },
+    "widget.emphasis_option_label": {
+      "value": "{name} ({duration})",
+      "revision": 1,
+      "variables": {
+        "name": "string",
+        "duration": "string"
+      },
+      "context": "Widget emphasis dropdown option label with model/bucket name and window duration",
+      "domain": "assistant"
+    },
+    "widget.emphasis_group_label": {
+      "value": "{group} · {label}",
+      "revision": 1,
+      "variables": {
+        "group": "string",
+        "label": "string"
+      },
+      "context": "Compact widget label combining a model/group name and a window duration",
+      "domain": "assistant"
+    },
+    "usage.daily_summary": {
+      "value": "{tool} 오늘 토큰 {tokens}",
+      "revision": 1,
+      "variables": {
+        "tool": "string",
+        "tokens": "string"
+      },
+      "context": "하루 사용량 요약 말풍선. tool은 Codex·Claude Code·Antigravity, tokens는 오늘 토큰 수(천 단위 쉼표). Codex는 계정 전체, 나머지는 이 기기 기준",
+      "domain": "assistant"
+    },
+    "usage.daily_summary_claude_code": {
+      "value": "Claude Code 하루 사용량 요약 (이 기기)",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 설정 > 사용량 알림의 스위치. Claude Code가 연결돼 있을 때만 보임. 이 기기에서 측정한 토큰으로 요약",
+      "domain": "assistant"
+    },
+    "usage.daily_summary_antigravity": {
+      "value": "Antigravity 하루 사용량 요약 (이 기기)",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 설정 > 사용량 알림의 스위치. Antigravity가 연결돼 있을 때만 보임. 이 기기에서 측정한 토큰으로 요약",
+      "domain": "assistant"
+    },
+    "usage.daily_summary_hour": {
+      "value": "요약 알림 시각",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 설정 > 사용량 알림. 이 시각 이후 각 도구의 작업이 끝나면 하루 한 번 요약을 띄움. 선택지는 00:00–23:00",
+      "domain": "assistant"
+    },
+    "usage.device_activity_total": {
+      "value": "전체",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 오늘의 기기 활동의 첫 열. 연결된 도구들의 오늘 토큰 합계",
+      "domain": "assistant"
+    },
+    "storage.newer_version": {
+      "value": "더 새 버전의 앱이 만든 기록이라 열지 않았습니다. 앱을 최신 버전으로 업데이트하세요. 그때까지 사용량 기록은 앱을 끄면 사라집니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "Storage status. 사용량 화면 위 오류 배너. 로컬 DB의 스키마가 이 버전보다 새로울 때",
+      "domain": "assistant"
+    },
+    "trend.not_read": {
+      "value": "{tool} 기록을 아직 읽지 못했습니다.",
+      "revision": 1,
+      "variables": {
+        "tool": "string"
+      },
+      "context": "사용량 > 현황 > 추이. 도구가 켜져 있지만 기록을 아직 못 읽었을 때. tool은 Claude Code·Antigravity",
+      "domain": "assistant"
+    },
+    "trend.antigravity_tokens_note": {
+      "value": "이 PC의 Antigravity 대화 기록 기준이며, 끝난 턴의 토큰을 끝난 시간에 셉니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 오늘 토큰 탭의 설명글 (Antigravity)",
+      "domain": "assistant"
+    },
+    "trend.antigravity_quota_note": {
+      "value": "Gemini 모델 묶음 한도 기준이며, Antigravity CLI를 쓸 때만 관측해 빈 시간이 있을 수 있습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 탭의 설명글 (Antigravity). Gemini는 모델 묶음 이름",
+      "domain": "assistant"
+    },
+    "trend.antigravity_group_quota_note": {
+      "value": "Gemini 모델 묶음 기록이 없어 {group} 묶음 한도로 보여 줍니다. Antigravity CLI를 쓸 때만 관측해 빈 시간이 있을 수 있습니다.",
+      "revision": 1,
+      "variables": {
+        "group": "string"
+      },
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 탭의 설명글 (Antigravity). 기본 Gemini 묶음 표본이 없을 때 대신 그린 모델 묶음 이름(group, 예: Gemini 4 Argon)",
+      "domain": "assistant"
+    },
+    "trend.antigravity_daily_note": {
+      "value": "이 PC의 Antigravity 대화 기록 기준이며, 다른 PC의 사용량은 들어가지 않습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 일별 토큰 탭의 설명글 (Antigravity)",
+      "domain": "assistant"
+    },
+    "trend.codex_quota_note": {
+      "value": "{limit} 한도 기준이며, 위젯의 Codex 강조 한도를 따릅니다.",
+      "revision": 1,
+      "variables": {
+        "limit": "string"
+      },
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 탭의 설명글 (Codex). limit은 한도 이름(대개 Codex)",
+      "domain": "assistant"
+    },
+    "trend.legend_remaining": {
+      "value": "남은 한도",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 그래프 범례. 남은 비율 선",
+      "domain": "assistant"
+    },
+    "trend.legend_held": {
+      "value": "마지막 관측 이후",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 그래프 범례. 마지막 관측 뒤 지금까지 이어 그린 옅은 선",
+      "domain": "assistant"
+    },
+    "trend.legend_reset": {
+      "value": "초기화",
+      "revision": 1,
+      "variables": {},
+      "context": "사용량 > 현황 > 추이 > 오늘 한도 그래프 범례. 한도가 초기화된 시점의 세로 점선",
+      "domain": "assistant"
+    },
+    "integration.limits_stale_note": {
+      "value": "15분 넘게 새 값이 없으면 위젯에 회색과 \"n분 전\"으로 표시합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > 한도 가져오기 스위치의 i 안내. Claude Code와 Antigravity가 함께 씀",
+      "domain": "assistant"
+    },
+    "antigravity.status_line_cli_note": {
+      "value": "Antigravity CLI에서 쓸 때만 갱신됩니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > 한도 가져오기 스위치의 i 안내 (Antigravity)",
+      "domain": "assistant"
+    },
+    "antigravity.terminal_help_title": {
+      "value": "터미널에서 Antigravity 쓰기",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity 한도 가져오기의 '터미널에서 쓰는 방법' 도움말 창의 제목",
+      "domain": "assistant"
+    },
+    "antigravity.terminal_help": {
+      "value": "Antigravity 한도는 터미널에서 실행한 Antigravity CLI({command})를 쓰는 동안에만 갱신됩니다. Antigravity 편집기에서 쓴 양은 다음에 CLI를 쓸 때 함께 반영됩니다.",
+      "revision": 1,
+      "variables": {
+        "command": "string"
+      },
+      "context": "연결·진단 > Antigravity 한도 가져오기의 '터미널에서 쓰는 방법' 도움말 창의 본문. command는 CLI 명령 이름(agy)",
+      "domain": "assistant"
+    },
+    "antigravity.keybinding_help": {
+      "value": "{file}에 아래 항목을 추가하면 {shortcut}로 오른쪽 편집 그룹의 새 탭에 Antigravity CLI가 열립니다. 앱은 VS Code 설정을 바꾸지 않습니다.",
+      "revision": 1,
+      "variables": {
+        "file": "string",
+        "shortcut": "string"
+      },
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > VS Code 단축키로 열기 본문",
+      "domain": "assistant"
+    },
+    "antigravity.keybinding_both_note": {
+      "value": "Claude Code 단축키와 키가 달라 같은 파일에 함께 넣어도 됩니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > 단축키 주의 사항",
+      "domain": "assistant"
+    },
+    "antigravity.help_commands_title": {
+      "value": "자주 쓰는 Antigravity CLI 명령",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > 명령 목록 제목",
+      "domain": "assistant"
+    },
+    "antigravity.help_continue": {
+      "value": "가장 최근 대화 이어서",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy -c 뒤에 붙는 설명",
+      "domain": "assistant"
+    },
+    "antigravity.help_list": {
+      "value": "저장된 대화와 ID 보기,",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy conversations list 뒤에 붙는 설명. 뒤에 agy -r ID가 이어짐",
+      "domain": "assistant"
+    },
+    "antigravity.help_resume": {
+      "value": "그 대화 다시 열기",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy -r ID 뒤에 붙는 설명",
+      "domain": "assistant"
+    },
+    "antigravity.help_models": {
+      "value": "쓸 수 있는 모델 보기,",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy models 뒤에 붙는 설명. 뒤에 agy --model이 이어짐",
+      "domain": "assistant"
+    },
+    "antigravity.help_model": {
+      "value": "이번 세션의 모델 고르기",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy --model 뒤에 붙는 설명",
+      "domain": "assistant"
+    },
+    "antigravity.help_effort": {
+      "value": "이번 세션의 추론 강도(low~max) 고르기",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 > Antigravity '터미널에서 쓰는 방법' 도움말 창 > agy --effort 뒤에 붙는 설명",
+      "domain": "assistant"
     }
   },
   "retiredIds": [
+    "home.subtitle",
+    "home.subtitle_assistant",
     "message.0449",
+    "message.0495",
     "message.0633",
     "message.0671",
+    "message.0680",
+    "message.0689",
+    "message.0720",
+    "message.0721",
+    "message.0722",
     "message.0672",
     "message.0673",
     "message.0704",
@@ -12676,6 +12952,69 @@
     "whats_new.01511.bubble_viewport",
     "whats_new.01511.pet_link",
     "whats_new.01511.animation_speed",
-    "whats_new.01511.pet_manager_clicks"
+    "whats_new.01511.pet_manager_clicks",
+    "antigravity.budget_5h_label",
+    "antigravity.budget_5h_description",
+    "antigravity.budget_7d_label",
+    "antigravity.budget_7d_description",
+    "whats_new.01512.reset_clock",
+    "whats_new.01512.memory",
+    "whats_new.01512.settings_gpu",
+    "whats_new.01512.settings_window",
+    "whats_new.01512.usage_refresh",
+    "whats_new.01512.pet_on_top",
+    "message.0367",
+    "message.0693",
+    "message.0912",
+    "message.0924",
+    "message.0935",
+    "message.0936",
+    "message.0949",
+    "message.0614",
+    "message.0666",
+    "message.0729",
+    "about.subtitle",
+    "message.1076",
+    "message.1095",
+    "message.1112",
+    "integration.other_copy_body",
+    "message.0774",
+    "antigravity.hero_installed_body",
+    "antigravity.hero_not_installed_body",
+    "message.0825",
+    "message.0826",
+    "message.0827",
+    "antigravity.status_line_switch_description",
+    "connection.repair_note",
+    "message.0677",
+    "message.0835",
+    "message.0836",
+    "message.0837",
+    "message.0028",
+    "message.1127",
+    "message.1129",
+    "message.1130",
+    "message.1118",
+    "message.1119",
+    "double_click.description",
+    "click_through.bubbles_description",
+    "message.1124",
+    "message.1134",
+    "click_through.hotkey_description",
+    "pet.appearance.help",
+    "pet.appearance.description",
+    "pet.appearance.current",
+    "pet.appearance.pending",
+    "pet.appearance.transitioning",
+    "message.0548",
+    "message.0557",
+    "message.1103",
+    "message.1107",
+    "message.1110",
+    "message.0968",
+    "message.0496",
+    "message.0893",
+    "widget.emphasis_modal_intro",
+    "message.1079"
   ]
 }

@@ -30,8 +30,10 @@
   --status-failed: #a14f3a;
   --source-codex: #4c5fa3;
   --source-claude-code: #9e5532;
+  --source-antigravity: #1f6f78;
   --chart-codex: #4c5fa3;
   --chart-claude-code: #9e5532;
+  --chart-antigravity: #1f6f78;
   --float-surface: #f7f8f3;
   --float-ink: #263230;
   --float-muted: #56625d;
@@ -56,8 +58,10 @@
   --status-failed: #eba08c;
   --source-codex: #a7b4e8;
   --source-claude-code: #e9a47f;
+  --source-antigravity: #7fd4dc;
   --chart-codex: #7d8de0;
   --chart-claude-code: #cf7b47;
+  --chart-antigravity: #5abbc6;
   --float-surface: #1d2521;
   --float-ink: #edf2ec;
   --float-muted: #b2bcb5;

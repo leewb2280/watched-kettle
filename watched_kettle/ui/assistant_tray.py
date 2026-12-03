@@ -128,6 +128,11 @@ class AssistantSystemTray(QObject):
         self.claude_usage_action = self.menu.addAction(t("message.0218"))
         self.claude_usage_action.setEnabled(False)
         self.claude_usage_action.setVisible(False)
+        self.antigravity_usage_action = self.menu.addAction(
+            t("antigravity.tray_unavailable")
+        )
+        self.antigravity_usage_action.setEnabled(False)
+        self.antigravity_usage_action.setVisible(False)
         self.menu.addSeparator()
         self.projects_menu = self.menu.addMenu(t("message.0219"))
         self.recent_menu = self.menu.addMenu(t("message.0220"))
@@ -291,6 +296,16 @@ class AssistantSystemTray(QObject):
             return ""
         return self.usage_vm.claude_code_tray_summary()
 
+    def _antigravity_usage(self):
+        """Antigravity line only once limits were seen and usage is on."""
+        if not getattr(self.usage_vm, "antigravity_enabled", True):
+            return ""
+        snapshot = getattr(self.usage_vm, "antigravity_snapshot", None)
+        if not getattr(snapshot, "buckets", ()):
+            return ""
+        summary = getattr(self.usage_vm, "antigravity_tray_summary", None)
+        return summary() if summary is not None else ""
+
     @staticmethod
     def _conversation_title(projects, thread_id):
         from watched_kettle.features.project_activity.service import (
@@ -418,6 +433,14 @@ class AssistantSystemTray(QObject):
                 self._set_text(
                     self.claude_usage_action, t("message.0233", value0=claude_usage)
                 )
+            antigravity_usage = self._antigravity_usage()
+            if self.antigravity_usage_action.isVisible() != bool(antigravity_usage):
+                self.antigravity_usage_action.setVisible(bool(antigravity_usage))
+            if antigravity_usage:
+                self._set_text(
+                    self.antigravity_usage_action,
+                    t("antigravity.tray_usage", value0=antigravity_usage),
+                )
             self._set_text(
                 self.visibility_action,
                 t("message.0224") if pet.visible else t("message.0234"),
@@ -458,6 +481,11 @@ class AssistantSystemTray(QObject):
                 )
                 + (t("message.0237", value0=usage) if codex else "")
                 + (t("message.0236", value0=claude_usage) if claude_usage else "")
+                + (
+                    t("antigravity.tray_tooltip", value0=antigravity_usage)
+                    if antigravity_usage
+                    else ""
+                )
                 + (f"\n{notice}" if notice else "")
             )
             if self.tray.toolTip() != tooltip:

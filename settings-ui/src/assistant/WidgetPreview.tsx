@@ -41,6 +41,17 @@ export function WidgetPreview({ usage }: { usage: UsageResponse }) {
     }, 150);
     return () => window.clearTimeout(timer);
   }, [usage, example, unfolded, chips]);
+  // Only what the picture cannot say: a failure, sample values, or acrylic.
+  const note = [
+    failed && preview
+      ? failed
+      : preview?.sample && !example
+        ? t("message.0967")
+        : "",
+    acrylic ? t("message.0969") : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Section title={t("message.0323")}>
       <div className="widget-preview">
@@ -87,14 +98,7 @@ export function WidgetPreview({ usage }: { usage: UsageResponse }) {
             </span>
           )}
         </div>
-        <p className="field-description">
-          {failed && preview
-            ? failed
-            : preview?.sample && !example
-              ? t("message.0967")
-              : t("message.0968")}
-          {acrylic && t("message.0969")}
-        </p>
+        {note && <p className="field-description">{note}</p>}
       </div>
     </Section>
   );

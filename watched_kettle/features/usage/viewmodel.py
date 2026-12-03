@@ -6,13 +6,19 @@ from dataclasses import replace
 
 from PySide6.QtCore import QObject, Signal
 
+from watched_kettle.usage.antigravity_limits import (
+    tray_summary as antigravity_tray_summary,
+)
 from watched_kettle.usage.claude_code_limits import tray_summary as claude_tray_summary
+from watched_kettle.preferences.models import DEFAULT_SUMMARY_HOUR
 from watched_kettle.usage.models import UsageAvailability
+from watched_kettle.usage.widget_state import codex_emphasis
 
 
 class UsageViewModel(QObject):
     snapshot_changed = Signal(object)
     claude_code_changed = Signal(object)
+    antigravity_changed = Signal(object)
 
     def __init__(self, service, preferences, parent=None):
         super().__init__(parent)
@@ -20,9 +26,13 @@ class UsageViewModel(QObject):
         self.preferences = preferences
         service.snapshot_changed.connect(self._receive)
         self._claude_buckets = ()
+        self._antigravity_buckets = ()
         claude_code = getattr(service, "claude_code_snapshot_changed", None)
         if claude_code is not None:
             claude_code.connect(self._receive_claude_code)
+        antigravity = getattr(service, "antigravity_snapshot_changed", None)
+        if antigravity is not None:
+            antigravity.connect(self._receive_antigravity)
 
     def _receive_claude_code(self, snapshot):
         self.claude_code_changed.emit(snapshot)
@@ -32,12 +42,25 @@ class UsageViewModel(QObject):
             self._claude_buckets = buckets
             self.snapshot_changed.emit(self.snapshot)
 
+    def _receive_antigravity(self, snapshot):
+        self.antigravity_changed.emit(snapshot)
+        buckets = tuple(getattr(snapshot, "buckets", ()) or ())
+        if buckets != self._antigravity_buckets:
+            self._antigravity_buckets = buckets
+            self.snapshot_changed.emit(self.snapshot)
+
     def _with_claude_code(self, snapshot):
-        """Show Claude Code limits next to Codex ones; worker state stays apart."""
+        """Show Claude Code and Antigravity limits next to Codex ones; worker state stays apart."""
         claude = self.claude_code_snapshot
         buckets = (
             tuple(getattr(claude, "buckets", ()) or ())
             if self.claude_code_enabled
+            else ()
+        )
+        antigravity = self.antigravity_snapshot
+        ag_buckets = (
+            tuple(getattr(antigravity, "buckets", ()) or ())
+            if self.antigravity_enabled
             else ()
         )
         if not self.enabled:
@@ -46,19 +69,35 @@ class UsageViewModel(QObject):
                 buckets=(),
                 availability=UsageAvailability("disabled", t("message.0478")),
             )
-        return replace(snapshot, buckets=tuple(snapshot.buckets) + buckets)
+        return replace(
+            snapshot,
+            buckets=tuple(snapshot.buckets) + buckets + ag_buckets,
+        )
 
     def claude_code_tray_summary(self):
         claude = self.claude_code_snapshot
         return claude_tray_summary(getattr(claude, "buckets", ()) or ())
+
+    def antigravity_tray_summary(self):
+        antigravity = self.antigravity_snapshot
+        return antigravity_tray_summary(getattr(antigravity, "buckets", ()) or ())
 
     @property
     def claude_code_snapshot(self):
         """Claude Code task history; None when the service has no such source."""
         return getattr(self.service, "claude_code_snapshot", None)
 
+    @property
+    def antigravity_snapshot(self):
+        """Antigravity task history; None when the service has no such source."""
+        return getattr(self.service, "antigravity_snapshot", None)
+
     def claude_code(self, method, *args):
         command = getattr(self.service, "claude_code", None)
+        return command(method, *args) if command is not None else False
+
+    def antigravity(self, method, *args):
+        command = getattr(self.service, "antigravity", None)
         return command(method, *args) if command is not None else False
 
     def _receive(self, snapshot):
@@ -101,12 +140,32 @@ class UsageViewModel(QObject):
         return getattr(self.service, "claude_code_enabled", True)
 
     @property
+    def antigravity_enabled(self):
+        return getattr(self.service, "antigravity_enabled", True)
+
+    @property
     def any_enabled(self):
-        return self.enabled or self.claude_code_enabled
+        return self.enabled or self.claude_code_enabled or self.antigravity_enabled
 
     @property
     def quiet_summary_enabled(self):
         return self.service.quiet_summary_enabled
+
+    @property
+    def claude_code_summary_enabled(self):
+        return getattr(
+            self.service, "claude_code_summary_enabled", self.quiet_summary_enabled
+        )
+
+    @property
+    def antigravity_summary_enabled(self):
+        return getattr(
+            self.service, "antigravity_summary_enabled", self.quiet_summary_enabled
+        )
+
+    @property
+    def summary_hour(self):
+        return getattr(self.service, "summary_hour", DEFAULT_SUMMARY_HOUR)
 
     @property
     def widget_visible(self):
@@ -139,6 +198,23 @@ class UsageViewModel(QObject):
     @property
     def widget_emphasis(self):
         return self.preferences.load_usage_widget_emphasis()
+
+    @property
+    def widget_emphasis_providers(self):
+        loader = getattr(self.preferences, "load_usage_widget_emphasis_providers", None)
+        if loader is not None:
+            return loader()
+        emphasis = self.widget_emphasis
+        return {
+            provider: emphasis for provider in ("codex", "claude_code", "antigravity")
+        }
+
+    @property
+    def widget_auto_excluded(self):
+        loader = getattr(self.preferences, "load_usage_widget_auto_excluded", None)
+        if loader is not None:
+            return loader()
+        return {"codex": [], "claude_code": [], "antigravity": []}
 
     @property
     def widget_reset_display(self):
@@ -182,8 +258,9 @@ class UsageViewModel(QObject):
 
     def refresh_requested(self):
         claude = self.claude_code("refresh") if self.claude_code_enabled else False
+        antigravity = self.antigravity("refresh") if self.antigravity_enabled else False
         codex = self.service.refresh(force=True) if self.enabled else False
-        return bool(claude or codex)
+        return bool(claude or antigravity or codex)
 
     def clear_device_requested(self):
         return self.service.clear_device_history()
@@ -217,8 +294,26 @@ class UsageViewModel(QObject):
         self.service.set_claude_code_enabled(enabled)
         self.snapshot_changed.emit(self.snapshot)
 
+    def set_antigravity_enabled(self, enabled):
+        setter = getattr(self.service, "set_antigravity_enabled", None)
+        if setter is not None:
+            setter(enabled)
+        self.snapshot_changed.emit(self.snapshot)
+
     def set_quiet_summary_enabled(self, enabled):
         self.service.set_quiet_summary_enabled(enabled)
+        self.snapshot_changed.emit(self.snapshot)
+
+    def set_claude_code_summary_enabled(self, enabled):
+        self.service.set_claude_code_summary_enabled(enabled)
+        self.snapshot_changed.emit(self.snapshot)
+
+    def set_antigravity_summary_enabled(self, enabled):
+        self.service.set_antigravity_summary_enabled(enabled)
+        self.snapshot_changed.emit(self.snapshot)
+
+    def set_summary_hour(self, hour):
+        self.service.set_summary_hour(hour)
         self.snapshot_changed.emit(self.snapshot)
 
     def set_widget_visible(self, visible):
@@ -241,14 +336,27 @@ class UsageViewModel(QObject):
         self.snapshot_changed.emit(self.snapshot)
         return shape
 
+    def _sync_codex_limit(self):
+        # The usage page charts the Codex limit the widget emphasizes.
+        self.service.set_selected_limit_key(
+            self.preferences.load_usage_widget_limit_key(),
+            *codex_emphasis(self.preferences),
+        )
+
     def set_widget_emphasis(self, emphasis):
         emphasis = self.preferences.save_usage_widget_emphasis(emphasis)
-        # The usage page charts hourly decreases of the emphasized Codex limit.
-        self.service.set_selected_limit_key(
-            self.preferences.load_usage_widget_limit_key()
-        )
+        self._sync_codex_limit()
         self.snapshot_changed.emit(self.snapshot)
         return emphasis
+
+    def set_widget_emphasis_provider(self, provider, mode, auto_excluded=None):
+        providers = self.preferences.save_usage_widget_emphasis_provider(provider, mode)
+        if auto_excluded is not None:
+            self.preferences.save_usage_widget_auto_excluded(provider, auto_excluded)
+        if provider == "codex":
+            self._sync_codex_limit()
+        self.snapshot_changed.emit(self.snapshot)
+        return providers.get(provider, "auto")
 
     def set_widget_reset_display(self, display):
         display = self.preferences.save_usage_widget_reset_display(display)
@@ -278,7 +386,15 @@ class UsageViewModel(QObject):
         self.preferences.save_usage_widget_tasks_visible(True)
         self.preferences.save_usage_widget_today_visible(False)
         self.set_widget_reset_display("remaining")
-        self.set_widget_emphasis("auto")
+        reset_details = getattr(
+            self.preferences, "reset_usage_widget_emphasis_details", None
+        )
+        if reset_details is not None:
+            reset_details()
+            self._sync_codex_limit()
+            self.snapshot_changed.emit(self.snapshot)
+        else:
+            self.set_widget_emphasis("auto")
 
     def set_widget_background_color(self, color):
         color = self.preferences.save_usage_widget_background_color(color)

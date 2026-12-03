@@ -31,10 +31,15 @@ from watched_kettle.usage.models import (
     merge_rate_limit_buckets,
     parse_account_usage,
     parse_rate_limit_buckets,
+    parse_reset_credits,
     resolve_usage_limit,
 )
 from watched_kettle.usage.contracts import UsageRepository
 from watched_kettle.usage.presentation import format_tray_summary
+from watched_kettle.preferences.models import (
+    DEFAULT_SUMMARY_HOUR,
+    normalize_summary_hour,
+)
 from watched_kettle.usage.notice_policy import UsageNoticePolicy
 from watched_kettle.usage.reset_time import normalize_reset_display
 from watched_kettle.usage.account_session import AccountSession, RequestContext
@@ -44,10 +49,19 @@ from watched_kettle.usage.log_recovery import LocalTurnRecovery
 from watched_kettle.usage.recovery_pages import RecoveryPages
 from watched_kettle.usage.task_query import PAGE_SIZE, ORDERS
 from watched_kettle.usage.trends import AVERAGE_DAYS, codex_quota_trend, hourly_profile
+from watched_kettle.usage.widget_state import codex_emphasis, emphasized_limit_key
 from watched_kettle.usage.conversation_catalog import UsageConversationCatalog
 from watched_kettle.usage.project_history import ProjectHistory
 from watched_kettle.features.notifications.models import NoticeRequest
 from watched_kettle.integrations.account_monitor import masked_email
+
+# Tools whose daily summary counts this PC's tokens, and their notice sessions
+# (the same ones their limit notices use).
+DEVICE_SUMMARY_TOOLS = {"claude_code": "Claude Code", "antigravity": "Antigravity"}
+DEVICE_SUMMARY_SESSIONS = {
+    "claude_code": "claude-code-usage",
+    "antigravity": "antigravity-usage",
+}
 
 
 RATE_REFRESH_MS = 5 * 60 * 1000
@@ -100,6 +114,25 @@ class CodexUsageService(QObject):
         )
         self.enabled = preferences.load_usage_enabled()
         self.quiet_summary_enabled = preferences.load_usage_quiet_summary_enabled()
+        # Claude Code and Antigravity summaries count this PC's tokens; each
+        # follows the Codex switch until chosen on its own.
+        self.device_summary_enabled = {
+            tool: bool(
+                getattr(
+                    preferences,
+                    f"load_usage_daily_summary_{tool}_enabled",
+                    lambda: self.quiet_summary_enabled,
+                )()
+            )
+            for tool in DEVICE_SUMMARY_TOOLS
+        }
+        self.summary_hour = normalize_summary_hour(
+            getattr(
+                preferences,
+                "load_usage_daily_summary_hour",
+                lambda: DEFAULT_SUMMARY_HOUR,
+            )()
+        )
         self.snapshot = UsageSnapshot(
             availability=UsageAvailability("disabled", t("message.0346"))
             if not self.enabled
@@ -154,6 +187,10 @@ class CodexUsageService(QObject):
             if hasattr(preferences, "load_usage_widget_limit_key")
             else ""
         )
+        # The widget's Codex emphasis, so the charts name the limit it shows.
+        self.codex_emphasis, self.codex_auto_excluded = codex_emphasis(preferences)
+        if not hasattr(preferences, "load_usage_widget_emphasis_providers"):
+            self.codex_emphasis = self.selected_limit_key or "auto"
 
         self.rate_timer = QTimer(self)
         self.rate_timer.setInterval(RATE_REFRESH_MS)
@@ -246,6 +283,56 @@ class CodexUsageService(QObject):
     def set_quiet_summary_enabled(self, enabled):
         self.quiet_summary_enabled = bool(enabled)
         self.preferences.save_usage_quiet_summary_enabled(self.quiet_summary_enabled)
+
+    def set_device_summary_enabled(self, tool, enabled):
+        if tool not in DEVICE_SUMMARY_TOOLS:
+            return
+        self.device_summary_enabled[tool] = bool(enabled)
+        save = getattr(
+            self.preferences, f"save_usage_daily_summary_{tool}_enabled", None
+        )
+        if save is not None:
+            save(self.device_summary_enabled[tool])
+
+    def set_summary_hour(self, hour):
+        self.summary_hour = normalize_summary_hour(hour, self.summary_hour)
+        save = getattr(self.preferences, "save_usage_daily_summary_hour", None)
+        if save is not None:
+            save(self.summary_hour)
+
+    def observe_device_usage(self, tool, snapshot):
+        """A Claude Code or Antigravity history snapshot; may send its summary."""
+        if tool not in DEVICE_SUMMARY_TOOLS:
+            return
+        availability = getattr(snapshot, "availability", None)
+        if getattr(availability, "state", "") == "disabled":
+            # Turning collection back on imports the tasks it missed; those
+            # are not new work, so the next ready snapshot sets a new baseline.
+            self.notice_policy.forget_device_baseline(f"device:{tool}")
+            return
+        self.notice_policy.device_daily_summary(
+            f"device:{tool}",
+            DEVICE_SUMMARY_TOOLS[tool],
+            getattr(snapshot, "daily_tokens", ()),
+            getattr(availability, "state", "") == "ready",
+            self.device_summary_enabled[tool],
+            self.summary_hour,
+            lambda message, urgency, key: self._emit_device_notice(
+                tool, message, urgency, key
+            ),
+        )
+
+    def _emit_device_notice(self, tool, message, urgency, deduplication_key):
+        self.notice_requested.emit(
+            NoticeRequest(
+                source="system",
+                session_id=DEVICE_SUMMARY_SESSIONS[tool],
+                urgency=urgency,
+                message=str(message)[:120],
+                deduplication_key=deduplication_key,
+                category="usage",
+            )
+        )
 
     def refresh(self, force=False, refresh_id=0):
         if not self.enabled:
@@ -525,8 +612,11 @@ class CodexUsageService(QObject):
         self._refresh_hourly_activity()
         return cleared
 
-    def set_selected_limit_key(self, key):
+    def set_selected_limit_key(self, key, emphasis=None, auto_excluded=()):
+        """The widget's Codex limit; without ``emphasis`` the key is the choice."""
         self.selected_limit_key = str(key or "")
+        self.codex_emphasis = str(emphasis or self.selected_limit_key or "auto")
+        self.codex_auto_excluded = tuple(auto_excluded or ())
         self._refresh_hourly_activity()
 
     def set_reset_display(self, display):
@@ -842,8 +932,13 @@ class CodexUsageService(QObject):
                 self._additional_limits_pending,
                 "",
             )
+            # Extra reads during work need only the credit count; the detail
+            # list is a separate backend lookup kept for full reads.
             request_id = self._request(
-                "account/rateLimits/read", None, "limits", full_refresh=False
+                "account/rateLimits/read",
+                {"excludeResetCreditDetails": True},
+                "limits",
+                full_refresh=False,
             )
             if request_id is None:
                 return
@@ -1055,22 +1150,25 @@ class CodexUsageService(QObject):
             self._reset_account()
             self.refresh()
             return
-        reset_credits = (
+        count, details = parse_reset_credits(
             result.get("rateLimitResetCredits") if isinstance(result, dict) else None
         )
         reset_credit_count = self.snapshot.reset_credit_count
-        reset_credit_supplied = False
-        if isinstance(reset_credits, dict):
-            try:
-                reset_credit_count = int(str(reset_credits.get("availableCount")))
-                reset_credit_supplied = True
-            except TypeError, ValueError:
-                pass
+        reset_credit_details = self.snapshot.reset_credits
+        reset_credit_supplied = count is not None
+        if reset_credit_supplied:
+            # A count-only read keeps the last details while the count holds.
+            if details is None and count != reset_credit_count:
+                reset_credit_details = None
+            elif details is not None:
+                reset_credit_details = details
+            reset_credit_count = count
         fresh = parse_rate_limit_buckets(result)
         if not fresh:
             if reset_credit_supplied:
                 self._publish(
                     reset_credit_count=reset_credit_count,
+                    reset_credits=reset_credit_details,
                     last_updated_at=self._now(),
                 )
             if sparse:
@@ -1084,6 +1182,7 @@ class CodexUsageService(QObject):
             buckets=buckets,
             **(self._history_values(account_hash, latest=True) if full_refresh else {}),
             reset_credit_count=reset_credit_count,
+            reset_credits=reset_credit_details,
             availability=UsageAvailability(
                 "available",
                 t("message.0401") if account_hash else t("message.0402"),
@@ -1155,12 +1254,25 @@ class CodexUsageService(QObject):
             now.astimezone(self._local_timezone).hour,
             day=local_day,
         )
+        emphasized = emphasized_limit_key(
+            "codex",
+            self.snapshot.buckets,
+            self.codex_emphasis,
+            self.codex_auto_excluded,
+        )
+        selected = resolve_usage_limit(
+            self.snapshot.buckets, emphasized or self.selected_limit_key
+        )
+        # The trend follows the limit the widget emphasizes, like today's
+        # device activity, so both name the same limit.
         trend_quota = codex_quota_trend(
             quota_samples,
             local_day,
             self._local_timezone,
             now,
-            limit_id=main_codex_limit_id(self.snapshot.buckets),
+            limit_id=selected.limit_id
+            if selected is not None
+            else main_codex_limit_id(self.snapshot.buckets),
         )
         observed_values = [
             bucket.tokens
@@ -1168,7 +1280,6 @@ class CodexUsageService(QObject):
             if bucket.tokens is not None and bucket.observed_intervals > 0
         ]
         observed = sum(observed_values) if observed_values else None
-        selected = resolve_usage_limit(self.snapshot.buckets, self.selected_limit_key)
         selected_key = selected.key if selected is not None else self.selected_limit_key
         selected_limit_id, separator, selected_slot = selected_key.partition("|")
         selected_quota_samples = [
@@ -1194,7 +1305,6 @@ class CodexUsageService(QObject):
             device_legacy_records=legacy,
             hourly_activity=hourly,
             observed_today_tokens=observed,
-            unclassified_today_tokens=None,
             last_sample_at=token_events[-1].occurred_at if token_events else None,
             quota_hourly_activity=quota_hourly,
             trend_hours=trend_hours,
@@ -1392,7 +1502,7 @@ class CodexUsageService(QObject):
 
     def _maybe_daily_summary(self):
         return self.notice_policy.daily_summary(
-            self.snapshot, self.quiet_summary_enabled
+            self.snapshot, self.quiet_summary_enabled, self.summary_hour
         )
 
     def _emit_notice(self, message, urgency, deduplication_key="", replacement_key=""):

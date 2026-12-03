@@ -4,7 +4,7 @@ export type JsonValue = string | number | boolean | null | Array<JsonValue> | { 
 
 export type Scalar = string | number | boolean | null;
 
-export type Provider = "codex" | "claude_code";
+export type Provider = "codex" | "claude_code" | "antigravity";
 
 export type ElementKind = "pattern" | "ornament" | "photo" | "frame" | "sticker";
 
@@ -32,7 +32,7 @@ export type EffectiveAppearance = Appearance & {
   highContrast: boolean;
 };
 
-export type DoubleClickAction = "settings_home" | "codex" | "claude" | "wave_only";
+export type DoubleClickAction = "settings_home" | "codex" | "claude" | "claude_desktop" | "antigravity" | "wave_only";
 
 export type HotkeyStatus = "unassigned" | "registered" | "in_use" | "invalid" | "unavailable";
 
@@ -883,6 +883,14 @@ export type UsageRefreshState = {
   completed_at: string | null;
 };
 
+export type ResetCredit = {
+  status: "available" | "redeeming" | "redeemed" | "unknown";
+  granted_at: string | null;
+  expires_at: string | null;
+  title: string;
+  description: string;
+};
+
 export type UsageSnapshot = {
   project_mode: boolean;
   projects: Array<ProjectUsageSummary>;
@@ -920,7 +928,6 @@ export type UsageSnapshot = {
   task_history_has_more: boolean;
   hourly_activity: Array<HourlyActivityBucket>;
   observed_today_tokens: number | null;
-  unclassified_today_tokens: number | null;
   last_sample_at: string | null;
   quota_hourly_activity: Array<HourlyQuotaBucket>;
   trend_hours: { [key: string]: JsonValue } | null;
@@ -930,6 +937,7 @@ export type UsageSnapshot = {
   quota_last_sample_at: string | null;
   selected_quota_key: string;
   reset_credit_count: number | null;
+  reset_credits: Array<ResetCredit> | null;
   last_updated_at: string | null;
   storage_error: string;
   clearing_history: boolean;
@@ -1203,6 +1211,7 @@ export type QuotaTrend = {
   now_remaining: number | null;
   spent: number | null;
   observed: number;
+  group?: string;
 };
 
 export type ProviderTrend = {
@@ -1216,6 +1225,20 @@ export type Trends = {
   now_hour: number;
   codex: ProviderTrend;
   claude_code: ProviderTrend;
+  antigravity: ProviderTrend;
+};
+
+export type DeviceActivityColumn = {
+  key: "total" | "codex" | "claude_code" | "antigravity";
+  label: string;
+  tokens: number | null;
+  decrease: number | null;
+  window: string;
+};
+
+export type DeviceActivity = {
+  columns: Array<DeviceActivityColumn>;
+  last_at: string | null;
 };
 
 export type LimitGroup = {
@@ -1224,7 +1247,39 @@ export type LimitGroup = {
   limits: Array<UsageLimitOption>;
 };
 
+export type WidgetEmphasisOption = {
+  key: string;
+  label: string;
+  limit_id: string;
+  slot: "primary" | "secondary";
+  observed: boolean;
+};
+
+export type ProviderWidgetEmphasis = {
+  provider: Provider;
+  label: string;
+  enabled: boolean;
+  mode: string;
+  auto_excluded: Array<string>;
+  options: Array<WidgetEmphasisOption>;
+};
+
+export type WidgetEmphasisDetail = {
+  providers: Array<ProviderWidgetEmphasis>;
+};
+
+export type ProviderWidgetEmphasisUpdate = {
+  provider: Provider;
+  mode: string;
+  auto_excluded?: Array<string>;
+};
+
 export type ClaudeUsage = {
+  data: ClaudeCodeUsageSnapshot;
+  status_line: string | null;
+};
+
+export type AntigravityUsage = {
   data: ClaudeCodeUsageSnapshot;
   status_line: string | null;
 };
@@ -1233,14 +1288,18 @@ export type UsageResponse = {
   epoch: number;
   enabled: boolean;
   claude_code_enabled: boolean;
+  antigravity_enabled: boolean;
   any_enabled: boolean;
   data: UsageSnapshot;
   limits: Array<UsageLimitOption>;
   limit_groups: Array<LimitGroup>;
+  widget_emphasis_detail: WidgetEmphasisDetail;
   controls: Array<Control>;
   hours: Array<number>;
   trends: Trends;
+  device_activity: DeviceActivity;
   claude_code: ClaudeUsage | null;
+  antigravity: AntigravityUsage | null;
 };
 
 export type ActivityRow = {
@@ -1295,6 +1354,21 @@ export type ClaudeIntegration = {
   status_line: StatusLine | null;
 };
 
+export type AntigravityStatusLine = {
+  state: string;
+  message: string;
+  has_original: boolean;
+  observed_at: string | null;
+};
+
+export type AntigravityIntegration = {
+  active: boolean;
+  install: InstallStatus;
+  work_minutes: number;
+  waiting_minutes: number;
+  status_line: AntigravityStatusLine | null;
+};
+
 export type TrustDiagnostic = {
   valid?: boolean;
   approved_count?: number;
@@ -1324,6 +1398,8 @@ export type Diagnostics = {
   last_error?: string;
   claude_code?: ProviderDiagnostic;
   claude_code_transcript?: MonitorDiagnostic;
+  antigravity?: ProviderDiagnostic;
+  antigravity_transcript?: MonitorDiagnostic;
   global_hook_trust?: TrustDiagnostic;
   jsonl_monitor?: MonitorDiagnostic;
   codex_environment?: EnvironmentDiagnostic;
@@ -1353,6 +1429,7 @@ export type IntegrationResponse = {
   install: InstallStatus;
   storage: StorageStatus;
   claude_code: ClaudeIntegration | null;
+  antigravity: AntigravityIntegration | null;
   connection_alerts: Array<ConnectionAlert>;
 };
 
@@ -1367,12 +1444,12 @@ export type WidgetPreviewRequest = {
 };
 
 export type UsageBoolean = Context & {
-  key: "quiet_summary" | "widget_visible" | "widget_tasks" | "widget_today" | "widget_click_through";
+  key: "quiet_summary" | "daily_summary_claude_code" | "daily_summary_antigravity" | "widget_visible" | "widget_tasks" | "widget_today" | "widget_click_through";
   value: boolean;
 };
 
 export type UsageNumber = Context & {
-  key: "widget_opacity" | "widget_scale" | "chart_days";
+  key: "widget_opacity" | "widget_scale" | "chart_days" | "daily_summary_hour";
   value: number;
 };
 
@@ -1386,7 +1463,12 @@ export type UsageHours = Context & {
   value: Array<number>;
 };
 
-export type UsageSetting = UsageBoolean | UsageNumber | UsageString | UsageHours;
+export type UsageProviderEmphasis = Context & {
+  key: "widget_emphasis_provider";
+  value: ProviderWidgetEmphasisUpdate;
+};
+
+export type UsageSetting = UsageBoolean | UsageNumber | UsageString | UsageHours | UsageProviderEmphasis;
 
 export type QueryOptions = Context & {
   provider?: Provider;
@@ -1435,7 +1517,7 @@ export type ToolPreview = Context & {
 
 export type HookPreview = Context & {
   operation: "install" | "repair" | "remove";
-  provider?: "codex" | "claude_code" | "claude_code_status_line";
+  provider?: "codex" | "claude_code" | "claude_code_status_line" | "antigravity" | "antigravity_status_line";
 };
 
 export type IntegrationPreview = ToolPreview | HookPreview;
@@ -1448,7 +1530,7 @@ export type Plan = {
 };
 
 export type TimeoutSetting = Context & {
-  key: "claude_code_work_minutes" | "claude_code_waiting_minutes";
+  key: "claude_code_work_minutes" | "claude_code_waiting_minutes" | "antigravity_work_minutes" | "antigravity_waiting_minutes";
   value: number;
 };
 

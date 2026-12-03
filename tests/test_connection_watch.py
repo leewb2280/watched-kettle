@@ -24,9 +24,13 @@ from tests.test_pet_preferences import FakeSettings
 
 class Tools:
     def __init__(self):
-        self.enabled = {"codex": True, "claude_code": False}
-        self.detected = {"codex": True, "claude_code": False}
-        self.states = {"codex": "installed", "claude_code": "installed"}
+        self.enabled = {"codex": True, "claude_code": False, "antigravity": False}
+        self.detected = {"codex": True, "claude_code": False, "antigravity": False}
+        self.states = {
+            "codex": "installed",
+            "claude_code": "installed",
+            "antigravity": "installed",
+        }
         self.inspected = []
 
     def inspect(self, tool):

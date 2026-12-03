@@ -1,11 +1,13 @@
 """User-requested update against the local test server: rules, check, download."""
 
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -17,7 +19,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from scripts import serve_update_test
-from watched_kettle.application import update_check
+from watched_kettle.application import logging as app_logging, update_check
 from watched_kettle.application.update_check import (
     UpdateService,
     download_url_allowed,
@@ -30,6 +32,11 @@ from watched_kettle.branding import (
     APPLICATION_VERSION,
     RELEASE_REPOSITORY,
     UPDATE_REPOSITORY,
+)
+from watched_kettle.integrations.agent_quota_rules import (
+    MAX_RULES_BYTES,
+    RULES_FILENAME,
+    load_antigravity_rules,
 )
 from watched_kettle.ui.pet_tray import check_updates, update_action_text
 from tests.update_bundle_support import KIND, build_release
@@ -1011,6 +1018,427 @@ class UpdateCheckScheduleTests(unittest.TestCase):
         self.assertFalse(source_run.timer.isActive())
         source_run.set_enabled(True)
         self.assertFalse(source_run.timer.isActive())
+
+
+class _QuotaRulesReleaseHandler(BaseHTTPRequestHandler):
+    server: "_QuotaRulesReleaseServer"
+
+    def log_message(self, format, *args):
+        return
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == serve_update_test.API_PATH:
+            row = {
+                "tag_name": f"v{self.server.version}",
+                "html_url": f"{self.server.base_url}/releases/tag/v{self.server.version}",
+                "assets": self.server.assets_payload(),
+            }
+            body = json.dumps(row).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if path.startswith("/download/"):
+            name = path[len("/download/") :]
+            if name in self.server.files or name in self.server.redirects:
+                target = self.server.redirects.get(
+                    name, f"{self.server.base_url}/assets/{name}"
+                )
+                self.send_response(302)
+                self.send_header("Location", target)
+                self.end_headers()
+                return
+
+        if path.startswith("/assets/"):
+            name = path[len("/assets/") :]
+            if name in self.server.drop_connection:
+                self.connection.close()
+                return
+            stall = self.server.stall_events.get(name)
+            if stall is not None:
+                stall.wait(timeout=5.0)
+            status = self.server.statuses.get(name, 200)
+            if status != 200:
+                self.send_response(status)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            if name in self.server.files:
+                body = self.server.files[name]
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except OSError:
+                    pass
+                return
+
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+class _QuotaRulesReleaseServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, version=APPLICATION_VERSION):
+        self.version = version
+        self.files: dict[str, bytes] = {}
+        self.custom_assets: list[dict[str, object]] | None = None
+        self.redirects: dict[str, str] = {}
+        self.statuses: dict[str, int] = {}
+        self.drop_connection: set[str] = set()
+        self.stall_events: dict[str, threading.Event] = {}
+        self.omit_sizes: set[str] = set()
+        super().__init__(("127.0.0.1", 0), _QuotaRulesReleaseHandler)
+
+    @property
+    def base_url(self):
+        return f"http://127.0.0.1:{self.server_address[1]}"
+
+    def handle_error(self, request, client_address):
+        return
+
+    def assets_payload(self):
+        if self.custom_assets is not None:
+            return self.custom_assets
+        assets = []
+        for name, data in self.files.items():
+            entry: dict[str, object] = {
+                "name": name,
+                "browser_download_url": f"{self.base_url}/download/{name}",
+            }
+            if name not in self.omit_sizes:
+                entry["size"] = len(data)
+            assets.append(entry)
+        return assets
+
+
+class QuotaRulesSyncTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.cache_path = self.root / "runtime" / RULES_FILENAME
+        self.servers: list[_QuotaRulesReleaseServer] = []
+        self.services: list[UpdateService] = []
+
+    def tearDown(self):
+        for service in self.services:
+            service.close()
+        QTest.qWait(20)
+        for server in self.servers:
+            for event in server.stall_events.values():
+                event.set()
+            server.shutdown()
+            server.server_close()
+
+    @staticmethod
+    def _valid_rules_bytes(
+        revision=2, group="neon", label="Gemini 4 Neon", short="Neon"
+    ):
+        payload = {
+            "schemaVersion": 1,
+            "revision": revision,
+            "antigravity": {
+                "groupOrder": ["gemini", group, "claude_gpt"],
+                "groupLabels": {group: label},
+                "widgetShortLabels": {group: short},
+            },
+        }
+        return json.dumps(payload).encode("utf-8")
+
+    @staticmethod
+    def _checksum_bytes(raw_bytes, name=RULES_FILENAME):
+        digest = hashlib.sha256(raw_bytes).hexdigest()
+        return f"{digest}  {name}\n".encode("ascii")
+
+    def _start_server(self, version=APPLICATION_VERSION):
+        server = _QuotaRulesReleaseServer(version=version)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.servers.append(server)
+        return server
+
+    def _make_service(self, server):
+        source = self.root / f"UPDATE_SOURCE_{len(self.services)}.json"
+        source.write_text(
+            json.dumps(serve_update_test.update_source(server.server_address[1])),
+            encoding="utf-8",
+        )
+        service = UpdateService(
+            source,
+            updates_dir=self.root / "updates",
+            rules_cache_path=self.cache_path,
+        )
+        self.services.append(service)
+        return service
+
+    def _wait_for_check_and_rules(self, service, timeout_ms=5000):
+        waited = 0
+        while (
+            service.state == "checking" or service._rules_reply is not None
+        ) and waited < timeout_ms:
+            QTest.qWait(10)
+            waited += 10
+        self.assertNotEqual(service.state, "checking")
+        self.assertIsNone(service._rules_reply)
+
+    def _seed_valid_cache(self):
+        existing = self._valid_rules_bytes(
+            revision=1, group="existing", label="Existing Group", short="Existing"
+        )
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cache_path.write_bytes(existing)
+        return existing
+
+    def test_syncs_and_verifies_rules_when_app_version_is_current(self):
+        raw_rules = self._valid_rules_bytes()
+        server = self._start_server(version=APPLICATION_VERSION)
+        server.files[RULES_FILENAME] = raw_rules
+        server.files[RULES_FILENAME + ".sha256"] = self._checksum_bytes(raw_rules)
+
+        service = self._make_service(server)
+        service.check()
+        self._wait_for_check_and_rules(service)
+
+        self.assertEqual(service.state, "current")
+        self.assertEqual(service.snapshot()["retry"], "")
+        self.assertEqual(self.cache_path.read_bytes(), raw_rules)
+        loaded = load_antigravity_rules(self.cache_path)
+        self.assertEqual(loaded["groupLabels"]["neon"], "Gemini 4 Neon")
+        self.assertEqual(
+            [p.name for p in self.cache_path.parent.iterdir()], [RULES_FILENAME]
+        )
+
+    def test_syncs_rules_when_newer_version_available_without_checksum_asset(self):
+        raw_rules = self._valid_rules_bytes(
+            revision=3, group="argon_next", label="Argon Next", short="ArgonNext"
+        )
+        server = self._start_server(version="9.9.9")
+        server.files[RULES_FILENAME] = raw_rules
+
+        service = self._make_service(server)
+        service.check()
+        self._wait_for_check_and_rules(service)
+
+        self.assertEqual(service.state, "available")
+        self.assertEqual(service.snapshot()["version"], "9.9.9")
+        loaded = load_antigravity_rules(self.cache_path)
+        self.assertEqual(loaded["widgetShortLabels"]["argon_next"], "ArgonNext")
+
+    def test_disallowed_host_and_redirect_fail_open_without_touching_cache_or_state(
+        self,
+    ):
+        existing = self._seed_valid_cache()
+        new_rules = self._valid_rules_bytes()
+
+        # 1. Direct disallowed URL on rules asset.
+        server1 = self._start_server()
+        server1.custom_assets = [
+            {
+                "name": RULES_FILENAME,
+                "size": len(new_rules),
+                "browser_download_url": "https://evil.example.com/agent-quota-rules.json",
+            }
+        ]
+        service1 = self._make_service(server1)
+        service1.check()
+        self._wait_for_check_and_rules(service1)
+        self.assertEqual(service1.state, "current")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+        # 2. Redirect to disallowed host.
+        server2 = self._start_server()
+        server2.files[RULES_FILENAME] = new_rules
+        server2.redirects[RULES_FILENAME] = (
+            "https://evil.example.com/agent-quota-rules.json"
+        )
+        service2 = self._make_service(server2)
+        service2.check()
+        self._wait_for_check_and_rules(service2)
+        self.assertEqual(service2.state, "current")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+        # 3. Allowed rules URL, but .sha256 asset points to disallowed host.
+        server3 = self._start_server()
+        server3.custom_assets = [
+            {
+                "name": RULES_FILENAME,
+                "size": len(new_rules),
+                "browser_download_url": f"{server3.base_url}/download/{RULES_FILENAME}",
+            },
+            {
+                "name": RULES_FILENAME + ".sha256",
+                "size": 90,
+                "browser_download_url": "https://evil.example.com/agent-quota-rules.json.sha256",
+            },
+        ]
+        server3.files[RULES_FILENAME] = new_rules
+        service3 = self._make_service(server3)
+        service3.check()
+        self._wait_for_check_and_rules(service3)
+        self.assertEqual(service3.state, "current")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+    def test_bad_sha256_and_checksum_errors_fail_open_without_corrupting_cache(self):
+        existing = self._seed_valid_cache()
+        new_rules = self._valid_rules_bytes()
+        bad_checksums = (
+            f"{'0' * 64}  {RULES_FILENAME}\n".encode("ascii"),
+            b"not-a-valid-checksum\n",
+            self._checksum_bytes(new_rules, name="other-file.json"),
+        )
+        for checksum_bytes in bad_checksums:
+            with self.subTest(checksum=checksum_bytes):
+                server = self._start_server()
+                server.files[RULES_FILENAME] = new_rules
+                server.files[RULES_FILENAME + ".sha256"] = checksum_bytes
+                service = self._make_service(server)
+                service.check()
+                self._wait_for_check_and_rules(service)
+                self.assertEqual(service.state, "current")
+                self.assertEqual(self.cache_path.read_bytes(), existing)
+
+        # Missing/404 checksum file when listed in assets must also fail-open.
+        server_404 = self._start_server()
+        server_404.files[RULES_FILENAME] = new_rules
+        server_404.files[RULES_FILENAME + ".sha256"] = self._checksum_bytes(new_rules)
+        server_404.statuses[RULES_FILENAME + ".sha256"] = 404
+        service_404 = self._make_service(server_404)
+        service_404.check()
+        self._wait_for_check_and_rules(service_404)
+        self.assertEqual(service_404.state, "current")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+    def test_corrupt_json_invalid_schema_and_oversized_rules_fail_open(self):
+        existing = self._seed_valid_cache()
+        bad_schema = json.dumps({"schemaVersion": 99, "antigravity": {}})
+        invalid_payloads = (
+            (b"{not valid json", False),
+            (bad_schema.encode("utf-8"), False),
+            (b"x" * (MAX_RULES_BYTES + 1024), True),
+        )
+        for payload, omit_size in invalid_payloads:
+            with self.subTest(size=len(payload), omit_size=omit_size):
+                server = self._start_server()
+                server.files[RULES_FILENAME] = payload
+                server.files[RULES_FILENAME + ".sha256"] = self._checksum_bytes(payload)
+                if omit_size:
+                    server.omit_sizes.add(RULES_FILENAME)
+                service = self._make_service(server)
+                service.check()
+                self._wait_for_check_and_rules(service)
+                self.assertEqual(service.state, "current")
+                self.assertEqual(self.cache_path.read_bytes(), existing)
+
+        # Metadata size > MAX_RULES_BYTES is rejected before download.
+        server_meta = self._start_server()
+        server_meta.custom_assets = [
+            {
+                "name": RULES_FILENAME,
+                "size": MAX_RULES_BYTES + 1,
+                "browser_download_url": f"{server_meta.base_url}/download/{RULES_FILENAME}",
+            }
+        ]
+        service_meta = self._make_service(server_meta)
+        service_meta.check()
+        self._wait_for_check_and_rules(service_meta)
+        self.assertEqual(service_meta.state, "current")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+    def test_network_failure_fails_open_without_changing_state_or_cache(self):
+        existing = self._seed_valid_cache()
+        new_rules = self._valid_rules_bytes()
+
+        # HTTP 500 error on rules download.
+        server_500 = self._start_server()
+        server_500.files[RULES_FILENAME] = new_rules
+        server_500.statuses[RULES_FILENAME] = 500
+        service_500 = self._make_service(server_500)
+        service_500.check()
+        self._wait_for_check_and_rules(service_500)
+        self.assertEqual(service_500.state, "current")
+        self.assertEqual(service_500.snapshot()["retry"], "")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+        # Abrupt connection drop on rules download.
+        server_drop = self._start_server()
+        server_drop.files[RULES_FILENAME] = new_rules
+        server_drop.drop_connection.add(RULES_FILENAME)
+        service_drop = self._make_service(server_drop)
+        service_drop.check()
+        self._wait_for_check_and_rules(service_drop)
+        self.assertEqual(service_drop.state, "current")
+        self.assertEqual(service_drop.snapshot()["retry"], "")
+        self.assertEqual(self.cache_path.read_bytes(), existing)
+
+    def test_close_aborts_inflight_rules_reply_cleanly(self):
+        server = self._start_server()
+        stall = threading.Event()
+        server.stall_events[RULES_FILENAME] = stall
+        server.files[RULES_FILENAME] = self._valid_rules_bytes()
+
+        service = self._make_service(server)
+        service.check()
+        waited = 0
+        while (
+            service.state == "checking" or service._rules_reply is None
+        ) and waited < 5000:
+            QTest.qWait(10)
+            waited += 10
+        self.assertEqual(service.state, "current")
+        self.assertIsNotNone(service._rules_reply)
+
+        service.close()
+        service.close()
+        self.assertIsNone(service._rules_reply)
+        self.assertFalse(service._rules_timer.isActive())
+        self.assertEqual(service.state, "current")
+        self.assertFalse(self.cache_path.exists())
+        stall.set()
+
+    def test_rules_sync_logs_only_allowed_structured_fields(self):
+        recorded: list[tuple[tuple[object, ...], dict[str, object]]] = []
+        original_log = update_check.log_event
+
+        def capture(*args, **kwargs):
+            recorded.append((args, kwargs))
+            return original_log(*args, **kwargs)
+
+        raw_rules = self._valid_rules_bytes()
+        server = self._start_server()
+        server.files[RULES_FILENAME] = raw_rules
+        server.files[RULES_FILENAME + ".sha256"] = self._checksum_bytes(raw_rules)
+
+        with patch.object(update_check, "log_event", side_effect=capture):
+            service = self._make_service(server)
+            service.check()
+            self._wait_for_check_and_rules(service)
+
+            bad_server = self._start_server()
+            bad_server.files[RULES_FILENAME] = b"{corrupt"
+            bad_server.files[RULES_FILENAME + ".sha256"] = self._checksum_bytes(
+                b"{corrupt"
+            )
+            bad_service = self._make_service(bad_server)
+            bad_service.check()
+            self._wait_for_check_and_rules(bad_service)
+
+        rules_logs = [item for item in recorded if item[0][:1] == ("update.rules",)]
+        self.assertGreaterEqual(len(rules_logs), 2)
+        for _args, fields in rules_logs:
+            self.assertTrue(set(fields).issubset(app_logging._EVENT_FIELDS), fields)
+            self.assertEqual(app_logging._safe_event_fields(fields), fields)
 
 
 if __name__ == "__main__":

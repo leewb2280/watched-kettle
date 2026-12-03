@@ -397,7 +397,6 @@ class CoreSettingsAdapter(QObject):
                     dict(value=CODEX_MAX_PET_WIDTH, label=t("message.0555")),
                     dict(value=EXTENDED_MAX_PET_WIDTH, label=t("message.0556")),
                 ],
-                description=t("message.0028"),
                 groupId="pet_appearance",
                 group=t("message.0536"),
             ),
@@ -504,7 +503,6 @@ class CoreSettingsAdapter(QObject):
                 status=hotkey_status(self.click_through, PET_LOCK, hotkey),
                 groupId="pet_behavior",
                 group=t("message.0538"),
-                description=t("click_through.hotkey_description"),
             ),
         ]
         if self.assistant:
@@ -515,19 +513,10 @@ class CoreSettingsAdapter(QObject):
                     s.click_through_bubbles,
                     groupId="pet_behavior",
                     group=t("message.0538"),
-                    description=t("click_through.bubbles_description"),
                 )
             )
         if s.appearance is not None:
             appearance = s.appearance
-            names = {row.id: row.label for row in appearance.choices}
-            state = (
-                t("pet.appearance.transitioning")
-                if appearance.transitioning
-                else t("pet.appearance.pending", name=names[appearance.target_id])
-                if appearance.pending
-                else t("pet.appearance.current", name=names[appearance.current_id])
-            )
             controls.append(
                 control(
                     "pet_appearance",
@@ -543,7 +532,6 @@ class CoreSettingsAdapter(QObject):
                     ],
                     groupId="pet_behavior",
                     group=t("message.0538"),
-                    description=t("pet.appearance.description", state=state),
                 )
             )
             package = appearance.package_auto
@@ -623,12 +611,6 @@ class CoreSettingsAdapter(QObject):
                         ),
                     )
                 ],
-                description=(
-                    None
-                    if has_custom
-                    else t("message.0548")
-                    + (t("message.0557") if s.bubble_theme_mode == "custom" else "")
-                ),
                 groupId="bubble_design",
                 group=t("message.0539"),
             )

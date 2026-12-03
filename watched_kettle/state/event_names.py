@@ -12,6 +12,11 @@ SOURCE_ALIASES = {
     "claude": "claude_code",
     "claude-code": "claude_code",
     "claude_code": "claude_code",
+    "antigravity": "antigravity",
+    "antigravity-cli": "antigravity",
+    "antigravity-ide": "antigravity",
+    "agy": "antigravity",
+    "gemini": "antigravity",
     "calendar": "schedule",
     "reminder": "schedule",
     "schedule": "schedule",
@@ -20,13 +25,14 @@ SOURCE_ALIASES = {
 SOURCE_LABELS = {
     "codex": "Codex",
     "claude_code": "Claude Code",
+    "antigravity": "Antigravity",
     "schedule": "일정",
     "system": "비서",
 }
 
 # Coding agents whose hook events drive pet work states. Other sources
 # (schedule, manual) only raise notifications.
-AGENT_SOURCES = frozenset({"codex", "claude_code"})
+AGENT_SOURCES = frozenset({"codex", "claude_code", "antigravity"})
 
 URGENCY_ALIASES = {
     "urgent": "high",
@@ -106,6 +112,7 @@ def outcome_reason(value):
         return value
     return {
         "usagelimitexceeded": "usage_limit",
+        "maxtokenbudgetexceeded": "usage_limit",
         "ratelimitexceeded": "rate_limit",
         "sessionbudgetexceeded": "budget_limit",
         "contextwindowexceeded": "context_limit",

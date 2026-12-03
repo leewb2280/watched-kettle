@@ -28,12 +28,17 @@ from watched_kettle.features.integrations.activation import (
 )
 from watched_kettle.features.notifications.actions import ActionTarget
 from watched_kettle.features.notifications.models import NoticeRequest
+from watched_kettle.integrations.antigravity_install import AntigravityHookInstaller
+from watched_kettle.integrations.antigravity_status_line_install import (
+    AntigravityStatusLineInstaller,
+)
 from watched_kettle.integrations.claude_code_hooks import normalize_claude_code_hook
 from watched_kettle.integrations.claude_code_install import ClaudeCodeHookInstaller
 from watched_kettle.integrations.claude_code_status_line import normalize_status_line
 from watched_kettle.integrations.claude_code_status_line_install import (
     ClaudeCodeStatusLineInstaller,
 )
+from watched_kettle.integrations.codex_hooks import sanitize_pet_event
 from watched_kettle.integrations.codex_install import CodexHookInstaller
 from watched_kettle.integrations.codex_ipc import CodexHookServer
 from watched_kettle.integrations.windows_startup import StartupRegistrationStatus
@@ -42,6 +47,7 @@ from watched_kettle.ui.fonts import configure_application_font
 from watched_kettle.usage.models import (
     DailyUsageBucket,
     RateLimitBucket,
+    ResetCredit,
     UsageAvailability,
     UsageWindow,
 )
@@ -187,8 +193,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="watched-kettle-settings-qa-") as folder:
         root = Path(folder)
         os.environ["CODEX_HOME"] = str(root / "codex")
-        # Never read the developer's ~/.claude; one isolated finished turn.
+        # Never read the developer's ~/.claude or ~/.gemini; one isolated finished turn.
         os.environ["CLAUDE_CONFIG_DIR"] = str(root / "claude")
+        os.environ["GEMINI_CONFIG_DIR"] = str(root / "gemini")
         write_claude_code_transcript(
             root / "claude", QA_CONVERSATION_TITLES[args.language]
         )
@@ -322,6 +329,19 @@ def main():
             runtime.integrations_vm.status_line_installer = (
                 runtime.claude_code_status_line_installer
             )
+            runtime.antigravity_hook_installer = AntigravityHookInstaller(
+                settings_path=root / "gemini" / "config" / "hooks.json",
+            )
+            runtime.integrations_vm.antigravity_installer = (
+                runtime.antigravity_hook_installer
+            )
+            runtime.antigravity_status_line_installer = AntigravityStatusLineInstaller(
+                settings_path=root / "gemini" / "antigravity-cli" / "settings.json",
+                sidecar_path=root / "runtime" / "antigravity-status-line.json",
+            )
+            runtime.integrations_vm.antigravity_status_line_installer = (
+                runtime.antigravity_status_line_installer
+            )
             # Both tools are on without their isolated hooks, so the connection
             # watch would post reconnect notices into the empty-history checks.
             runtime.connection_watch.announce_ready.disconnect(
@@ -401,7 +421,7 @@ def main():
                         runtime.pet_actions.openers,
                         {
                             action: lambda: AppOpenResult(True)
-                            for action in ("codex", "claude")
+                            for action in ("codex", "claude", "antigravity")
                         },
                     ),
                 ):
@@ -516,13 +536,52 @@ def main():
                         )
                     )
                 )
+            elif data["action"] == "antigravity_limits":
+                # Two Gemini group samples, the last half an hour ago, so the overview
+                # draws a line with a held tail rather than a lone point.
+                now = datetime.now(timezone.utc)
+                reset = int(now.timestamp()) + 3 * 3600
+                for minutes, used in ((90, 18.0), (30, 30.0)):
+                    runtime.coordinator.observe_agent_payload(
+                        sanitize_pet_event(
+                            dict(
+                                source="antigravity",
+                                event="rate_limits",
+                                session_id="qa-antigravity",
+                                collected_at=(
+                                    now - timedelta(minutes=minutes)
+                                ).timestamp(),
+                                buckets=dict(
+                                    gemini=dict(
+                                        five_hour_percent=used,
+                                        five_hour_resets_at=reset,
+                                        seven_day_percent=45.0,
+                                        seven_day_resets_at=reset + 86400,
+                                    )
+                                ),
+                            )
+                        )
+                    )
             elif data["action"] == "codex_reset_credits":
                 if "enabled" in data:
                     runtime.usage_service.set_enabled(data["enabled"])
                 values = dict(
                     reset_credit_count=data.get("count"),
                     account_checking=data.get("checking", False),
+                    reset_credits=None,
                 )
+                if data.get("details"):
+                    now = datetime.now(timezone.utc)
+                    values["reset_credits"] = tuple(
+                        ResetCredit(
+                            status="available",
+                            granted_at=now - timedelta(days=10 - index),
+                            expires_at=now + timedelta(days=20 + index),
+                            title="Full reset (Weekly + 5 hr)",
+                            description="One free rate limit reset.",
+                        )
+                        for index in range(int(data.get("count") or 0))
+                    )
                 if data.get("clear_limits"):
                     values["buckets"] = ()
                 runtime.usage_service._publish(**values)

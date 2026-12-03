@@ -374,7 +374,14 @@ class SettingsBridgeTests(unittest.TestCase):
     def test_double_click_setting_round_trips_and_rejects_unknown_actions(self):
         self.assertEqual(self.core.snapshot()["doubleClickAction"], "settings_home")
         before = self.core.revision
-        for value in ("codex", "claude", "wave_only", "settings_home"):
+        for value in (
+            "codex",
+            "claude",
+            "claude_desktop",
+            "antigravity",
+            "wave_only",
+            "settings_home",
+        ):
             result = self.core.execute(
                 "settings.set", self.context(key="double_click_action", value=value)
             )
@@ -383,13 +390,13 @@ class SettingsBridgeTests(unittest.TestCase):
             self.assertEqual(
                 ApplicationPreferences(self.settings).load_double_click_action(), value
             )
-        self.assertEqual(self.core.revision, before + 4)
+        self.assertEqual(self.core.revision, before + 6)
         for value in ("unknown", None, 123):
             with self.assertRaises(CommandError):
                 self.core.execute(
                     "settings.set", self.context(key="double_click_action", value=value)
                 )
-        self.assertEqual(self.core.revision, before + 4)
+        self.assertEqual(self.core.revision, before + 6)
 
     def test_pet_only_home_is_not_redirected_to_pet_settings(self):
         host = SettingsWindowHost(self.core)
@@ -913,7 +920,7 @@ class SettingsBridgeTests(unittest.TestCase):
                 ),
             )
 
-    def test_pet_size_control_restores_labels_presets_and_range_description(self):
+    def test_pet_size_control_restores_labels_and_presets(self):
         width = next(
             control
             for control in self.core.snapshot()["controls"]
@@ -934,8 +941,8 @@ class SettingsBridgeTests(unittest.TestCase):
                 {"value": 352, "label": "확장 최대"},
             ],
         )
-        self.assertIn("원본 스프라이트 셀은 192×208px", width["description"])
-        self.assertIn("256~352px는 큰 화면용 확장 크기", width["description"])
+        # The option labels and presets name the ranges; no note repeats them.
+        self.assertNotIn("description", width)
 
     def test_look_range_control_exposes_pixel_unit(self):
         look = next(
@@ -1227,7 +1234,7 @@ class SettingsBridgeTests(unittest.TestCase):
         self.assertNotIn("요청을 처리하지 못했습니다", str(raised.exception))
         self.assertTrue(str(raised.exception))
 
-    def test_custom_theme_choice_explains_missing_custom_design(self):
+    def test_custom_theme_choice_names_missing_custom_design(self):
         def theme_control():
             return next(
                 control
@@ -1239,7 +1246,7 @@ class SettingsBridgeTests(unittest.TestCase):
         missing = theme_control()
         custom = next(row for row in missing["options"] if row["value"] == "custom")
         self.assertIn("아직 없음", custom["label"])
-        self.assertIn("말풍선 꾸미기", missing["description"])
+        self.assertNotIn("description", missing)
 
         self.core.execute(
             "bubble.save", self.context(theme=self.core.editor()["theme"])
@@ -1247,7 +1254,7 @@ class SettingsBridgeTests(unittest.TestCase):
         saved = theme_control()
         custom = next(row for row in saved["options"] if row["value"] == "custom")
         self.assertEqual(custom["label"], "내가 꾸민 디자인")
-        self.assertIsNone(saved["description"])
+        self.assertNotIn("description", saved)
 
     def test_catalog_and_editor_have_real_assets_and_fields(self):
         catalog = self.core.catalog()
@@ -1400,7 +1407,12 @@ class SettingsBridgeTests(unittest.TestCase):
         self.assertIsInstance(usage["enabled"], bool)
         self.assertNotIn("enabled", controls())
         self.assertEqual(controls()["widget_shape"]["value"], "rings")
-        self.assertTrue(controls()["widget_emphasis"]["description"])
+        self.assertNotIn("description", controls()["widget_emphasis"])
+        detail = usage["widget_emphasis_detail"]
+        self.assertEqual(
+            [item["provider"] for item in detail["providers"]],
+            ["codex", "claude_code", "antigravity"],
+        )
         # The background color only applies when it is chosen directly, and
         # says so while it is locked.
         self.assertTrue(controls()["widget_color"]["disabled"])
@@ -1463,6 +1475,46 @@ class SettingsBridgeTests(unittest.TestCase):
             dict(epoch=core.account_epoch, key="widget_visible", value=True),
         )
         self.assertFalse(controls()["widget_shape"]["disabled"])
+
+        core.execute(
+            "usage.set",
+            dict(
+                epoch=core.account_epoch,
+                key="widget_emphasis_provider",
+                value=dict(
+                    provider="antigravity",
+                    mode="antigravity:argon|secondary",
+                    auto_excluded=["antigravity:carbon|secondary"],
+                ),
+            ),
+        )
+        updated_usage = core.execute("usage.snapshot", {})
+        updated_controls = {c["key"]: c for c in updated_usage["controls"]}
+        self.assertEqual(updated_controls["widget_emphasis"]["value"], "custom")
+        ag_detail = next(
+            p
+            for p in updated_usage["widget_emphasis_detail"]["providers"]
+            if p["provider"] == "antigravity"
+        )
+        self.assertEqual(ag_detail["mode"], "antigravity:argon|secondary")
+        self.assertEqual(ag_detail["auto_excluded"], ["antigravity:carbon|secondary"])
+        with self.assertRaises(CommandError):
+            core.execute(
+                "usage.set",
+                dict(
+                    epoch=core.account_epoch,
+                    key="widget_emphasis_provider",
+                    value=dict(provider="antigravity", mode="bogus"),
+                ),
+            )
+        core.execute(
+            "usage.action",
+            dict(epoch=core.account_epoch, action="reset_widget"),
+        )
+        reset_controls = {
+            c["key"]: c for c in core.execute("usage.snapshot", {})["controls"]
+        }
+        self.assertEqual(reset_controls["widget_emphasis"]["value"], "auto")
 
         integration = core.execute("integration.snapshot", {})
         json.dumps(integration)

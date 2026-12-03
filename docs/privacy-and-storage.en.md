@@ -2,7 +2,7 @@
 
 [한국어](privacy-and-storage.md) · [English](privacy-and-storage.en.md)
 
-Last updated: 2026-10-19 · 0.15.7 / schema v9
+Last updated: 2026-11-17 · 0.15.13 / schema v10
 
 ## Location, contents and retention
 
@@ -40,8 +40,11 @@ are checked with `scripts.release_artifacts inspect` for settings, databases, lo
 | `settings.ini` | Shared, pet and assistant settings since stage 10. 0.15.7 added the double-click action (`pet/doubleClickAction`), pet and widget locks and lock shortcuts (`pet/clickThrough`, `pet/clickThroughBubbles`, `pet/clickThroughHotkey`, `usage/widgetClickThrough`, `usage/widgetClickThroughHotkey`) and the last launched version (`updates/lastLaunchedVersion`). Shortcuts are stored only as combination strings such as `Ctrl+Alt+P` | Existing registry QSettings values are copied once on the first start. The registry original is not deleted, and the file is kept when switching editions or with the default uninstall option. |
 | Claude Code task and limit records in the database (schema v8) | Session, turn and working folder hashes, times, results, model names, token counts; limits as 5-hour and 7-day usage percentages and reset times per Claude account hash. Conversation titles, folder names, prompts and paths are not stored; titles and folder names are kept only in memory while running | Task history 90 days, limit samples 8 days (the same value is stored at most once every 10 minutes). Only Claude Code history can be cleared from Usage → History, and Claude Code's transcript files are not touched |
 | Codex project classification in the database (schema v9) | Account, conversation and project hashes, an explicit no-project marker, the fixed classification basis and the last check time. Names, titles, original IDs and working paths are not stored | Kept while the usage records that refer to it are kept. Included when clearing an account's usage history, and cleaned up periodically when no longer referenced. Signing out, switching accounts and reconnecting reset only memory |
+| Antigravity task and limit records in the database (schema v10) | Session, turn and project hashes, times, outcomes, model names, token counts; limits as 5-hour and 7-day usage percentages and reset times per model group (`gemini`, `argon`, `carbon`, `claude_gpt`, `claude`, `gpt`). Conversation titles, folder names, prompts and paths are not stored; titles and folder names are kept only in memory while running | Task history 90 days, limit samples 8 days (the same value is stored at most once every 10 minutes). Only Antigravity history can be cleared from Usage → History, and Antigravity's transcript and summary DB files are not touched |
 | `runtime/claude-code-status-line.json` | Your status line setting from before the Claude Code limit connection | Deleted when the limit connection is turned off or the app's removal tool restores the original setting |
-| Hooks and config in Codex home, hooks and status line in Claude Code's `settings.json`, Windows startup | Connection settings you installed or registered | Only the managed entries are changed by the app's install and uninstall actions. Backed up as `<file name>.backup-<time>` in the same folder before changes (the newest 5 per file are kept; backups you made yourself are left alone) |
+| `runtime/antigravity-status-line.json` | Your `statusLine` setting from before the Antigravity limit connection | Deleted when the limit connection is turned off or the app's removal tool restores the original setting |
+| `runtime/agent-quota-rules.json` | Antigravity limit grouping rules downloaded from a Release (field names, model group names, order and display names; 64KB or less) | Replaced when newer rules arrive. Built-in rules are used when it is missing or damaged |
+| Hooks and config in Codex home, hooks and status line in Claude Code's `settings.json`, Antigravity `config/hooks.json` and `antigravity-cli/settings.json` `statusLine`, Windows startup | Connection settings you installed or registered | Only the managed entries are changed by the app's install and uninstall actions. Backed up as `<file name>.backup-<time>` in the same folder before changes (the newest 5 per file are kept; backups you made yourself are left alone) |
 | `Language` in the registry key `HKCU\Software\WatchedKettle` | The language chosen in the installer (`ko`/`en`). The app does not read it yet; it will be used as the first-start default when the app supports multiple languages | Written by the installer and always deleted on uninstall |
 
 Retention cleanup runs after saving and during periodic maintenance while the app runs. Queries do not show expired new records, but physical deletion does not run while the app is off. Earlier records are excluded from the retention cleanup of new normal records.
@@ -72,6 +75,7 @@ The per-project usage view first restores the database classification of the con
 
 - The permanent account key is a hash of the `accountId` provided by the App Server. The email is used only to detect an account change in the current connection and is never used as a storage key.
 - Without an account ID, limits can still be shown, but permanent history queries, saving and deletion are held back. Signing out, switching accounts and reconnecting separate earlier observations and late responses.
+- The grant time, expiry time, status, title and description of usage reset credits are kept only in memory for display and are never saved to the DB or logs. Credit IDs are not kept, and no request that uses a credit is sent (0.15.13).
 - Hashes are pseudonymous identifiers that reduce exposure of the original identifiers; they do not guarantee full anonymization.
 - Per-task tokens are calculated from this device's Codex logs by confirming the task start and completion and the cumulative token values. Records with reversed cumulative values, missing logs or unclear ownership are left as unmeasurable. Conversation titles, prompts and raw logs are not stored. Per-task credits and USD are not provided in the logs and are never made up.
 - Split logs are linked by verifying the header owner and the byte and sequence boundaries of the previous file. Recovery updates only unmeasurable rows that match the current account's existing conversation and task hashes, and does not fill in data when the account attribution is ambiguous. Progress is kept only in memory, and the last check reason and the original collection reason are stored together in the existing quality reason field. The original logs and the database schema are not changed. Switching accounts, signing out and clearing history cancel recovery and caches, and past activity events are not delivered again.
@@ -96,6 +100,8 @@ JSONL status observation and the usage assistant connect to the local Codex, and
 
 The Claude Code integration (stage 13) receives only the identifiers and types needed to determine status from hook events. Claude Code sends no hook on permission rejection or interrupted responses, so, only for working sessions, the app checks just the types (entry type, content item type, meta and compaction markers) of lines newly added to the transcript (`projects/*/<session ID>.jsonl` under `CLAUDE_CONFIG_DIR` or `~/.claude`). Lines over 64 KiB are not parsed. The original prompts, responses and tool results are not kept in memory or written to logs, the database or diagnostics, and monitoring stops when the turn ends.
 Hook events also send the session's launch environment (one of `vscode-panel`, `vscode-terminal` or `terminal`), which the app keeps only in memory while running. Only when you click `Open window` for a conversation running in a VS Code terminal does the app read the folder the session started in from the start of that session's transcript (64 KiB; if it is not there, the newest folder from the last 64 KiB) to build the address passed to VS Code; the path is not kept or logged.
+
+The Antigravity integration (0.15.13) receives only status events and live numeric quota samples from managed hooks in `config/hooks.json` and `statusLine` in `antigravity-cli/settings.json` under `GEMINI_CONFIG_DIR` or `~/.gemini`. For active-turn tool waits (such as `ask_question`), display titles and usage totals, it reads local transcripts (`antigravity*/brain/*/.system_generated/logs/transcript.jsonl`) and `title`, `preview` and `workspace_uris` from `conversation_summaries.db` in read-only mode. To fold subagent and swarm work into the parent conversation, the hook and the monitor also read `parent_conversation_id` and `nesting_depth` from the same database in read-only mode. Conversation titles and workspace folder names stay in memory only for display, and workspace paths are used only to compute project hashes and build VS Code `Open window` URLs; they are never stored in the database, logs or diagnostics. Original prompts, thoughts, tool arguments and tool output are never retained or logged.
 
 Conversation reading starts only after you explicitly turn it on. For each project, explicit plans are read from the latest 10 conversations, and past conversations are read when you select them. Original text is never sent to an external analysis model. In supported storage, the text is processed page by page, and only candidates and hashes are kept. Unregistered candidates are removed from memory when they leave the recent range and the current past page. Tasks you saved are kept separately.
 
@@ -137,6 +143,9 @@ disk space). When the app quits, the launcher swaps the folders, and the previou
 The information sent in this process is the same as when downloading the installer. Only development test
 builds (`build_windows.ps1 -UpdateTestPort`) send the same requests to a test server at `127.0.0.1` on the same PC instead of GitHub, and this address is not included in public
 release builds.
+From 0.15.13, if the Release found by an update check has the Antigravity limit grouping rules (`agent-quota-rules.json`, plus `.sha256` when present) attached,
+the app downloads at most 64KB from the same GitHub addresses with the same `User-Agent`, validates it and saves it to `runtime/agent-quota-rules.json`. The rules hold only limit field names
+and model group names, order and display names. If the checksum differs or the format is invalid, nothing is saved and the built-in rules are used. Without the attachment nothing is downloaded.
 
 Only when you click `Download` for an `Install command` in Import pet does the app download a pet from a public pet service, using the pet ID in the pasted command.
 CodexPetDB uses `codexpetdb.com` (catalog) and `cdn.codexpetdb.com` (ZIP), and Pets Codex uses `api.github.com` (the latest commit of its public repository) and
@@ -151,11 +160,11 @@ and saves each tool's enable switch in `settings.ini`. Tools you did not choose 
 
 ## Tools not in use
 
-Codex and Claude Code each have an enable switch ([ADR 0006 (Korean)](decisions/0006-tool-activation-single-bundle.md)). The files of a tool that is off
+Codex, Claude Code and Antigravity each have an enable switch ([ADR 0006 (Korean)](decisions/0006-tool-activation-single-bundle.md)). The files of a tool that is off
 are not read. Turning Codex off stops tailing its logs (`sessions`, `archived_sessions`), checking `auth.json`, running `codex app-server`,
 reading `.codex-global-state.json`, and reading hooks and `config.toml` for diagnostics. Turning Claude Code off stops reading transcripts and
-checking the status of `settings.json`. The Connections & diagnostics page only checks whether the tool's folder exists. The moment a tool is turned off, its active
-cards and pet state are cleared, and events are discarded even if the hooks this app added remain. History already saved is not deleted.
+checking the status of `settings.json`. Turning Antigravity off stops reading transcripts, `conversation_summaries.db`, `config/hooks.json` and `antigravity-cli/settings.json`. The Connections & diagnostics page only checks whether the tool's markers (its folders or `config/hooks.json`) exist. The moment a tool is turned off, its active
+cards and pet state are cleared, and events are discarded even if the hooks or status line this app added remain. History already saved is not deleted.
 
 ## Separating device observations
 

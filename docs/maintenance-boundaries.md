@@ -37,7 +37,7 @@
 | `CoreSettingsAdapter.execute` | 구성·일괄 작업 제한과 명령 선택을 소유한다. 펫·일반 설정·테마 처리를 비공개 메서드에 위임하고, 기존의 조회·변경·부분 실패별 저장·revision·신호 순서를 유지한다. |
 | `AssistantSettingsAdapter.execute` | 계정 epoch 확인과 비서 명령 선택을 소유한다. 조회·탐색·변경 처리를 위임하고 기존 usage/activity 신호를 전달한다. |
 | 펫·위젯 고정 단축키 | `application/click_through.py`가 두 runtime에서 한 번 만들어져 전역 단축키(`integrations/windows_hotkeys.py`)를 등록·해제하고, 눌리면 펫·위젯의 고정을 토글한다. 위젯 단축키는 비서 runtime만 연결한다. runtime 종료 때 UI보다 먼저 해제한다. |
-| 공통 더블클릭 조정 | `application/pet_actions.py`가 설정 조회·홈/앱 열기만 수행한다. 앱 열기는 `integrations/windows_apps.py`의 공통 창 활성화를 Codex·VS Code launcher가 함께 쓴다. 두 runtime이 펫 신호를 한 번 연결하고 종료 때 해제한다. 수집 스위치와 독립적인 사용자 동작이며 활동 상태·큐를 소유하지 않는다. |
+| 공통 더블클릭 조정 | `application/pet_actions.py`가 설정 조회·홈/앱 열기만 수행한다. 앱 열기는 `integrations/windows_apps.py`의 공통 창 활성화를 Codex·VS Code·Antigravity launcher가 함께 쓴다. 두 runtime이 펫 신호를 한 번 연결하고 종료 때 해제한다. 수집 스위치와 독립적인 사용자 동작이며 활동 상태·큐를 소유하지 않는다. |
 | 공통 홈 | App이 공통 페이지 컨테이너를 유지하고 공통 펫 영역·선택적 비서 영역을 합성한다. 기존 상위 훅·snapshot·명령 큐를 재생성하지 않는다. |
 | `App` | 공통 설정 snapshot·계정 문맥·직렬 명령 큐의 유일한 소유자다. 화면 분리로 큐를 추가하지 않는다. |
 | 펫 외형 자산·전환 | `pet/appearance_assets.py`는 Qt 독립 선언·이미지 검증, `AppearanceController`는 모드·목표·전환 타이머, 펫 창은 안전 조건·프레임 적용을 담당한다. 설정·우클릭은 같은 펫 명령을 사용하며 작업·알림 상태를 소유하지 않는다. 숨김·펫 교체·종료 시 전환 수명을 정리한다. |

@@ -47,13 +47,17 @@ export function useUsageHistory(
 
   const u = usage?.data;
 
-  // Claude Code history reuses the history tab with its own source data.
+  // Claude Code and Antigravity history reuse the history tab with their own source data.
   const claudeHistory = usage?.claude_code?.data;
+  const antigravityHistory = usage?.antigravity?.data;
 
   // A tool whose usage switch is off is not offered as a history source.
   const historySources: string[] = [
     ...(usage?.enabled ? ["codex"] : []),
     ...(usage?.claude_code_enabled && claudeHistory ? ["claude_code"] : []),
+    ...(usage?.antigravity_enabled && antigravityHistory
+      ? ["antigravity"]
+      : []),
   ];
 
   const source = historySources.includes(provider)
@@ -68,7 +72,11 @@ export function useUsageHistory(
   };
 
   const h: HistoryData | undefined =
-    source === "claude_code" ? claudeHistory : u;
+    source === "claude_code"
+      ? claudeHistory
+      : source === "antigravity"
+        ? antigravityHistory
+        : u;
 
   useEffect(() => {
     if (!h) return;

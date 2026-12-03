@@ -12,7 +12,7 @@ from typing import Literal, NotRequired, TypedDict
 
 JsonValue = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
 Scalar = str | int | float | bool | None
-Provider = Literal["codex", "claude_code"]
+Provider = Literal["codex", "claude_code", "antigravity"]
 ElementKind = Literal["pattern", "ornament", "photo", "frame", "sticker"]
 Page = Literal[
     "home",
@@ -51,7 +51,9 @@ class EffectiveAppearance(Appearance):
     highContrast: bool
 
 
-DoubleClickAction = Literal["settings_home", "codex", "claude", "wave_only"]
+DoubleClickAction = Literal[
+    "settings_home", "codex", "claude", "claude_desktop", "antigravity", "wave_only"
+]
 HotkeyStatus = Literal["unassigned", "registered", "in_use", "invalid", "unavailable"]
 
 
@@ -1091,6 +1093,14 @@ class UsageRefreshState(TypedDict):
     completed_at: str | None
 
 
+class ResetCredit(TypedDict):
+    status: Literal["available", "redeeming", "redeemed", "unknown"]
+    granted_at: str | None
+    expires_at: str | None
+    title: str
+    description: str
+
+
 class UsageSnapshot(TypedDict):
     project_mode: bool
     projects: list[ProjectUsageSummary]
@@ -1128,7 +1138,6 @@ class UsageSnapshot(TypedDict):
     task_history_has_more: bool
     hourly_activity: list[HourlyActivityBucket]
     observed_today_tokens: int | None
-    unclassified_today_tokens: int | None
     last_sample_at: str | None
     quota_hourly_activity: list[HourlyQuotaBucket]
     trend_hours: dict[str, JsonValue] | None
@@ -1138,6 +1147,7 @@ class UsageSnapshot(TypedDict):
     quota_last_sample_at: str | None
     selected_quota_key: str
     reset_credit_count: int | None
+    reset_credits: list[ResetCredit] | None
     last_updated_at: str | None
     storage_error: str
     clearing_history: bool
@@ -1413,6 +1423,7 @@ class QuotaTrend(TypedDict):
     now_remaining: float | None
     spent: float | None
     observed: int
+    group: NotRequired[str]
 
 
 class ProviderTrend(TypedDict):
@@ -1426,6 +1437,20 @@ class Trends(TypedDict):
     now_hour: int
     codex: ProviderTrend
     claude_code: ProviderTrend
+    antigravity: ProviderTrend
+
+
+class DeviceActivityColumn(TypedDict):
+    key: Literal["total", "codex", "claude_code", "antigravity"]
+    label: str
+    tokens: int | None
+    decrease: float | None
+    window: str
+
+
+class DeviceActivity(TypedDict):
+    columns: list[DeviceActivityColumn]
+    last_at: str | None
 
 
 class LimitGroup(TypedDict):
@@ -1434,7 +1459,39 @@ class LimitGroup(TypedDict):
     limits: list[UsageLimitOption]
 
 
+class WidgetEmphasisOption(TypedDict):
+    key: str
+    label: str
+    limit_id: str
+    slot: Literal["primary", "secondary"]
+    observed: bool
+
+
+class ProviderWidgetEmphasis(TypedDict):
+    provider: Provider
+    label: str
+    enabled: bool
+    mode: str
+    auto_excluded: list[str]
+    options: list[WidgetEmphasisOption]
+
+
+class WidgetEmphasisDetail(TypedDict):
+    providers: list[ProviderWidgetEmphasis]
+
+
+class ProviderWidgetEmphasisUpdate(TypedDict):
+    provider: Provider
+    mode: str
+    auto_excluded: NotRequired[list[str]]
+
+
 class ClaudeUsage(TypedDict):
+    data: ClaudeCodeUsageSnapshot
+    status_line: str | None
+
+
+class AntigravityUsage(TypedDict):
     data: ClaudeCodeUsageSnapshot
     status_line: str | None
 
@@ -1443,14 +1500,18 @@ class UsageResponse(TypedDict):
     epoch: int
     enabled: bool
     claude_code_enabled: bool
+    antigravity_enabled: bool
     any_enabled: bool
     data: UsageSnapshot
     limits: list[UsageLimitOption]
     limit_groups: list[LimitGroup]
+    widget_emphasis_detail: WidgetEmphasisDetail
     controls: list[Control]
     hours: list[int]
     trends: Trends
+    device_activity: DeviceActivity
     claude_code: ClaudeUsage | None
+    antigravity: AntigravityUsage | None
 
 
 class ActivityRow(TypedDict):
@@ -1505,6 +1566,21 @@ class ClaudeIntegration(TypedDict):
     status_line: StatusLine | None
 
 
+class AntigravityStatusLine(TypedDict):
+    state: str
+    message: str
+    has_original: bool
+    observed_at: str | None
+
+
+class AntigravityIntegration(TypedDict):
+    active: bool
+    install: InstallStatus
+    work_minutes: int
+    waiting_minutes: int
+    status_line: AntigravityStatusLine | None
+
+
 class TrustDiagnostic(TypedDict, total=False):
     valid: bool
     approved_count: int
@@ -1534,6 +1610,8 @@ class Diagnostics(TypedDict, total=False):
     last_error: str
     claude_code: ProviderDiagnostic
     claude_code_transcript: MonitorDiagnostic
+    antigravity: ProviderDiagnostic
+    antigravity_transcript: MonitorDiagnostic
     global_hook_trust: TrustDiagnostic
     jsonl_monitor: MonitorDiagnostic
     codex_environment: EnvironmentDiagnostic
@@ -1563,6 +1641,7 @@ class IntegrationResponse(TypedDict):
     install: InstallStatus
     storage: StorageStatus
     claude_code: ClaudeIntegration | None
+    antigravity: AntigravityIntegration | None
     # Tools the connection watch asks to (re)connect.
     connection_alerts: list[ConnectionAlert]
 
@@ -1580,6 +1659,8 @@ class WidgetPreviewRequest(TypedDict, total=False):
 class UsageBoolean(Context):
     key: Literal[
         "quiet_summary",
+        "daily_summary_claude_code",
+        "daily_summary_antigravity",
         "widget_visible",
         "widget_tasks",
         "widget_today",
@@ -1589,7 +1670,7 @@ class UsageBoolean(Context):
 
 
 class UsageNumber(Context):
-    key: Literal["widget_opacity", "widget_scale", "chart_days"]
+    key: Literal["widget_opacity", "widget_scale", "chart_days", "daily_summary_hour"]
     value: int
 
 
@@ -1611,7 +1692,14 @@ class UsageHours(Context):
     value: list[int]
 
 
-UsageSetting = UsageBoolean | UsageNumber | UsageString | UsageHours
+class UsageProviderEmphasis(Context):
+    key: Literal["widget_emphasis_provider"]
+    value: ProviderWidgetEmphasisUpdate
+
+
+UsageSetting = (
+    UsageBoolean | UsageNumber | UsageString | UsageHours | UsageProviderEmphasis
+)
 
 
 class QueryOptions(Context, total=False):
@@ -1671,7 +1759,15 @@ class ToolPreview(Context):
 
 class HookPreview(Context):
     operation: Literal["install", "repair", "remove"]
-    provider: NotRequired[Literal["codex", "claude_code", "claude_code_status_line"]]
+    provider: NotRequired[
+        Literal[
+            "codex",
+            "claude_code",
+            "claude_code_status_line",
+            "antigravity",
+            "antigravity_status_line",
+        ]
+    ]
 
 
 IntegrationPreview = ToolPreview | HookPreview
@@ -1685,7 +1781,12 @@ class Plan(TypedDict):
 
 
 class TimeoutSetting(Context):
-    key: Literal["claude_code_work_minutes", "claude_code_waiting_minutes"]
+    key: Literal[
+        "claude_code_work_minutes",
+        "claude_code_waiting_minutes",
+        "antigravity_work_minutes",
+        "antigravity_waiting_minutes",
+    ]
     value: int
 
 

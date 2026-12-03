@@ -399,6 +399,28 @@ class UsageWidgetQmlTests(unittest.TestCase):
         self.assertEqual(qml_color("#0f1a1438"), "#380f1a14")
         self.assertEqual(qml_color("#4f7a5c"), "#4f7a5c")
 
+    def test_antigravity_group_label_renders_cleanly_in_all_layouts(self):
+        from watched_kettle.usage.models import RateLimitBucket, UsageWindow
+
+        now = datetime.now(timezone.utc)
+        ag_argon = RateLimitBucket(
+            "antigravity:argon",
+            limit_name="Gemini 4 Argon",
+            secondary=UsageWindow(72, 28, 10080, now + timedelta(days=5)),
+        )
+        for layout in LAYOUTS:
+            with self.subTest(layout=layout):
+                self.render(
+                    snapshot(codex(), claude(), ag_argon),
+                    layout=layout,
+                    provider_emphases={"antigravity": "antigravity:argon|secondary"},
+                    antigravity_enabled=True,
+                    antigravity_observed_at=now,
+                )
+                self.window.grabWindow()
+                self.assertTrue(any("Argon · 7일" in text for text in self.texts()))
+        self.assertEqual(self.warnings, [])
+
 
 if __name__ == "__main__":
     unittest.main()

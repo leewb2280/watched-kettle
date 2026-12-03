@@ -8,8 +8,16 @@ from __future__ import annotations
 
 from watched_kettle.localization import t
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any
 
+from watched_kettle.integrations.agent_quota_rules import load_antigravity_rules
+from watched_kettle.usage.antigravity_limits import (
+    DEFAULT_GROUP as ANTIGRAVITY_DEFAULT_GROUP,
+    LIMIT_ID as ANTIGRAVITY_LIMIT_ID,
+    is_antigravity_limit_id,
+)
 from watched_kettle.usage.claude_code_limits import LIMIT_ID as CLAUDE_CODE_LIMIT_ID
 from watched_kettle.usage.reset_time import REMAINING, widget_reset_text
 from watched_kettle.usage.widget_presentation import compact_token_text
@@ -20,9 +28,21 @@ STALE_MINUTES = 15
 LOW_PERCENT = 30
 CRITICAL_PERCENT = 10
 _EMPHASIS_MINUTES = {"five_hour": 300, "seven_day": 10080}
+_MAX_DYNAMIC_WIDGET_PREFIX_LENGTH = 12
 _LOADING = {"starting", "checking"}
 _OFFLINE = {"offline", "error"}
 _NO_ACCOUNT = {"signed_out", "unsupported_auth"}
+
+
+@dataclass(frozen=True)
+class _LimitCandidate:
+    bucket_index: int
+    slot_index: int
+    is_non_default: int
+    bucket: Any
+    slot: str
+    window: Any
+    item: dict
 
 
 def limit_level(remaining):
@@ -57,11 +77,73 @@ def age_text(observed_at, now):
     return t("message.0429", value0=minutes // 60), True
 
 
-def _limit(window, now, reset_display=REMAINING):
+def _short_antigravity_label(group, limit_name):
+    short_labels = load_antigravity_rules().get("widgetShortLabels")
+    if isinstance(short_labels, dict):
+        mapped = short_labels.get(group)
+        if isinstance(mapped, str) and mapped.strip():
+            return mapped.strip()
+    raw = str(limit_name or "").strip()
+    if not raw or raw == "Antigravity":
+        raw = group.replace("_", " ").replace("-", " ").strip().title() or group
+    if raw.casefold().startswith("gemini 4 "):
+        stripped = raw[len("gemini 4 ") :].strip()
+        if stripped:
+            raw = stripped
+    if len(raw) > _MAX_DYNAMIC_WIDGET_PREFIX_LENGTH:
+        raw = raw[:_MAX_DYNAMIC_WIDGET_PREFIX_LENGTH].rstrip()
+    return raw or group[:_MAX_DYNAMIC_WIDGET_PREFIX_LENGTH]
+
+
+def _bucket_prefix(provider_key, bucket):
+    limit_id = str(getattr(bucket, "limit_id", "") or "")
+    if provider_key == "antigravity":
+        if limit_id == ANTIGRAVITY_LIMIT_ID:
+            return _short_antigravity_label(
+                ANTIGRAVITY_DEFAULT_GROUP, getattr(bucket, "limit_name", None)
+            )
+        if limit_id.startswith(f"{ANTIGRAVITY_LIMIT_ID}:"):
+            group = limit_id.split(":", 1)[1]
+            return _short_antigravity_label(group, getattr(bucket, "limit_name", None))
+        return getattr(bucket, "limit_name", None) or limit_id
+    if provider_key == "codex" and limit_id != CODEX_LIMIT_ID:
+        return getattr(bucket, "limit_name", None) or limit_id
+    if provider_key == "claude_code" and limit_id != CLAUDE_CODE_LIMIT_ID:
+        return getattr(bucket, "limit_name", None) or limit_id
+    return ""
+
+
+def _is_default_bucket(provider_key, limit_id):
+    if provider_key == "codex":
+        return limit_id == CODEX_LIMIT_ID
+    if provider_key == "claude_code":
+        return limit_id == CLAUDE_CODE_LIMIT_ID
+    if provider_key == "antigravity":
+        return limit_id in {
+            ANTIGRAVITY_LIMIT_ID,
+            f"{ANTIGRAVITY_LIMIT_ID}:{ANTIGRAVITY_DEFAULT_GROUP}",
+        }
+    return False
+
+
+def _matches_target(provider_key, bucket_limit_id, slot, target):
+    if target == f"{bucket_limit_id}|{slot}":
+        return True
+    if provider_key == "antigravity" and bucket_limit_id == ANTIGRAVITY_LIMIT_ID:
+        return target == f"{ANTIGRAVITY_LIMIT_ID}:{ANTIGRAVITY_DEFAULT_GROUP}|{slot}"
+    return False
+
+
+def _limit(window, now, reset_display=REMAINING, prefix=""):
     if window is None or window.remaining_percent is None:
         return None
     remaining = max(0, min(100, round(window.remaining_percent)))
-    label = duration_label(window.window_duration_mins)
+    base_label = duration_label(window.window_duration_mins)
+    label = (
+        t("widget.emphasis_group_label", group=prefix, label=base_label)
+        if prefix
+        else base_label
+    )
     mark = t("widget.estimated") if window.estimated else ""
     return {
         "label": label,
@@ -77,20 +159,125 @@ def _limit(window, now, reset_display=REMAINING):
     }
 
 
-def _ordered_limits(bucket, emphasis, now, reset_display=REMAINING):
-    windows = [w for w in (bucket.primary, bucket.secondary) if w is not None]
-    limits = [(w, _limit(w, now, reset_display)) for w in windows]
-    limits = [(w, item) for w, item in limits if item is not None]
-    if not limits:
-        return None, None
-    wanted = _EMPHASIS_MINUTES.get(emphasis)
-    chosen = next(
-        (pair for pair in limits if pair[0].window_duration_mins == wanted), None
+def _choose_limit(provider_key, buckets, emphasis, auto_excluded, now, reset_display):
+    candidates: list[_LimitCandidate] = []
+    for bucket_index, bucket in enumerate(buckets):
+        if bucket is None:
+            continue
+        prefix = _bucket_prefix(provider_key, bucket)
+        non_default = 0 if _is_default_bucket(provider_key, bucket.limit_id) else 1
+        for slot_index, (slot, window) in enumerate(
+            (("primary", bucket.primary), ("secondary", bucket.secondary))
+        ):
+            item = _limit(window, now, reset_display, prefix=prefix)
+            if item is not None:
+                candidates.append(
+                    _LimitCandidate(
+                        bucket_index=bucket_index,
+                        slot_index=slot_index,
+                        is_non_default=non_default,
+                        bucket=bucket,
+                        slot=slot,
+                        window=window,
+                        item=item,
+                    )
+                )
+    if not candidates:
+        return None
+
+    chosen = None
+    target = str(emphasis or "auto").strip()
+    if "|" in target:
+        chosen = next(
+            (
+                c
+                for c in candidates
+                if _matches_target(provider_key, c.bucket.limit_id, c.slot, target)
+            ),
+            None,
+        )
+    if chosen is None and target in _EMPHASIS_MINUTES:
+        wanted = _EMPHASIS_MINUTES[target]
+        matching = [c for c in candidates if c.window.window_duration_mins == wanted]
+        if matching:
+            chosen = min(
+                matching,
+                key=lambda c: (
+                    c.item["remaining"],
+                    c.is_non_default,
+                    c.bucket_index,
+                    c.slot_index,
+                ),
+            )
+    if chosen is None:
+        excluded = set(auto_excluded or ())
+        pool = [
+            c
+            for c in candidates
+            if not any(
+                _matches_target(provider_key, c.bucket.limit_id, c.slot, key)
+                for key in excluded
+            )
+        ]
+        if not pool:
+            pool = candidates
+        chosen = min(
+            pool,
+            key=lambda c: (
+                c.item["remaining"],
+                c.is_non_default,
+                c.bucket_index,
+                c.slot_index,
+            ),
+        )
+    return chosen
+
+
+def codex_emphasis(preferences):
+    """The widget's Codex emphasis mode and auto-excluded limits."""
+    providers = getattr(preferences, "load_usage_widget_emphasis_providers", None)
+    excluded = getattr(preferences, "load_usage_widget_auto_excluded", None)
+    mode = (providers() if providers is not None else {}).get("codex")
+    skipped = (excluded() if excluded is not None else {}).get("codex")
+    return str(mode or "auto"), tuple(skipped or ())
+
+
+def emphasized_limit_key(provider_key, buckets, emphasis, auto_excluded=()):
+    """The ``limit_id|slot`` the widget emphasizes, or "" without limits.
+
+    The usage page charts the same limit, so both follow this one rule.
+    """
+    if provider_key == "codex":
+        buckets = [
+            bucket
+            for bucket in buckets
+            if not _is_claude_code_limit_id(bucket.limit_id)
+            and not is_antigravity_limit_id(bucket.limit_id)
+        ]
+    chosen = _choose_limit(
+        provider_key,
+        buckets,
+        emphasis,
+        auto_excluded,
+        datetime.now(timezone.utc),
+        REMAINING,
+    )
+    return f"{chosen.bucket.limit_id}|{chosen.slot}" if chosen is not None else ""
+
+
+def _ordered_limits(
+    provider_key, buckets, emphasis, auto_excluded, now, reset_display=REMAINING
+):
+    chosen = _choose_limit(
+        provider_key, buckets, emphasis, auto_excluded, now, reset_display
     )
     if chosen is None:
-        chosen = min(limits, key=lambda pair: pair[1]["remaining"])
-    other = next((item for w, item in limits if w is not chosen[0]), None)
-    return chosen[1], other
+        return None, None
+    other_window = (
+        chosen.bucket.secondary if chosen.slot == "primary" else chosen.bucket.primary
+    )
+    other = _limit(other_window, now, reset_display)
+    return chosen.item, other
 
 
 def today_flow(hours, hour_range=(0, 24)):
@@ -111,8 +298,9 @@ def today_flow(hours, hour_range=(0, 24)):
 def _provider(
     key,
     name,
-    bucket,
+    buckets,
     emphasis,
+    auto_excluded,
     now,
     observed_at,
     state,
@@ -120,9 +308,9 @@ def _provider(
     reset_display=REMAINING,
     show_age=True,
 ):
-    main, other = (None, None)
-    if bucket is not None:
-        main, other = _ordered_limits(bucket, emphasis, now, reset_display)
+    main, other = _ordered_limits(
+        key, buckets, emphasis, auto_excluded, now, reset_display
+    )
     age, stale = age_text(observed_at, now) if main else ("", False)
     if not show_age:
         age = ""
@@ -156,10 +344,17 @@ def _provider(
     }
 
 
+def _is_claude_code_limit_id(limit_id):
+    text = str(limit_id or "")
+    return text == CLAUDE_CODE_LIMIT_ID or text.startswith(f"{CLAUDE_CODE_LIMIT_ID}:")
+
+
 def codex_seen(snapshot):
     """Whether Codex limits or a Codex account were ever seen on this PC."""
     return any(
-        bucket.limit_id == CODEX_LIMIT_ID for bucket in snapshot.buckets
+        not _is_claude_code_limit_id(bucket.limit_id)
+        and not is_antigravity_limit_id(bucket.limit_id)
+        for bucket in snapshot.buckets
     ) or bool(snapshot.account_hash)
 
 
@@ -167,13 +362,18 @@ def widget_state(
     snapshot,
     *,
     emphasis="auto",
+    provider_emphases=None,
+    provider_auto_excluded=None,
     claude_code_enabled=None,
     claude_code_observed_at=None,
+    antigravity_enabled=None,
+    antigravity_observed_at=None,
     activity=None,
     tasks_visible=True,
     today=False,
     hour_range=(0, 24),
     claude_code_hourly=(),
+    antigravity_hourly=(),
     reset_display=REMAINING,
     now=None,
 ):
@@ -188,14 +388,20 @@ def widget_state(
     """
     now = now or datetime.now(timezone.utc)
     emphasis = emphasis if emphasis in EMPHASIS_CHOICES else "auto"
+    per_provider = provider_emphases or {}
+    excluded_map = provider_auto_excluded or {}
     activity = (activity or {}) if tasks_visible else {}
-    buckets = {bucket.limit_id: bucket for bucket in snapshot.buckets}
     providers = []
 
     availability = getattr(snapshot.availability, "state", "")
-    codex_bucket = buckets.get(CODEX_LIMIT_ID)
+    codex_buckets = [
+        bucket
+        for bucket in snapshot.buckets
+        if not _is_claude_code_limit_id(bucket.limit_id)
+        and not is_antigravity_limit_id(bucket.limit_id)
+    ]
     if availability != "disabled" and codex_seen(snapshot):
-        if codex_bucket is not None:
+        if codex_buckets:
             state = "ok"
         elif availability in _LOADING:
             state = "loading"
@@ -209,8 +415,9 @@ def widget_state(
         row = _provider(
             "codex",
             "Codex",
-            codex_bucket,
-            emphasis,
+            codex_buckets,
+            per_provider.get("codex", emphasis),
+            excluded_map.get("codex", ()),
             now,
             observed,
             state,
@@ -223,18 +430,21 @@ def widget_state(
             )
         providers.append(row)
 
-    claude_bucket = buckets.get(CLAUDE_CODE_LIMIT_ID)
+    claude_buckets = [
+        bucket
+        for bucket in snapshot.buckets
+        if _is_claude_code_limit_id(bucket.limit_id)
+    ]
     claude_activity = activity.get("claude_code", {})
-    if claude_code_enabled is not False and (
-        claude_bucket is not None or claude_code_enabled
-    ):
+    if claude_code_enabled is not False and (claude_buckets or claude_code_enabled):
         # Claude Code limits arrive only while terminal Claude Code runs, so an
         # hours-old sample is normal: old values stay grey, without the age.
         row = _provider(
             "claude_code",
             "Claude Code",
-            claude_bucket,
-            emphasis,
+            claude_buckets,
+            per_provider.get("claude_code", emphasis),
+            excluded_map.get("claude_code", ()),
             now,
             claude_code_observed_at,
             "ok",
@@ -246,6 +456,30 @@ def widget_state(
             # Hours with no finished turn are zero, not unobserved: the
             # transcripts cover the whole day.
             row["today"] = today_flow(claude_code_hourly, hour_range)
+        providers.append(row)
+
+    ag_buckets = [
+        bucket
+        for bucket in snapshot.buckets
+        if is_antigravity_limit_id(bucket.limit_id)
+    ]
+    antigravity_activity = activity.get("antigravity", {})
+    if antigravity_enabled is not False and (ag_buckets or antigravity_enabled):
+        row = _provider(
+            "antigravity",
+            "Antigravity",
+            ag_buckets,
+            per_provider.get("antigravity", emphasis),
+            excluded_map.get("antigravity", ()),
+            now,
+            antigravity_observed_at,
+            "ok",
+            antigravity_activity,
+            reset_display,
+            show_age=False,
+        )
+        if today:
+            row["today"] = today_flow(antigravity_hourly, hour_range)
         providers.append(row)
     return {
         "providers": providers,

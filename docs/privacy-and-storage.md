@@ -2,7 +2,7 @@
 
 [한국어](privacy-and-storage.md) · [English](privacy-and-storage.en.md)
 
-최종 갱신: 2026-10-19 · 0.15.7 / 스키마 v9
+최종 갱신: 2026-11-17 · 0.15.13 / 스키마 v10
 
 ## 위치·내용·보관
 
@@ -40,8 +40,11 @@
 | `settings.ini` | 10단계 이후의 공통·펫·비서 설정. 0.15.7부터 더블클릭 동작(`pet/doubleClickAction`), 펫·위젯 고정과 고정 단축키(`pet/clickThrough`·`pet/clickThroughBubbles`·`pet/clickThroughHotkey`·`usage/widgetClickThrough`·`usage/widgetClickThroughHotkey`), 마지막으로 실행한 버전(`updates/lastLaunchedVersion`)을 더했다. 단축키는 `Ctrl+Alt+P` 같은 조합 문자열만 저장한다 | 기존 레지스트리 QSettings 값을 첫 실행에 한 번 복사한다. 레지스트리 원본은 삭제하지 않으며 구성 전환·기본 제거에서 파일을 보존한다. |
 | DB의 Claude Code 작업·한도 기록(스키마 v8) | 세션·턴·작업 폴더 해시, 시각, 결과, 모델 이름, 토큰 수; 한도는 Claude 계정 해시별 5시간·7일 사용률과 초기화 시각. 대화 제목·폴더 이름·프롬프트·경로는 저장하지 않고 제목·폴더 이름은 실행 중 메모리에만 둠 | 작업 기록 90일, 한도 표본 8일(같은 값은 10분에 한 번만 저장). 사용량 → 기록에서 Claude Code 기록만 지울 수 있으며 Claude Code의 대화 기록 파일은 건드리지 않음 |
 | DB의 Codex 프로젝트 분류(스키마 v9) | 계정·대화·프로젝트 해시, 명시적인 프로젝트 없음, 고정된 분류 근거, 마지막 확인 시각. 이름·제목·원본 ID·작업 경로는 저장하지 않음 | 참조하는 사용량 기록이 보존되는 동안 유지. 계정별 사용량 기록 삭제에 포함하고 참조가 사라지면 정기 정리. 로그아웃·계정 전환·재연결은 메모리만 초기화 |
+| DB의 Antigravity 작업·한도 기록(스키마 v10) | 세션·턴·프로젝트 해시, 시각, 결과, 모델 이름, 토큰 수; 한도는 모델 묶음(`gemini`·`argon`·`carbon`·`claude_gpt`·`claude`·`gpt`)별 5시간·7일 사용률과 초기화 시각. 대화 제목·폴더 이름·프롬프트·경로는 저장하지 않고 제목·폴더 이름은 실행 중 메모리에만 둠 | 작업 기록 90일, 한도 표본 8일(같은 값은 10분에 한 번만 저장). 사용량 → 기록에서 Antigravity 기록만 지울 수 있으며 Antigravity의 대화 기록·요약 DB 파일은 건드리지 않음 |
 | `runtime/claude-code-status-line.json` | Claude Code 한도 연결 전에 쓰던 사용자 status line 설정 | 한도 연결을 끄거나 앱 제거 도구가 원래 설정으로 되돌릴 때 삭제 |
-| Codex home의 hook/config, Claude Code `settings.json`의 hook·status line, Windows 자동 시작 | 사용자가 설치·등록한 연결 설정 | 앱의 설치·제거 동작으로 관리 항목만 변경. 변경 전 같은 폴더에 `<파일명>.backup-<시각>` 백업(파일마다 최근 5개만 보관, 직접 만든 백업은 건드리지 않음) |
+| `runtime/antigravity-status-line.json` | Antigravity 한도 연결 전에 쓰던 사용자 `statusLine` 설정 | 한도 연결을 끄거나 앱 제거 도구가 원래 설정으로 되돌릴 때 삭제 |
+| `runtime/agent-quota-rules.json` | Release에서 받은 Antigravity 한도 분류 규칙(필드 이름·모델 묶음 이름·순서·표시 이름, 64KB 이하) | 다음 규칙을 받으면 교체. 없거나 손상되면 내장 규칙을 씀 |
+| Codex home의 hook/config, Claude Code `settings.json`의 hook·status line, Antigravity `config/hooks.json`과 `antigravity-cli/settings.json`의 `statusLine`, Windows 자동 시작 | 사용자가 설치·등록한 연결 설정 | 앱의 설치·제거 동작으로 관리 항목만 변경. 변경 전 같은 폴더에 `<파일명>.backup-<시각>` 백업(파일마다 최근 5개만 보관, 직접 만든 백업은 건드리지 않음) |
 | 레지스트리 `HKCU\Software\WatchedKettle`의 `Language` | 설치기에서 고른 언어(`ko`/`en`). 앱은 아직 읽지 않으며, 앱 다국어 지원 때 첫 실행 기본값으로 쓴다 | 설치기가 쓰고 제거할 때 항상 지운다 |
 
 보관량 정리는 저장 후와 앱 실행 중 정기 유지보수에서 수행한다. 조회는 만료된 새 기록을 표시하지 않지만 앱이 꺼진 동안 물리적 삭제가 실행되지는 않는다. 이전 기록은 새로운 정상 기록의 보관량 정리 대상에서 제외한다.
@@ -72,6 +75,7 @@
 
 - 영구 계정 키는 App Server가 제공한 `accountId`의 해시다. 이메일은 현재 연결에서 계정 변경을 감지하는 데만 쓰며 저장 키로 사용하지 않는다.
 - 계정 ID가 없으면 한도는 표시할 수 있지만 영구 이력 조회·저장·삭제를 보류한다. 로그아웃·계정 변경·재연결에서 이전 관측과 지연 응답을 분리한다.
+- 사용량 리셋권의 받은 시각·만료 시각·상태·제목·설명은 화면에 보여 주려고 메모리에만 두며 DB나 로그에 저장하지 않는다. 리셋권 ID는 담지 않고, 리셋권을 쓰는 요청은 보내지 않는다(0.15.13).
 - 해시는 원본 식별자 노출을 줄이는 가명 식별자이며 완전 익명화를 보장하지 않는다.
 - 작업별 토큰은 이 기기의 Codex 로그에서 작업 시작·완료와 토큰 누적값을 확인해 계산한다. 누적값 역전, 로그 누락, 소유 관계가 불명확한 기록은 측정 불가로 남긴다. 대화 제목·프롬프트·로그 원문은 저장하지 않는다. 작업별 크레딧·USD는 로그에서 제공되지 않으므로 임의로 만들지 않는다.
 - 분할 로그는 헤더 소유자와 이전 파일의 바이트·순번 경계를 검증해 연결한다. 복구는 현재 계정의 기존 대화·작업 해시와 일치하는 측정 불가 행만 갱신하며, 계정 귀속이 모호하면 보강하지 않는다. 진행 상태는 메모리에만 유지하고 마지막 검사 사유와 최초 수집 사유는 기존 품질 사유 필드에 함께 저장한다. 원본 로그와 DB 스키마는 변경하지 않는다. 계정 전환·로그아웃·기록 삭제는 복구와 캐시를 취소하며 과거 활동 이벤트를 다시 전달하지 않는다.
@@ -96,6 +100,8 @@ JSONL 상태 관찰·사용량 비서는 로컬 Codex와 연결하며 설정창�
 
 Claude Code 연동(13단계)은 hook 이벤트에서 상태 판단에 필요한 식별자와 종류만 받는다. Claude Code는 권한 거절·응답 중단 때 hook을 보내지 않으므로, 작업 중인 세션에 한해 대화 기록(`CLAUDE_CONFIG_DIR` 또는 `~/.claude`의 `projects/*/<세션 ID>.jsonl`)에 새로 추가된 줄의 종류(항목 type, 내용 항목 type, 메타·압축 표시)만 확인한다. 64KiB를 넘는 줄은 해석하지 않는다. 프롬프트·응답·도구 결과 원문은 메모리에 보관하지 않고 로그·DB·진단에 남기지 않으며, 턴이 끝나면 감시를 멈춘다.
 hook 이벤트는 세션의 실행 위치(`vscode-panel`·`vscode-terminal`·`terminal` 중 하나)도 함께 보내며 앱은 이를 실행 중 메모리에만 둔다. VS Code 터미널에서 실행 중인 대화의 `창 열기`를 누를 때만 그 세션의 대화 기록 앞부분(64KiB)에서 세션을 시작한 작업 폴더 경로를 읽어(앞부분에 없으면 끝부분 64KiB에서 가장 최근 폴더) VS Code에 넘기는 주소를 만들고, 경로는 보관하거나 로그에 남기지 않는다.
+
+Antigravity 연동(0.15.13)은 `GEMINI_CONFIG_DIR` 또는 `~/.gemini` 아래 `config/hooks.json` 관리 hook과 `antigravity-cli/settings.json`의 `statusLine`에서 상태·실측 한도 숫자만 받는다. 진행 중 대화의 도구 대기(`ask_question` 등)·제목·사용량 집계를 위해 로컬 대화 기록(`antigravity*/brain/*/.system_generated/logs/transcript.jsonl`)과 `conversation_summaries.db`의 `title`·`preview`·`workspace_uris`를 읽기 전용으로 확인한다. 서브에이전트·스웜 작업을 부모 대화에 합치려고 hook과 감시가 같은 DB의 `parent_conversation_id`·`nesting_depth`도 읽기 전용으로 확인한다. 대화 제목과 작업 폴더 이름은 실행 중 메모리 표시용으로만 두고, 작업 폴더 경로는 프로젝트 해시 계산과 VS Code 터미널 `창 열기` 주소 생성에만 사용하며 DB·로그·진단에 저장하지 않는다. 프롬프트·생각·도구 인자와 출력 원문은 보관하거나 기록하지 않는다.
 
 대화 읽기는 사용자가 명시적으로 켠 뒤 시작한다. 프로젝트마다 최근 대화 10개에서 명시적 계획을 읽고, 과거 대화는 사용자가 선택할 때 읽는다. 원문은 외부 분석 모델로 전송하지 않는다. 지원되는 저장소에서는 원문을 페이지별로 처리하고 후보·해시만 남긴다. 미등록 후보는 최근 범위와 현재 과거 페이지에서 벗어나면 메모리에서 제거한다. 사용자가 저장한 작업은 별도로 유지한다.
 
@@ -136,6 +142,9 @@ GitHub 주소를 쓰므로 보내는 정보와 연결하는 서버는 같다.
 지운다. 이 과정에서 보내는 정보는 설치 파일을 받을 때와 같다. 개발용 시험
 빌드(`build_windows.ps1 -UpdateTestPort`)만 GitHub 대신 같은 PC의 `127.0.0.1` 시험 서버에 같은 요청을 보내며, 공개 배포
 빌드에는 이 주소가 들어가지 않는다.
+0.15.13부터 업데이트 확인이 받은 Release에 Antigravity 한도 분류 규칙(`agent-quota-rules.json`, 있으면 `.sha256`)이 첨부돼 있으면
+같은 GitHub 주소에서 같은 `User-Agent`로 64KB 이하만 받아 검증하고 `runtime/agent-quota-rules.json`에 저장한다. 규칙에는 한도 필드 이름과
+모델 묶음 이름·순서·표시 이름만 있으며, 체크섬이 다르거나 형식이 맞지 않으면 저장하지 않고 앱에 내장된 규칙을 쓴다. 첨부가 없으면 받지 않는다.
 
 펫 가져오기의 `설치 명령어`에서 `다운로드`를 누를 때만, 붙여 넣은 명령의 펫 ID로 공개 펫 서비스에서 펫을 받는다.
 CodexPetDB는 `codexpetdb.com`(목록)과 `cdn.codexpetdb.com`(ZIP)을, Pets Codex는 `api.github.com`(공개 저장소의 최신 커밋)과
@@ -150,11 +159,11 @@ Windows 설치기는 사용자가 고른 도구에 한해 앱 화면을 띄우�
 
 ## 사용하지 않는 도구
 
-Codex와 Claude Code는 도구마다 사용 스위치가 있다([ADR 0006](decisions/0006-tool-activation-single-bundle.md)). 꺼진 도구의
+Codex·Claude Code·Antigravity는 도구마다 사용 스위치가 있다([ADR 0006](decisions/0006-tool-activation-single-bundle.md)). 꺼진 도구의
 파일은 읽지 않는다. Codex를 끄면 로그(`sessions`·`archived_sessions`) tail, `auth.json` 확인과 `codex app-server` 실행,
 `.codex-global-state.json` 읽기, 진단의 hook·`config.toml` 읽기가 멈춘다. Claude Code를 끄면 대화 기록 읽기와
-`settings.json` 상태 확인이 멈춘다. 연결·진단 화면은 그 도구의 폴더가 있는지만 본다. 끄는 순간 그 도구의 진행 중
-카드와 펫 상태를 지우고, 이 앱이 추가한 hook이 남아 있어도 그 이벤트를 버린다. 이미 저장한 기록은 지우지 않는다.
+`settings.json` 상태 확인이 멈춘다. Antigravity를 끄면 대화 기록·`conversation_summaries.db`·`config/hooks.json`·`antigravity-cli/settings.json` 읽기가 멈춘다. 연결·진단 화면은 그 도구의 흔적(폴더나 `config/hooks.json`)이 있는지만 본다. 끄는 순간 그 도구의 진행 중
+카드와 펫 상태를 지우고, 이 앱이 추가한 hook·status line이 남아 있어도 그 이벤트를 버린다. 이미 저장한 기록은 지우지 않는다.
 
 ## 기기 관측 기록 분리
 

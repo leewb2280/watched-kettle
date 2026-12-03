@@ -150,7 +150,7 @@ class UsageLimitOption:
     name: str = ""
 
 
-def _usage_duration_label(minutes):
+def usage_duration_label(minutes):
     if minutes is None:
         return ""
     if minutes % 1440 == 0:
@@ -167,7 +167,7 @@ def usage_limit_options(buckets):
             "Codex" if bucket.limit_id == "codex" else bucket.limit_id
         )
         durations = [
-            _usage_duration_label(window.window_duration_mins)
+            usage_duration_label(window.window_duration_mins)
             for window in (bucket.primary, bucket.secondary)
             if window is not None
         ]
@@ -182,7 +182,7 @@ def usage_limit_options(buckets):
         ):
             if window is None:
                 continue
-            duration = _usage_duration_label(window.window_duration_mins)
+            duration = usage_duration_label(window.window_duration_mins)
             parts = [name]
             if duration:
                 parts.append(duration)
@@ -206,17 +206,147 @@ def is_reserve_limit(limit_id, name=""):
     return limit_id == "base_model_inference" or "reserve" in (name or "").casefold()
 
 
+def _is_antigravity_limit(limit_id):
+    text = str(limit_id or "")
+    return text == "antigravity" or text.startswith("antigravity:")
+
+
+def _provider_for_limit_id(limit_id):
+    text = str(limit_id or "")
+    if text == "claude_code" or text.startswith("claude_code:"):
+        return "claude_code"
+    if _is_antigravity_limit(text):
+        return "antigravity"
+    return "codex"
+
+
+_WIDGET_EMPHASIS_BASELINES = {
+    "codex": (("codex", "Codex", (("primary", 300), ("secondary", 10080))),),
+    "claude_code": (
+        ("claude_code", "Claude Code", (("primary", 300), ("secondary", 10080))),
+    ),
+    "antigravity": (
+        (
+            "antigravity:gemini",
+            "Gemini Model",
+            (("primary", 300), ("secondary", 10080)),
+        ),
+    ),
+}
+
+
+def _emphasis_option_label(name, duration, slot_label="", ambiguous=False):
+    if duration:
+        detail = f"{duration} · {slot_label}" if ambiguous and slot_label else duration
+        return t("widget.emphasis_option_label", name=name, duration=detail)
+    if slot_label:
+        return t("widget.emphasis_option_label", name=name, duration=slot_label)
+    return name
+
+
+def _bucket_emphasis_options(bucket):
+    name = bucket.limit_name or (
+        "Codex" if bucket.limit_id == "codex" else bucket.limit_id
+    )
+    durations = [
+        usage_duration_label(window.window_duration_mins)
+        for window in (bucket.primary, bucket.secondary)
+        if window is not None
+    ]
+    ambiguous = len(durations) == 2 and (
+        not all(durations) or durations[0] == durations[1]
+    )
+    items = []
+    for slot, window, slot_label in (
+        ("primary", bucket.primary, t("message.0364")),
+        ("secondary", bucket.secondary, t("message.0365")),
+    ):
+        if window is None:
+            continue
+        duration = usage_duration_label(window.window_duration_mins)
+        items.append(
+            dict(
+                key=f"{bucket.limit_id}|{slot}",
+                label=_emphasis_option_label(name, duration, slot_label, ambiguous),
+                limit_id=bucket.limit_id,
+                slot=slot,
+                observed=True,
+            )
+        )
+    return items
+
+
+def widget_emphasis_options(buckets):
+    """Build per-provider widget emphasis choices from known defaults and live buckets."""
+    observed_by_provider: dict[str, dict[str, list[dict]]] = {
+        "codex": {},
+        "claude_code": {},
+        "antigravity": {},
+    }
+    for bucket in buckets or ():
+        provider = _provider_for_limit_id(bucket.limit_id)
+        entries = _bucket_emphasis_options(bucket)
+        if entries:
+            observed_by_provider[provider][bucket.limit_id] = entries
+
+    result: dict[str, list[dict]] = {}
+    for provider, baselines in _WIDGET_EMPHASIS_BASELINES.items():
+        observed = observed_by_provider[provider]
+        items: list[dict] = []
+        used_limit_ids: set[str] = set()
+        for limit_id, name, default_windows in baselines:
+            alias_id = (
+                "antigravity"
+                if limit_id == "antigravity:gemini"
+                and limit_id not in observed
+                and "antigravity" in observed
+                else limit_id
+            )
+            if alias_id in observed:
+                items.extend(observed[alias_id])
+                used_limit_ids.add(alias_id)
+                continue
+            for slot, minutes in default_windows:
+                duration = usage_duration_label(minutes)
+                items.append(
+                    dict(
+                        key=f"{limit_id}|{slot}",
+                        label=_emphasis_option_label(name, duration),
+                        limit_id=limit_id,
+                        slot=slot,
+                        observed=False,
+                    )
+                )
+        extra_regular: list[dict] = []
+        extra_reserve: list[dict] = []
+        for limit_id, entries in observed.items():
+            if limit_id in used_limit_ids:
+                continue
+            target = (
+                extra_reserve
+                if provider == "codex" and is_reserve_limit(limit_id)
+                else extra_regular
+            )
+            target.extend(entries)
+        items.extend(extra_regular)
+        items.extend(extra_reserve)
+        result[provider] = items
+    return result
+
+
 def main_codex_limit_id(buckets, default="codex"):
     """The Codex limit the overview trend follows: the first non-reserve one."""
     for bucket in buckets:
-        if bucket.limit_id == "claude_code":
+        if bucket.limit_id == "claude_code" or _is_antigravity_limit(bucket.limit_id):
             continue
         if not is_reserve_limit(bucket.limit_id, bucket.limit_name):
             return bucket.limit_id
     return default
 
 
-def usage_limit_groups(options, *, codex_enabled, claude_code_enabled):
+def usage_limit_groups(
+    options, *, codex_enabled, claude_code_enabled, antigravity_enabled=False
+):
     """Group provider cards, keeping reserve last within Codex.
 
     A tool whose usage switch is off has no group, so a tool the user did not
@@ -224,11 +354,15 @@ def usage_limit_groups(options, *, codex_enabled, claude_code_enabled):
     """
     codex: list[UsageLimitOption] = []
     claude: list[UsageLimitOption] = []
+    antigravity: list[UsageLimitOption] = []
     reserve: list[UsageLimitOption] = []
     for option in options:
         if option.limit_id == "claude_code":
             if claude_code_enabled:
                 claude.append(option)
+        elif _is_antigravity_limit(option.limit_id):
+            if antigravity_enabled:
+                antigravity.append(option)
         elif codex_enabled:
             target = (
                 reserve if is_reserve_limit(option.limit_id, option.name) else codex
@@ -240,6 +374,10 @@ def usage_limit_groups(options, *, codex_enabled, claude_code_enabled):
     if claude_code_enabled:
         groups.append(
             dict(key="claude_code", label="Claude Code", limits=tuple(claude))
+        )
+    if antigravity_enabled:
+        groups.append(
+            dict(key="antigravity", label="Antigravity", limits=tuple(antigravity))
         )
     return tuple(groups)
 
@@ -522,6 +660,77 @@ class UsageAvailability:
     message: str = localized_field(default_factory=lambda: t("message.0361"))
 
 
+RESET_CREDIT_STATUSES = ("available", "redeeming", "redeemed", "unknown")
+MAX_RESET_CREDITS = 20
+_RESET_CREDIT_TITLE_LIMIT = 120
+_RESET_CREDIT_DESCRIPTION_LIMIT = 300
+
+
+def _display_text(value, limit):
+    if not isinstance(value, str):
+        return ""
+    text = " ".join(
+        "".join(
+            " " if ord(char) < 32 or ord(char) == 127 else char for char in value
+        ).split()
+    )
+    return text[:limit].rstrip()
+
+
+@dataclass(frozen=True)
+class ResetCredit:
+    """One Codex usage reset credit. The backend's opaque id is never kept."""
+
+    status: str = "unknown"
+    granted_at: datetime | None = None
+    expires_at: datetime | None = None
+    title: str = ""
+    description: str = ""
+
+    @classmethod
+    def from_json(cls, value):
+        if not isinstance(value, Mapping):
+            return None
+        status = value.get("status")
+        return cls(
+            status=status if status in RESET_CREDIT_STATUSES else "unknown",
+            granted_at=_utc_from_epoch(value.get("grantedAt")),
+            expires_at=_utc_from_epoch(value.get("expiresAt")),
+            title=_display_text(value.get("title"), _RESET_CREDIT_TITLE_LIMIT),
+            description=_display_text(
+                value.get("description"), _RESET_CREDIT_DESCRIPTION_LIMIT
+            ),
+        )
+
+
+def parse_reset_credits(summary):
+    """``(count, credits)`` from ``rateLimitResetCredits``.
+
+    ``count`` is None when the summary has no usable count. ``credits`` is None
+    when the backend sent no detail list (a count-only read), otherwise the
+    available credits, soonest expiry first.
+    """
+    if not isinstance(summary, Mapping):
+        return None, None
+    try:
+        count = int(str(summary.get("availableCount")))
+    except TypeError, ValueError:
+        count = None
+    if count is not None and count < 0:
+        count = None
+    raw = summary.get("credits")
+    if not isinstance(raw, list):
+        return count, None
+    credits = [
+        credit
+        for credit in (ResetCredit.from_json(item) for item in raw[:MAX_RESET_CREDITS])
+        if credit is not None
+    ]
+    far = datetime.max.replace(tzinfo=timezone.utc)
+    credits.sort(key=lambda credit: credit.expires_at or far)
+    return count, tuple(credits)
+
+
 @dataclass(frozen=True)
 class UsageRefreshState:
     request_id: int = 0
@@ -574,7 +783,6 @@ class UsageSnapshot:
     task_history_has_more: bool = False
     hourly_activity: tuple[HourlyActivityBucket, ...] = ()
     observed_today_tokens: int | None = None
-    unclassified_today_tokens: int | None = None
     last_sample_at: datetime | None = None
     quota_hourly_activity: tuple[HourlyQuotaBucket, ...] = ()
     # Overview trends (usage.trends): today's hours against recent days and
@@ -587,6 +795,8 @@ class UsageSnapshot:
     quota_last_sample_at: datetime | None = None
     selected_quota_key: str = ""
     reset_credit_count: int | None = None
+    # None until a read returns the detail list (background reads skip it).
+    reset_credits: tuple[ResetCredit, ...] | None = None
     last_updated_at: datetime | None = None
     storage_error: str = ""
     clearing_history: bool = False
@@ -635,6 +845,7 @@ class UsageSnapshot:
             selected_quota_observation_count=0,
             quota_last_sample_at=None,
             reset_credit_count=None,
+            reset_credits=None,
             last_updated_at=None,
             availability=self.availability
             if self.availability.state == "offline"

@@ -25,6 +25,7 @@ from watched_kettle.ui.speech_bubble_window import (
     SpeechBubbleWindow,
     bubble_stack_overlap,
     bubble_stack_positions,
+    elide_wrapped_text,
 )
 
 
@@ -249,7 +250,9 @@ class ActionableBubbleWindow(SpeechBubbleWindow):
             heading_width = width
             self.summary_label.clear()
             self.summary_label.setFixedWidth(0)
-            self.label.setText(content.summary)
+            self.label.setText(
+                elide_wrapped_text(content.summary, self.label.font(), width)
+            )
         category_width = min(heading_width, heading_natural_width)
         self.category_label.setFixedWidth(category_width)
         if heading_width >= heading_natural_width:

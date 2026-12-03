@@ -143,8 +143,11 @@ def threshold_notices(previous, sample, now=None, reset_display=REMAINING):
     for threshold in ALERT_THRESHOLDS:
         if not before < threshold <= sample.used_percent:
             continue
-        remaining = max(0.0, 100.0 - sample.used_percent)
-        text = t("message.0335", value0=label, value1=f"{remaining:.0f}")
+        remaining = max(0, min(100, round(100.0 - sample.used_percent)))
+        if threshold >= 100:
+            text = t("claude_code.limit_reached", value0=label)
+        else:
+            text = t("message.0335", value0=label, value1=str(remaining))
         text += notice_reset_text(sample.resets_at, now, reset_display)
         prefix = f"{LIMIT_ID}|{sample.window}|{reset_key}"
         notices.append(

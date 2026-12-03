@@ -41,7 +41,11 @@ def activity_message(state, sources=()):
     return message
 
 
-SOURCE_TOKENS = {"codex": "source-codex", "claude_code": "source-claude-code"}
+SOURCE_TOKENS = {
+    "codex": "source-codex",
+    "claude_code": "source-claude-code",
+    "antigravity": "source-antigravity",
+}
 
 
 def caption_theme(pet):

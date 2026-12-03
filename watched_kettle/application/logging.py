@@ -99,6 +99,10 @@ _EVENT_FIELDS = frozenset(
         "error_count",
         # Extra usage limit reads while Codex works (a count).
         "reads",
+        # Why local storage stayed closed: SQLite error name, schema versions.
+        "sqlite_error",
+        "found_version",
+        "supported_version",
     }
 )
 # Durations and counts; a string here is never a measurement.
@@ -116,6 +120,8 @@ _NUMERIC_EVENT_FIELDS = frozenset(
         "idle_s",
         "error_count",
         "reads",
+        "found_version",
+        "supported_version",
     }
 )
 # String fields carry enums, hashes, exception names and RPC method names

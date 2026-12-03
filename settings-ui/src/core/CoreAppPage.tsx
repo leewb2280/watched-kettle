@@ -16,17 +16,17 @@ export function CoreAppPage({
 >) {
   return (
     <div className="page">
-      <Heading title={t("message.0595")} subtitle={t("message.1076")} />
+      <Heading title={t("message.0595")} />
       <LanguageSettings shell={shell} />
       <Section title={t("message.1077")}>
         <div className="setting-row">
           <div>
             <h3>{t("message.1078")}</h3>
-            <p>
-              {snapshot.startup.matches_current_app
-                ? t("message.1079")
-                : t("message.1080")}
-            </p>
+            {/* Only a startup entry left by an app in another folder needs a word. */}
+            {snapshot.startup.enabled &&
+              !snapshot.startup.matches_current_app && (
+                <p>{t("message.1080")}</p>
+              )}
           </div>
           <Switch
             label={t("message.1078")}

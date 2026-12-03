@@ -3,7 +3,7 @@
 [한국어](support-scope.md) · [English](support-scope.en.md)
 
 펫+비서 구성이 어떤 도구와 실행 환경에서 무엇을 보여 주는지 정리합니다.
-현재 소스 버전은 **0.15.7(베타)**입니다. 아래 검증 이력은 과거 실측과 자동 검사의 범위를 나타내며,
+현재 소스 버전은 **0.15.13(베타)**입니다. 아래 검증 이력은 과거 실측과 자동 검사의 범위를 나타내며,
 현재 공개 설치판의 모든 조합을 검증했다는 뜻은 아닙니다.
 Claude Code 실측 자료의 기준은 2026-10-04, 당시 앱 버전 0.14.0입니다.
 
@@ -11,6 +11,7 @@ Claude Code 실측 자료의 기준은 2026-10-04, 당시 앱 버전 0.14.0입�
 |---|---|
 | Codex | [이 문서의 Codex 안내](#codex) |
 | Claude Code | [Claude Code 지원 범위](support-claude-code.md) |
+| Antigravity | [이 문서의 Antigravity 안내](#antigravity) |
 
 ## 확인 수준
 
@@ -22,7 +23,7 @@ Claude Code 실측 자료의 기준은 2026-10-04, 당시 앱 버전 0.14.0입�
 
 - 설치 지원 환경은 Windows 10 이상 64비트다. 소스 실행은 일반 CPython 3.14.x만 지원하며 개발·CI 기준은 3.14.8이다.
 - 도구는 별도로 설치·로그인해야 한다. 설치·제거 화면과 앱 화면은 한국어와 English를 지원한다. 앱은 [사용자 언어팩](language-packs.md)도 지원하며 변경은 재실행 후 적용한다.
-- **펫만** 구성은 Codex·Claude Code와 연결하지 않는다. 도구별 문서는 모두 **펫+비서** 구성에 해당한다.
+- **펫만** 구성은 Codex·Claude Code·Antigravity와 연결하지 않는다. 도구별 문서는 모두 **펫+비서** 구성에 해당한다.
 - 연결이 실패하면 그 기능만 꺼지고 펫과 다른 도구의 표시는 계속된다(fail-open, [ADR 0003](decisions/0003-fail-open-integrations.md)).
 - 프롬프트·응답·명령·경로·도구 출력은 저장하거나 로그에 남기지 않는다([개인정보와 저장소](privacy-and-storage.md)).
 - 대화 탐색·작업 대기열·자동 실행은 소스에는 있지만 어떤 구성에서도 노출하거나 시작하지 않는다.
@@ -49,9 +50,20 @@ Codex Windows 앱의 작업 상태·대화 제목·프로젝트 관계와 사용
 현재 공개 설치판의 지원 도구 버전 범위와 Windows 환경별 동작은 추가 실환경 검수가 필요합니다.
 과거 제목 이동 실측이나 자동 검사 결과만으로 최신 도구 버전·설치판 검증을 대신하지 않습니다.
 
-## 두 도구를 함께 쓸 때
+## Antigravity
 
-- Codex와 Claude Code를 둘 다 쓸 때만 말풍선·알림·트레이에 출처 색 점(Codex 남색, Claude Code 주황)을 붙인다. 기준은 Claude Code 연결과 Codex 계정 확인이다. 설정창 홈·알림은 늘 출처 이름을 표시한다.
+Antigravity CLI·IDE·앱의 작업 상태, 대화 제목, 프로젝트별 사용량과 실측 다중 모델 한도를 표시합니다(0.15.13 추가).
+
+| 기능 | 동작과 확인 범위 |
+| --- | --- |
+| 작업 상태·도구 대기 | `~/.gemini/config/hooks.json`의 관리 hook(5종)과 진행 중 대화 `transcript.jsonl` 감시로 작업 중·완료·실패·대기(`ask_question`, 서브에이전트·시간 대기) 표시. `ask_question` 실제 대화 기록 재현은 미확인(자동 검사로 검증) |
+| 대화 제목·프로젝트 분류 | `conversation_summaries.db` 요약 제목(`title`·`preview`) 우선 사용 후 첫 사용자 요청 대체, `workspace_uris` 기반 프로젝트 분류. CLI·로컬 DB 구조와 자동 검사로 확인 |
+| 제목 클릭 열기 | VS Code 내장 터미널(`vscode-terminal`)은 작업 폴더의 VS Code 창 열기(`창 열기`), 앱·IDE(`app`·`ide`)는 Antigravity 앱 열기(`앱 열기`/`창 열기` 라벨, Antigravity 2.0 데스크톱 앱은 특정 대화 세션으로 이동하는 외부 딥링크를 제공하지 않아 앱 창만 앞으로 가져오거나 실행함), 일반 터미널(`cli`)은 활동 목록 열기. Antigravity IDE 안 터미널에서 `TERM_PROGRAM=vscode`가 설정되면 `vscode-terminal`로 판별해 VS Code가 열릴 수 있음(실환경 미확인) |
+| 남은 한도·초기화 시각 | Antigravity CLI `statusLine`에서 실측한 모델 묶음별(Gemini Model · Gemini 4 Argon · Gemini 4 Carbon · Claude · GPT) 한도 수집·표시. CLI 환경의 실제 payload 구조 반영 후 자동 검사로 검증 |
+
+## 여러 도구를 함께 쓸 때
+
+- Codex·Claude Code·Antigravity 중 두 가지 이상을 켜면 말풍선·알림·트레이에 출처 색 점(Codex 남색, Claude Code 주황, Antigravity 청록)을 붙인다. 설정창 홈·알림은 늘 출처 이름을 표시한다.
 - 같은 폴더라도 말풍선 카드는 출처별로 따로 둔다.
-- 사용량 수집은 도구마다 따로 켜고 끈다. 둘 다 끄면 사용량 위젯을 숨긴다.
-- 두 도구의 실제 동시 사용은 자동 검사로만 확인했다(설치판 실환경 검수 예정).
+- 사용량 수집은 도구마다 따로 켜고 끈다. 켠 도구가 모두 꺼져 있으면 사용량 위젯을 숨긴다.
+- 여러 도구의 동시 사용은 자동 검사로만 확인했다(설치판 실환경 검수 예정).

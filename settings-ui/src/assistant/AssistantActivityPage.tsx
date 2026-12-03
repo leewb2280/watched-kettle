@@ -46,7 +46,7 @@ export function AssistantActivityPage({
   const hidden = unconfirmed.length - UNCONFIRMED_PREVIEW;
   return (
     <div className="page">
-      <Heading title={t("message.0593")} subtitle={t("message.0614")} />
+      <Heading title={t("message.0593")} />
       {!activity ? (
         <Empty>{t("message.0615")}</Empty>
       ) : (

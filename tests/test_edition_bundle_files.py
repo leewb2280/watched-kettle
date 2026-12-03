@@ -26,6 +26,7 @@ class EditionBundleFileTests(unittest.TestCase):
             "watched_kettle.application.pet_actions",
             "watched_kettle.integrations.codex_launcher",
             "watched_kettle.integrations.vscode_launcher",
+            "watched_kettle.integrations.claude_desktop_launcher",
             "watched_kettle.integrations.windows_apps",
             "watched_kettle.integrations.codex_log",
             "watched_kettle.integrations.codex_ipc",
@@ -36,7 +37,7 @@ class EditionBundleFileTests(unittest.TestCase):
             repr(("PYZ", [(name, "unused", "PYMODULE") for name in modules])),
             encoding="utf-8",
         )
-        self.assertEqual(check_edition_modules(toc, "pet-only"), sorted(modules[4:]))
+        self.assertEqual(check_edition_modules(toc, "pet-only"), sorted(modules[5:]))
 
     def test_pet_only_rejects_the_usage_widget_and_qt_quick(self):
         root = self.bundle(

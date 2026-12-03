@@ -3,11 +3,57 @@
 from watched_kettle.localization import t
 
 import sqlite3
+from datetime import timedelta
+
+from watched_kettle.preferences.models import DEFAULT_SUMMARY_HOUR
 from watched_kettle.usage.contracts import UsageRepository
 from watched_kettle.usage.reset_time import REMAINING, notice_reset_text
-from watched_kettle.usage.widget_presentation import _percent_text
 
 ALERT_THRESHOLDS = (70, 90, 100)
+SUMMARY_AVERAGE_DAYS = 7
+
+
+def summary_message(tool, today_tokens, known):
+    """``tool`` today's tokens, with the change against the average of ``known``."""
+    message = t("usage.daily_summary", tool=tool, tokens=f"{today_tokens:,}")
+    known = [value for value in known if value is not None]
+    if known:
+        average = sum(known) / len(known)
+        if average:
+            change = (today_tokens - average) / average * 100
+            message += t(
+                "message.0368",
+                value0=f"{abs(change):.0f}",
+                value1=t("comparison.more" if change >= 0 else "comparison.less"),
+            )
+    return message
+
+
+def _window_label(window):
+    minutes = window.window_duration_mins
+    if minutes is None or minutes <= 0:
+        return ""
+    if minutes == 300:
+        return t("message.0333")
+    if minutes == 10080:
+        return t("message.0334")
+    if minutes % 1440 == 0:
+        return t("message.0425", value0=minutes // 1440)
+    if minutes % 60 == 0:
+        return t("message.0426", value0=minutes // 60)
+    return t("message.0423", value0=minutes)
+
+
+def _codex_notice_label(bucket, window):
+    limit_name = (bucket.limit_name or "").strip()
+    if not limit_name or limit_name.casefold() == "codex":
+        subject = "Codex"
+    elif "codex" in limit_name.casefold():
+        subject = limit_name
+    else:
+        subject = f"Codex · {limit_name}"
+    duration = _window_label(window)
+    return f"{subject} {duration}" if duration else subject
 
 
 class UsageNoticePolicy:
@@ -20,11 +66,17 @@ class UsageNoticePolicy:
         self._session_markers: set[str] = set()
         self._session_summaries: set[str] = set()
         self._last_used_percent: dict[tuple[str, str], float] = {}
+        # This PC's tokens today per tool, as last seen; a rise means a task
+        # finished. Not cleared on account changes: these tools have none.
+        self._device_baselines: dict[str, tuple] = {}
         self.reset_display = REMAINING
 
     def reset(self):
         self._session_markers.clear()
-        self._session_summaries.clear()
+        # This PC's tool summaries do not belong to the Codex account.
+        self._session_summaries = {
+            key for key in self._session_summaries if "|device:" in key
+        }
         self._last_used_percent.clear()
 
     def check_thresholds(self, snapshot, buckets, alert=True):
@@ -74,11 +126,21 @@ class UsageNoticePolicy:
                     changed = True
                     if alert:
                         urgency = "high" if threshold >= 90 else "normal"
-                        remaining = window.remaining_percent
+                        label = _codex_notice_label(bucket, window)
+                        remaining = (
+                            100.0 - window.used_percent
+                            if window.remaining_percent is None
+                            else window.remaining_percent
+                        )
+                        remaining_percent = max(0, min(100, round(remaining)))
                         text = (
-                            t("message.1290")
+                            t("message.1290", value0=label)
                             if threshold >= 100
-                            else t("message.0369", value0=_percent_text(remaining))
+                            else t(
+                                "message.0369",
+                                value0=label,
+                                value1=str(remaining_percent),
+                            )
                         )
                         # The system zone at conversion time, like the widget:
                         # the service's zone is a fixed offset taken at start
@@ -96,7 +158,21 @@ class UsageNoticePolicy:
             else:
                 self._session_markers = set(markers)
 
-    def daily_summary(self, snapshot, enabled):
+    def _summary_sent(self, key, today_key, session_key):
+        try:
+            return self.repository.was_daily_summary_sent(key, today_key)
+        except (OSError, sqlite3.DatabaseError) as error:
+            self._storage_failed(error)
+            return session_key in self._session_summaries
+
+    def _mark_summary_sent(self, key, today_key, session_key):
+        self._session_summaries.add(session_key)
+        try:
+            self.repository.mark_daily_summary_sent(key, today_key, self._now())
+        except (OSError, sqlite3.DatabaseError) as error:
+            self._storage_failed(error)
+
+    def daily_summary(self, snapshot, enabled, hour=DEFAULT_SUMMARY_HOUR):
         if not enabled:
             return
         local_now = self._now().astimezone(self._local_timezone)
@@ -112,7 +188,7 @@ class UsageNoticePolicy:
                 already_sent = False
         else:
             already_sent = summary_key in self._session_summaries
-        if local_now.hour < 18 or already_sent:
+        if local_now.hour < hour or already_sent:
             return
         today = next(
             (
@@ -124,21 +200,11 @@ class UsageNoticePolicy:
         )
         if today is None or not today.tokens:
             return
-        known = [
-            item.tokens
-            for item in snapshot.daily_buckets[-7:]
-            if item.tokens is not None
-        ]
-        message = t("message.0367", value0=f"{today.tokens:,}")
-        if known:
-            average = sum(known) / len(known)
-            if average:
-                change = (today.tokens - average) / average * 100
-                message += t(
-                    "message.0368",
-                    value0=f"{abs(change):.0f}",
-                    value1=t("comparison.more" if change >= 0 else "comparison.less"),
-                )
+        message = summary_message(
+            "Codex",
+            today.tokens,
+            [item.tokens for item in snapshot.daily_buckets[-7:]],
+        )
         if snapshot.account_hash:
             try:
                 self.repository.mark_daily_summary_sent(
@@ -150,3 +216,42 @@ class UsageNoticePolicy:
         else:
             self._session_summaries.add(summary_key)
         self._emit_notice(message, "low", f"summary:{summary_key}")
+
+    def forget_device_baseline(self, key):
+        self._device_baselines.pop(key, None)
+
+    def device_daily_summary(self, key, tool, daily_tokens, ready, enabled, hour, emit):
+        """Summarize this PC's tokens of a tool without account usage.
+
+        ``daily_tokens`` holds (local date, tokens or None) pairs. The first
+        ready snapshot only sets the baseline, so starting the app in the
+        evening stays quiet until a task of that tool finishes.
+        """
+        if not ready:
+            return
+        local_now = self._now().astimezone(self._local_timezone)
+        today = local_now.date()
+        totals = {day: value for day, value in daily_tokens}
+        current = int(totals.get(today) or 0)
+        baseline = self._device_baselines.get(key)
+        self._device_baselines[key] = (today, current)
+        if baseline is None:
+            return
+        before = baseline[1] if baseline[0] == today else 0
+        if current <= before or not enabled or local_now.hour < hour:
+            return
+        today_key = today.isoformat()
+        session_key = f"{today_key}|{key}"
+        if self._summary_sent(key, today_key, session_key):
+            return
+        message = summary_message(
+            tool,
+            current,
+            [
+                totals.get(today - timedelta(days=offset))
+                for offset in range(1, SUMMARY_AVERAGE_DAYS + 1)
+            ],
+        )
+        # The in-memory mark still keeps a failed write from repeating it today.
+        self._mark_summary_sent(key, today_key, session_key)
+        emit(message, "low", f"summary:{session_key}")

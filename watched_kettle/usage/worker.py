@@ -15,11 +15,16 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal, Slot, Qt
 from watched_kettle.application.logging import log_event
 from watched_kettle.integrations.codex_app_server import CodexAppServerClient
 from watched_kettle.integrations.account_monitor import AccountMonitor
+from watched_kettle.storage.antigravity_repository import AntigravityRepository
 from watched_kettle.storage.claude_code_repository import ClaudeCodeRepository
 from watched_kettle.storage.database import DatabaseManager, StorageAvailability
 from watched_kettle.storage.usage_repository import (
     SqliteUsageRepository,
     VolatileUsageRepository,
+)
+from watched_kettle.usage.antigravity_service import (
+    AntigravityUsageService,
+    AntigravityUsageSnapshot,
 )
 from watched_kettle.usage.claude_code_service import (
     ClaudeCodeUsageService,
@@ -29,7 +34,12 @@ from watched_kettle.usage.models import UsageSnapshot, UsageRefreshState
 from datetime import datetime, timezone
 from watched_kettle.usage.presentation import format_tray_summary
 from watched_kettle.usage.reset_time import normalize_reset_display
+from watched_kettle.preferences.models import (
+    DEFAULT_SUMMARY_HOUR,
+    normalize_summary_hour,
+)
 from watched_kettle.usage.service import CodexUsageService
+from watched_kettle.usage.widget_state import codex_emphasis
 
 
 @dataclass
@@ -38,7 +48,13 @@ class WorkerPreferences:
     quiet: bool
     selected_limit_key: str = ""
     claude_code_enabled: bool = True
+    antigravity_enabled: bool = False
     reset_display: str = "remaining"
+    claude_code_summary: bool = True
+    antigravity_summary: bool = True
+    summary_hour: int = DEFAULT_SUMMARY_HOUR
+    codex_emphasis: str = "auto"
+    codex_auto_excluded: tuple = ()
 
     def load_usage_enabled(self):
         return self.enabled
@@ -52,8 +68,32 @@ class WorkerPreferences:
     def save_usage_quiet_summary_enabled(self, value):
         self.quiet = value
 
+    def load_usage_daily_summary_claude_code_enabled(self):
+        return self.claude_code_summary
+
+    def save_usage_daily_summary_claude_code_enabled(self, value):
+        self.claude_code_summary = value
+
+    def load_usage_daily_summary_antigravity_enabled(self):
+        return self.antigravity_summary
+
+    def save_usage_daily_summary_antigravity_enabled(self, value):
+        self.antigravity_summary = value
+
+    def load_usage_daily_summary_hour(self):
+        return self.summary_hour
+
+    def save_usage_daily_summary_hour(self, value):
+        self.summary_hour = value
+
     def load_usage_widget_limit_key(self):
         return self.selected_limit_key
+
+    def load_usage_widget_emphasis_providers(self):
+        return {"codex": self.codex_emphasis}
+
+    def load_usage_widget_auto_excluded(self):
+        return {"codex": list(self.codex_auto_excluded)}
 
     def load_usage_widget_reset_display(self):
         return self.reset_display
@@ -67,12 +107,26 @@ class UsageWorkerResult:
     recovery: bool = False
 
 
+def _load(preferences, name, fallback):
+    """A preference test doubles may lack; ``fallback`` when missing."""
+    loader = getattr(preferences, name, None)
+    return loader() if loader is not None else fallback
+
+
+def _save(preferences, name, value):
+    saver = getattr(preferences, name, None)
+    if saver is not None:
+        saver(value)
+
+
 CLAUDE_CODE_PREFIX = "claude_code."
+ANTIGRAVITY_PREFIX = "antigravity."
 
 
 class _UsageWorker(QObject):
     result = Signal(object)
     claude_code_result = Signal(object)
+    antigravity_result = Signal(object)
     notice = Signal(object)
     storage_changed = Signal(object)
     wake_requested = Signal()
@@ -85,9 +139,11 @@ class _UsageWorker(QObject):
         client_factory,
         claude_config_dir=None,
         account_client_factory=None,
+        gemini_config_dir=None,
     ):
         super().__init__()
         self.claude_config_dir = claude_config_dir
+        self.gemini_config_dir = gemini_config_dir
         self.paths = paths
         self.preferences = preferences
         self.client_factory = client_factory
@@ -182,7 +238,23 @@ class _UsageWorker(QObject):
         self.claude.set_reset_display(self.preferences.reset_display)
         self.claude.snapshot_changed.connect(self.claude_code_result)
         self.claude.notice_requested.connect(self.notice)
+        self.claude.snapshot_changed.connect(
+            lambda snapshot: self.service.observe_device_usage("claude_code", snapshot)
+        )
         self.claude.start()
+        self.antigravity = AntigravityUsageService(
+            AntigravityRepository(self.database) if status.available else None,
+            config_dir=self.gemini_config_dir,
+            enabled=self.preferences.antigravity_enabled,
+            parent=self,
+        )
+        self.antigravity.set_reset_display(self.preferences.reset_display)
+        self.antigravity.snapshot_changed.connect(self.antigravity_result)
+        self.antigravity.notice_requested.connect(self.notice)
+        self.antigravity.snapshot_changed.connect(
+            lambda snapshot: self.service.observe_device_usage("antigravity", snapshot)
+        )
+        self.antigravity.start()
         if not status.available:
             self.service._publish(storage_error=status.message)
         self.maintenance_timer = QTimer(self)
@@ -193,6 +265,7 @@ class _UsageWorker(QObject):
             "usage.worker",
             "initialized",
             state="available" if status.available else "offline",
+            reason=status.code or None,
         )
 
     @Slot()
@@ -202,6 +275,8 @@ class _UsageWorker(QObject):
                 self.service.repository.maintenance()
                 if self.claude.repository is not None:
                     self.claude.repository.prune()
+                if self.antigravity.repository is not None:
+                    self.antigravity.repository.prune()
                 if not self.compacted:
                     self.compacted = True
                     self.database.compact_if_sparse()
@@ -235,6 +310,8 @@ class _UsageWorker(QObject):
             try:
                 if hasattr(self, "claude"):
                     self.claude.close()
+                if hasattr(self, "antigravity"):
+                    self.antigravity.close()
                 self.service.close()
             finally:
                 self.database.close()
@@ -262,6 +339,9 @@ class _UsageWorker(QObject):
                 if method.startswith(CLAUDE_CODE_PREFIX):
                     getattr(self.claude, method[len(CLAUDE_CODE_PREFIX) :])(*args)
                     continue
+                if method.startswith(ANTIGRAVITY_PREFIX):
+                    getattr(self.antigravity, method[len(ANTIGRAVITY_PREFIX) :])(*args)
+                    continue
                 getattr(self.service, method)(*args)
             except Exception as error:
                 log_event(
@@ -287,6 +367,7 @@ class UsageWorkerService(QObject):
     availability_changed = Signal(object)
     account_changed = Signal(bool)
     claude_code_snapshot_changed = Signal(object)
+    antigravity_snapshot_changed = Signal(object)
 
     def __init__(
         self,
@@ -297,15 +378,35 @@ class UsageWorkerService(QObject):
         lifecycle_errors=None,
         claude_config_dir=None,
         account_client_factory=None,
+        gemini_config_dir=None,
     ):
         super().__init__(parent)
         self.lifecycle_errors = lifecycle_errors if lifecycle_errors is not None else {}
         self.preferences = preferences
         self.enabled = preferences.load_usage_enabled()
         self.claude_code_enabled = preferences.load_claude_code_usage_enabled()
+        self.antigravity_enabled = (
+            preferences.load_antigravity_usage_enabled()
+            if hasattr(preferences, "load_antigravity_usage_enabled")
+            else False
+        )
         self.quiet_summary_enabled = preferences.load_usage_quiet_summary_enabled()
+        self.claude_code_summary_enabled = _load(
+            preferences,
+            "load_usage_daily_summary_claude_code_enabled",
+            self.quiet_summary_enabled,
+        )
+        self.antigravity_summary_enabled = _load(
+            preferences,
+            "load_usage_daily_summary_antigravity_enabled",
+            self.quiet_summary_enabled,
+        )
+        self.summary_hour = normalize_summary_hour(
+            _load(preferences, "load_usage_daily_summary_hour", DEFAULT_SUMMARY_HOUR)
+        )
         self.snapshot = UsageSnapshot()
         self.claude_code_snapshot = ClaudeCodeUsageSnapshot()
+        self.antigravity_snapshot = AntigravityUsageSnapshot()
         self.availability = StorageAvailability(False, t("message.0432"))
         self._next_id = 0
         self._account_generation = 0
@@ -330,17 +431,24 @@ class UsageWorkerService(QObject):
                 self.quiet_summary_enabled,
                 preferences.load_usage_widget_limit_key(),
                 self.claude_code_enabled,
+                self.antigravity_enabled,
                 preferences.load_usage_widget_reset_display(),
+                self.claude_code_summary_enabled,
+                self.antigravity_summary_enabled,
+                self.summary_hour,
+                *codex_emphasis(preferences),
             ),
             client_factory,
             claude_config_dir,
             account_client_factory,
+            gemini_config_dir,
         )
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.initialize)
         self._thread.finished.connect(self._worker.deleteLater)
         self._worker.result.connect(self._receive)
         self._worker.claude_code_result.connect(self._receive_claude_code)
+        self._worker.antigravity_result.connect(self._receive_antigravity)
         self._worker.notice.connect(self.notice_requested)
         self._worker.storage_changed.connect(self._storage_changed)
         self._worker.account_changed.connect(self.account_changed)
@@ -370,6 +478,17 @@ class UsageWorkerService(QObject):
     def claude_code(self, method, *args):
         """Send one Claude Code history command to the worker thread."""
         return self._send(CLAUDE_CODE_PREFIX + method, *args)
+
+    @Slot(object)
+    def _receive_antigravity(self, snapshot):
+        if self._closed:
+            return
+        self.antigravity_snapshot = snapshot
+        self.antigravity_snapshot_changed.emit(snapshot)
+
+    def antigravity(self, method, *args):
+        """Send one Antigravity history command to the worker thread."""
+        return self._send(ANTIGRAVITY_PREFIX + method, *args)
 
     def _deliver_recovery(self):
         result, self._pending_recovery = self._pending_recovery, None
@@ -516,6 +635,8 @@ class UsageWorkerService(QObject):
     def observe_agent_payload(self, payload):
         if isinstance(payload, dict) and payload.get("source") == "claude_code":
             return self.claude_code("observe_agent_payload", dict(payload))
+        if isinstance(payload, dict) and payload.get("source") == "antigravity":
+            return self.antigravity("observe_agent_payload", dict(payload))
         return self._send("observe_agent_payload", dict(payload))
 
     def observe_local_usage_batch(self, records):
@@ -530,12 +651,18 @@ class UsageWorkerService(QObject):
         )
         return self._send("observe_local_usage_batch", batch)
 
-    def set_selected_limit_key(self, key):
-        return self._send("set_selected_limit_key", str(key or ""))
+    def set_selected_limit_key(self, key, emphasis=None, auto_excluded=()):
+        return self._send(
+            "set_selected_limit_key",
+            str(key or ""),
+            str(emphasis) if emphasis else None,
+            tuple(auto_excluded or ()),
+        )
 
     def set_reset_display(self, display):
         display = normalize_reset_display(display)
         self._send("set_reset_display", display)
+        self.antigravity("set_reset_display", display)
         return self.claude_code("set_reset_display", display)
 
     def clear_device_history(self):
@@ -641,10 +768,65 @@ class UsageWorkerService(QObject):
         self.preferences.save_claude_code_usage_enabled(self.claude_code_enabled)
         return self.claude_code("set_enabled", self.claude_code_enabled)
 
+    def set_antigravity_enabled(self, enabled):
+        self.antigravity_enabled = bool(enabled)
+        if hasattr(self.preferences, "save_antigravity_usage_enabled"):
+            self.preferences.save_antigravity_usage_enabled(self.antigravity_enabled)
+        return self.antigravity("set_enabled", self.antigravity_enabled)
+
     def set_quiet_summary_enabled(self, enabled):
         self.quiet_summary_enabled = bool(enabled)
         self.preferences.save_usage_quiet_summary_enabled(self.quiet_summary_enabled)
-        return self._send("set_quiet_summary_enabled", self.quiet_summary_enabled)
+        accepted = self._send("set_quiet_summary_enabled", self.quiet_summary_enabled)
+        # Tool switches never chosen on their own follow the Codex switch.
+        for attribute, loader, tool in (
+            (
+                "claude_code_summary_enabled",
+                "load_usage_daily_summary_claude_code_enabled",
+                "claude_code",
+            ),
+            (
+                "antigravity_summary_enabled",
+                "load_usage_daily_summary_antigravity_enabled",
+                "antigravity",
+            ),
+        ):
+            value = bool(_load(self.preferences, loader, getattr(self, attribute)))
+            if value != getattr(self, attribute):
+                setattr(self, attribute, value)
+                self._send("set_device_summary_enabled", tool, value)
+        return accepted
+
+    def set_claude_code_summary_enabled(self, enabled):
+        self.claude_code_summary_enabled = bool(enabled)
+        _save(
+            self.preferences,
+            "save_usage_daily_summary_claude_code_enabled",
+            self.claude_code_summary_enabled,
+        )
+        return self._send(
+            "set_device_summary_enabled",
+            "claude_code",
+            self.claude_code_summary_enabled,
+        )
+
+    def set_antigravity_summary_enabled(self, enabled):
+        self.antigravity_summary_enabled = bool(enabled)
+        _save(
+            self.preferences,
+            "save_usage_daily_summary_antigravity_enabled",
+            self.antigravity_summary_enabled,
+        )
+        return self._send(
+            "set_device_summary_enabled",
+            "antigravity",
+            self.antigravity_summary_enabled,
+        )
+
+    def set_summary_hour(self, hour):
+        self.summary_hour = normalize_summary_hour(hour, self.summary_hour)
+        _save(self.preferences, "save_usage_daily_summary_hour", self.summary_hour)
+        return self._send("set_summary_hour", self.summary_hour)
 
     def close(self):
         if self._closed:

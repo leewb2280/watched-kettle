@@ -2,7 +2,12 @@
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 from watched_kettle.usage.claude_code_limits import LIMIT_ID, LIMIT_NAME
 from watched_kettle.usage.models import (
@@ -204,6 +209,142 @@ class WidgetStateTests(unittest.TestCase):
         )
         self.assertEqual(age_text(NOW - timedelta(hours=2), NOW), ("2시간 전", True))
         self.assertEqual(age_text(NOW, NOW), ("방금", False))
+
+    def test_provider_emphases_and_auto_exclusions_across_multi_model_buckets(self):
+        codex_main = codex(five_hour=70, seven_day=80)
+        codex_spark = RateLimitBucket(
+            "codex-spark",
+            limit_name="Codex Spark",
+            primary=UsageWindow(75, 25, 300, NOW + timedelta(hours=1)),
+        )
+        ag_gemini = RateLimitBucket(
+            "antigravity:gemini",
+            limit_name="Gemini Model",
+            primary=UsageWindow(50, 50, 300, NOW + timedelta(hours=2)),
+            secondary=UsageWindow(10, 90, 10080, NOW + timedelta(days=4)),
+        )
+        ag_argon = RateLimitBucket(
+            "antigravity:argon",
+            limit_name="Gemini 4 Argon",
+            secondary=UsageWindow(80, 20, 10080, NOW + timedelta(days=5)),
+        )
+        ag_carbon = RateLimitBucket(
+            "antigravity:carbon",
+            limit_name="Gemini 4 Carbon",
+            secondary=UsageWindow(90, 10, 10080, NOW + timedelta(days=5)),
+        )
+        snap = snapshot(codex_main, codex_spark, ag_gemini, ag_argon, ag_carbon)
+
+        # Auto picks tightest overall per provider, excluding Carbon when filtered out.
+        auto_state = widget_state(
+            snap,
+            provider_emphases={"codex": "auto", "antigravity": "auto"},
+            provider_auto_excluded={
+                "codex": ["codex-spark|primary"],
+                "antigravity": ["antigravity:carbon|secondary"],
+            },
+            antigravity_observed_at=NOW,
+            now=NOW,
+        )
+        by_key = {row["key"]: row for row in auto_state["providers"]}
+        self.assertEqual(by_key["codex"]["main"]["remaining"], 70)
+        self.assertEqual(by_key["codex"]["main"]["label"], "5시간")
+        self.assertEqual(by_key["antigravity"]["main"]["remaining"], 20)
+        self.assertEqual(by_key["antigravity"]["main"]["label"], "Argon · 7일")
+        self.assertIsNone(by_key["antigravity"]["other"])
+
+        # Explicit bucket|slot picks exact model and keeps sibling window in same bucket.
+        explicit_state = widget_state(
+            snap,
+            provider_emphases={
+                "codex": "codex-spark|primary",
+                "antigravity": "antigravity:gemini|primary",
+            },
+            antigravity_observed_at=NOW,
+            now=NOW,
+        )
+        by_key = {row["key"]: row for row in explicit_state["providers"]}
+        self.assertEqual(by_key["codex"]["main"]["label"], "Codex Spark · 5시간")
+        self.assertEqual(by_key["codex"]["main"]["remaining"], 25)
+        self.assertEqual(by_key["antigravity"]["main"]["label"], "Gemini · 5시간")
+        self.assertEqual(by_key["antigravity"]["other"]["label"], "7일")
+
+        # Unobserved explicit target falls back cleanly to auto.
+        fallback_state = widget_state(
+            snap,
+            provider_emphases={"antigravity": "antigravity:claude_gpt|secondary"},
+            antigravity_observed_at=NOW,
+            now=NOW,
+        )
+        ag_row = next(
+            r for r in fallback_state["providers"] if r["key"] == "antigravity"
+        )
+        self.assertEqual(ag_row["main"]["label"], "Carbon · 7일")
+        self.assertEqual(ag_row["main"]["remaining"], 10)
+
+    def test_antigravity_dynamic_short_widget_prefixes(self):
+        ag_neon = RateLimitBucket(
+            "antigravity:neon",
+            limit_name="Gemini 4 Neon",
+            primary=UsageWindow(60, 40, 300, NOW + timedelta(hours=2)),
+        )
+        ag_pro = RateLimitBucket(
+            "antigravity:gemini_pro",
+            limit_name="Gemini Pro",
+            primary=UsageWindow(70, 30, 300, NOW + timedelta(hours=2)),
+        )
+        ag_long = RateLimitBucket(
+            "antigravity:super_ultra",
+            limit_name="Gemini 4 SuperUltraModel",
+            primary=UsageWindow(80, 20, 300, NOW + timedelta(hours=2)),
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rules_path = Path(tmp) / "agent-quota-rules.json"
+            with patch.dict(
+                os.environ,
+                {"WATCHED_KETTLE_QUOTA_RULES_PATH": str(rules_path)},
+            ):
+                for bucket, expected_prefix in (
+                    (ag_neon, "Neon"),
+                    (ag_pro, "Gemini Pro"),
+                    (ag_long, "SuperUltraMo"),
+                ):
+                    with self.subTest(limit_id=bucket.limit_id):
+                        state = widget_state(
+                            snapshot(bucket, state="offline", account=""),
+                            antigravity_observed_at=NOW,
+                            now=NOW,
+                        )
+                        ag_row = next(
+                            r for r in state["providers"] if r["key"] == "antigravity"
+                        )
+                        self.assertEqual(
+                            ag_row["main"]["label"], f"{expected_prefix} · 5시간"
+                        )
+                        self.assertLessEqual(len(expected_prefix), 12)
+
+                rules_path.write_text(
+                    json.dumps(
+                        {
+                            "schemaVersion": 1,
+                            "revision": 2,
+                            "antigravity": {
+                                "widgetShortLabels": {"neon": "Neon4"},
+                            },
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                custom_state = widget_state(
+                    snapshot(ag_neon, state="offline", account=""),
+                    antigravity_observed_at=NOW,
+                    now=NOW,
+                )
+                custom_ag = next(
+                    r for r in custom_state["providers"] if r["key"] == "antigravity"
+                )
+                self.assertEqual(custom_ag["main"]["label"], "Neon4 · 5시간")
 
 
 if __name__ == "__main__":

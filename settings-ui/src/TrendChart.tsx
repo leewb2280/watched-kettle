@@ -10,6 +10,8 @@ const MAX_BAR = 24;
 const GAP = 2;
 const RADIUS = 4;
 const DAY_MS = 86400000;
+// The held tail after the last sample is drawn once it spans five minutes.
+const HELD_MIN_MS = 5 * 60000;
 
 const compact = new Intl.NumberFormat(locale(), {
   notation: "compact",
@@ -364,8 +366,9 @@ export function RemainingChart({
   const nowTime = Math.min(now.getTime(), start + span);
   // The last known value holds until now; drawn fainter, as it is not observed.
   const last = values.at(-1);
+  // A tail of a few minutes is not visible; leave it and its legend out.
   const held =
-    last && last[0] < nowTime
+    last && nowTime - last[0] >= HELD_MIN_MS
       ? `M${x(last[0])},${y(last[1])}H${x(nowTime)}`
       : "";
   const line = linePath(values.map(([t, v]) => [x(t), y(v)]));
@@ -476,6 +479,27 @@ export function RemainingChart({
             t("message.1261", { value0: hovered[1] }),
           ]}
         />
+      )}
+      {/* Names the marks only when they are drawn, in place of a footnote. */}
+      {(resets.length > 0 || held) && (
+        <div className="trend-legend" aria-hidden="true">
+          <span>
+            <i className="swatch-series" />
+            {t("trend.legend_remaining")}
+          </span>
+          {held && (
+            <span>
+              <i className="swatch-held" />
+              {t("trend.legend_held")}
+            </span>
+          )}
+          {resets.length > 0 && (
+            <span>
+              <i className="swatch-reset" />
+              {t("trend.legend_reset")}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

@@ -311,7 +311,8 @@ class PetPreferencesTests(unittest.TestCase):
     def test_usage_widget_view_model_changes_and_reset(self):
         service = FakeUsageService()
         selected = []
-        service.set_selected_limit_key = selected.append
+        service.set_selected_limit_key = lambda key, *_: selected.append(key)
+        service.set_reset_display = lambda _display: None
         displays = []
         service.set_reset_display = displays.append
         viewmodel = UsageViewModel(service, ApplicationPreferences(FakeSettings()))
@@ -340,6 +341,68 @@ class PetPreferencesTests(unittest.TestCase):
         # Style and placement are separate resets.
         self.assertEqual(viewmodel.widget_theme_mode, "custom")
         self.assertEqual(viewmodel.widget_hour_range, (7, 22))
+
+    def test_usage_widget_provider_emphasis_and_auto_excluded_persist_and_reset(self):
+        service = FakeUsageService()
+        selected = []
+        service.set_selected_limit_key = lambda key, *_: selected.append(key)
+        service.set_reset_display = lambda _display: None
+        settings = FakeSettings()
+        preferences = ApplicationPreferences(settings)
+        viewmodel = UsageViewModel(service, preferences)
+
+        self.assertEqual(viewmodel.widget_emphasis, "auto")
+        self.assertEqual(
+            viewmodel.widget_emphasis_providers,
+            {"codex": "auto", "claude_code": "auto", "antigravity": "auto"},
+        )
+        viewmodel.set_widget_emphasis_provider(
+            "antigravity",
+            "antigravity:argon|secondary",
+            ["antigravity:carbon|secondary"],
+        )
+        self.assertEqual(viewmodel.widget_emphasis, "custom")
+        self.assertEqual(
+            viewmodel.widget_emphasis_providers["antigravity"],
+            "antigravity:argon|secondary",
+        )
+        self.assertEqual(
+            viewmodel.widget_auto_excluded["antigravity"],
+            ["antigravity:carbon|secondary"],
+        )
+
+        viewmodel.set_widget_emphasis_provider("codex", "codex-spark|primary")
+        self.assertEqual(selected[-1], "codex-spark|primary")
+
+        # Common preset updates every provider mode while preserving auto exclusions.
+        viewmodel.set_widget_emphasis("five_hour")
+        self.assertEqual(viewmodel.widget_emphasis, "five_hour")
+        self.assertEqual(
+            viewmodel.widget_emphasis_providers,
+            {
+                "codex": "five_hour",
+                "claude_code": "five_hour",
+                "antigravity": "five_hour",
+            },
+        )
+        self.assertEqual(
+            viewmodel.widget_auto_excluded["antigravity"],
+            ["antigravity:carbon|secondary"],
+        )
+        self.assertEqual(selected[-1], "codex|primary")
+
+        # Reset clears provider overrides and auto exclusions.
+        viewmodel.reset_widget_settings()
+        self.assertEqual(viewmodel.widget_emphasis, "auto")
+        self.assertEqual(
+            viewmodel.widget_emphasis_providers,
+            {"codex": "auto", "claude_code": "auto", "antigravity": "auto"},
+        )
+        self.assertEqual(
+            viewmodel.widget_auto_excluded,
+            {"codex": [], "claude_code": [], "antigravity": []},
+        )
+        self.assertEqual(selected[-1], "")
 
     def test_bubble_scale_defaults_normalizes_and_persists(self):
         settings = FakeSettings()

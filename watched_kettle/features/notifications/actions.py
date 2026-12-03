@@ -20,9 +20,11 @@ from watched_kettle.activity_diagnostics import (
 )
 
 from watched_kettle.features.project_activity.service import (
+    ANTIGRAVITY_THREAD_PREFIX,
     CLAUDE_CODE_THREAD_PREFIX,
     thread_source,
 )
+from watched_kettle.integrations.antigravity_launcher import AntigravityLauncher
 from watched_kettle.integrations.claude_code_launcher import (
     ClaudeCodeLauncher,
     open_url,
@@ -53,11 +55,13 @@ class NotificationActionRouter(QObject):
         # An injected opener (tests) handles every link; otherwise VS Code
         # links use the launcher's own opener, which keeps a source run's
         # terminal clean.
-        self.claude_code_launcher = ClaudeCodeLauncher(
+        url_opener = (
             (lambda url: self.opener(url))
             if opener is not None
             else (lambda url: open_url(url, QDesktopServices.openUrl))
         )
+        self.claude_code_launcher = ClaudeCodeLauncher(url_opener)
+        self.antigravity_launcher = AntigravityLauncher(url_opener=url_opener)
 
     def register(self, kind, identifier=""):
         target = ActionTarget(kind, identifier)
@@ -91,9 +95,12 @@ class NotificationActionRouter(QObject):
         self.targets.clear()
 
     def label(self, kind, identifier=""):
-        if kind == "thread" and thread_source(identifier) != "codex":
-            return self.claude_code_launcher.label(self._client(identifier))
         if kind == "thread":
+            source = thread_source(identifier)
+            if source == "claude_code":
+                return self.claude_code_launcher.label(self._client(identifier))
+            if source == "antigravity":
+                return self.antigravity_launcher.label(self._client(identifier))
             return t("message.0077") if self.app_available else t("message.0454")
         return {
             "usage": t("message.0200"),
@@ -140,8 +147,16 @@ class NotificationActionRouter(QObject):
             self.failed.emit(t("message.0455"))
             return False
         try:
-            if target.kind == "thread" and thread_source(target.identifier) != "codex":
+            if (
+                target.kind == "thread"
+                and thread_source(target.identifier) == "claude_code"
+            ):
                 return self._open_claude_code(target.identifier, outcome)
+            if (
+                target.kind == "thread"
+                and thread_source(target.identifier) == "antigravity"
+            ):
+                return self._open_antigravity(target.identifier, outcome)
             if target.kind == "thread":
                 if not re.fullmatch(
                     r"[A-Za-z0-9][A-Za-z0-9._:-]{0,159}", target.identifier
@@ -224,6 +239,31 @@ class NotificationActionRouter(QObject):
             outcome.update(
                 result="fallback" if accepted else "failed",
                 reason="activity_list" if accepted else "claude_dispatch_failed",
+            )
+        return accepted
+
+    def _open_antigravity(self, identifier, outcome=None):
+        """Open where the Antigravity session runs, else the activity list."""
+        session = identifier.removeprefix(ANTIGRAVITY_THREAD_PREFIX)
+        opened, message = self.antigravity_launcher.open(
+            session, self._client(identifier)
+        )
+        if message:
+            self.failed.emit(message)
+        if opened:
+            if outcome is not None:
+                outcome.update(
+                    result="dispatch_accepted",
+                    reason="antigravity_target",
+                )
+            return True
+        accepted = bool(
+            self.internal_open and self.internal_open(ActionTarget("projects"))
+        )
+        if outcome is not None:
+            outcome.update(
+                result="fallback" if accepted else "failed",
+                reason="activity_list" if accepted else "antigravity_dispatch_failed",
             )
         return accepted
 

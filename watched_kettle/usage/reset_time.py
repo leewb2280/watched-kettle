@@ -87,8 +87,12 @@ def notice_reset_text(resets_at, now, display=REMAINING, tz=None):
             date=date_text(moment),
             time=clock_text(moment),
         )
-    seconds = max(0, int((resets_at - now).total_seconds()))
-    hours, rest = divmod(seconds, 3600)
+    seconds = int((resets_at - now).total_seconds())
+    if seconds <= 0:
+        return ""
+    days, hours, minutes = remaining_parts(resets_at, now)
+    if days:
+        return t("usage.notice_reset_days", value0=days, value1=hours)
     if hours:
-        return t("message.0337", value0=hours, value1=rest // 60)
-    return t("message.0338", value0=rest // 60)
+        return t("message.0337", value0=hours, value1=minutes)
+    return t("message.0338", value0=max(1, minutes))

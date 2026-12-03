@@ -18,6 +18,7 @@ PET_FORBIDDEN = (
     "watched_kettle.integrations.assistant_notification",
     "watched_kettle.integrations.codex_",
     "watched_kettle.integrations.claude_code_",
+    "watched_kettle.integrations.antigravity_",
     "watched_kettle.state",
     "watched_kettle.storage",
     "watched_kettle.usage",
@@ -28,7 +29,12 @@ PET_FORBIDDEN = (
     "PySide6.QtQml",
 )
 # Explicit user-triggered app launch is common; agent readers remain forbidden.
-PET_ALLOWED = frozenset({"watched_kettle.integrations.codex_launcher"})
+PET_ALLOWED = frozenset(
+    {
+        "watched_kettle.integrations.codex_launcher",
+        "watched_kettle.integrations.antigravity_launcher",
+    }
+)
 # The hidden conversation discovery and task queue (AGENTS.md): kept in the
 # source, never packaged.
 ALL_FORBIDDEN = (

@@ -14,7 +14,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
 
-from watched_kettle.storage.database import DatabaseManager
+from watched_kettle.storage.database import SCHEMA_VERSION, DatabaseManager
 from watched_kettle.storage.usage_repository import (
     SqliteUsageRepository,
     VolatileUsageRepository,
@@ -157,12 +157,21 @@ class UsageProjectCacheTests(unittest.TestCase):
     def test_v8_migration_backs_up_without_changing_usage(self):
         expected = self.repo.load("a")
         with self.db.connection:
-            self.db.connection.execute("DROP TABLE usage_thread_projects")
-            self.db.connection.execute("DELETE FROM schema_migrations WHERE version=9")
+            for table in (
+                "usage_thread_projects",
+                "antigravity_turn_parts",
+                "antigravity_files",
+                "antigravity_state",
+                "antigravity_quota_samples",
+            ):
+                self.db.connection.execute(f"DROP TABLE {table}")
+            self.db.connection.execute("DELETE FROM schema_migrations WHERE version>=9")
         self.db.close()
         self.assertTrue(self.db.start().available)
         self.assertEqual(SqliteUsageRepository(self.db).load("a"), expected)
-        backups = list(Path(self.temp.name).glob("usage.db.v8-to-v9.*.bak"))
+        backups = list(
+            Path(self.temp.name).glob(f"usage.db.v8-to-v{SCHEMA_VERSION}.*.bak")
+        )
         self.assertEqual(len(backups), 1)
         with closing(sqlite3.connect(backups[0])) as backup:
             self.assertFalse(

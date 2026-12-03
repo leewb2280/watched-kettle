@@ -12,7 +12,7 @@ The verification levels (measured, automated, unverified) and common points foll
 - Read-only. The app only shows task status, conversation titles, task history and limits; it never sends work to Claude Code or answers permission requests.
 - Task status comes from Claude Code hooks; interruption detection, conversation titles and task history from conversation transcript files; limits from the status line.
 - The terminal CLI (standalone and in the VS Code integrated terminal) and the VS Code extension panel were tested for real. Limits update only from a terminal, and opening a conversation depends on the launch environment.
-- The Claude desktop app, `claude -p` and other IDEs have not been observed.
+- For the Claude desktop app, only the transcript `entrypoint` (`claude-desktop`) and `Stop` hook runs have been observed (2026-11-18, Claude Code 2.1.309). Clicking a bubble title brings forward the Claude app. `claude -p` and other IDEs have not been observed.
 
 ## Tested environment
 
@@ -50,15 +50,15 @@ See [First connection check](user-guide.en.md#first-connection-check) for the fu
 
 ## Support by launch environment
 
-| Feature | Standalone terminal CLI | VS Code integrated terminal CLI | VS Code extension panel | `claude -p` | Desktop app, other IDEs |
-|---|---|---|---|---|---|
-| Working, waiting for confirmation, completed | Measured | Measured | Measured | Unverified (only hook execution observed) | Unverified |
-| Interruption and permission rejection detection | Measured | Measured | Measured | Unverified | Unverified |
-| Background waits and the completion after them | Automated | Automated | Automated | Unverified | Unverified |
-| Conversation titles | Measured | Measured | Measured | Unverified | Unverified |
-| Clicking a bubble title | Activity list | The VS Code window for that folder (measured) | That conversation in the panel (unverified) | Activity list | Activity list |
-| 5-hour and 7-day limits | Measured | Measured | Not updated (measured) | Unverified | Unverified |
-| Task history (per-turn tokens) | Measured | Measured | Measured | Unverified | Unverified |
+| Feature | Standalone terminal CLI | VS Code integrated terminal CLI | VS Code extension panel | `claude -p` | Claude desktop app | Other IDEs |
+|---|---|---|---|---|---|---|
+| Working, waiting for confirmation, completed | Measured | Measured | Measured | Unverified (only hook execution observed) | Unverified (only hook execution observed) | Unverified |
+| Interruption and permission rejection detection | Measured | Measured | Measured | Unverified | Unverified | Unverified |
+| Background waits and the completion after them | Automated | Automated | Automated | Unverified | Unverified | Unverified |
+| Conversation titles | Measured | Measured | Measured | Unverified | Unverified | Unverified |
+| Clicking a bubble title | Activity list | The VS Code window for that folder (measured) | That conversation in the panel (unverified) | Activity list | The Claude app (automated) | Activity list |
+| 5-hour and 7-day limits | Measured | Measured | Not updated (measured) | Unverified | Unverified | Unverified |
+| Task history (per-turn tokens) | Measured | Measured | Measured | Unverified | Unverified | Unverified |
 
 The VS Code extension's terminal mode (`claudeCode.useTerminal`) runs the CLI, so it behaves like the VS Code integrated terminal CLI (limits measured).
 
@@ -90,9 +90,11 @@ The VS Code extension's terminal mode (`claudeCode.useTerminal`) runs the CLI, s
 |---|---|---|
 | VS Code extension panel | Tries to open that conversation with `vscode://anthropic.claude-code/open?session=<ID>`. The actual click behavior is unverified | Open conversation |
 | VS Code integrated terminal CLI | Reads the working folder from the transcript and brings forward the VS Code window for that folder | Open window |
+| Claude desktop app | Brings forward or starts the Claude app. No link to that conversation inside the app is known, so it does not navigate. If the app cannot be found, the list opens | Open app |
 | Elsewhere | Opens the activity list in the settings window | View list |
 
-- The launch environment is determined from `CLAUDE_CODE_ENTRYPOINT` (`cli`, `claude-vscode`) and `TERM_PROGRAM=vscode` in the hook environment.
+- The launch environment is determined from `CLAUDE_CODE_ENTRYPOINT` (`cli`, `claude-vscode`, `claude-desktop`) and `TERM_PROGRAM=vscode` in the hook environment.
+- The Claude desktop app is found as the application declaring the `claude` scheme in the Microsoft Store package (`Claude_pzs8sxrjxfjjc`), or else through the registered `claude` handler. The registered-handler path was not verified, as no such install was available.
 - A running CLI session is never reopened in the panel, because two processes would then use the same session.
 - If the session link fails, the app falls back to the folder window, and if that also fails, to the list, explaining why next to the pointer.
 
@@ -154,6 +156,7 @@ Even if a Claude Code update changes the format, Claude Code's work is never blo
 - `Open conversation` for VS Code extension panel conversations: the actual click, several VS Code windows, VS Code's confirmation dialog
 - Background waits and the completion after them (real environment)
 - The actual conditions for `StopFailure`, and the event order when the auto-mode classifier hands over to user confirmation
-- The Claude desktop app, `claude -p` and other IDEs
+- Bubble status, interruption detection, conversation titles, limits and task history for Claude desktop app conversations, and the actual `Open app` click (including minimized and closed app)
+- `claude -p` and other IDEs
 - Hook processing time in the installer (target p95 100 ms) and actual simultaneous use of Codex and Claude Code
 - Supported version range of the current public installer and re-verification for each launch environment

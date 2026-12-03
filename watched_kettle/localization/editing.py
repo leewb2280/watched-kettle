@@ -60,6 +60,7 @@ _SETTINGS_PAGES = {
     "watched_kettle/integrations/codex_install": "message.0594",
     "watched_kettle/integrations/claude_code_install": "message.0594",
     "watched_kettle/integrations/claude_code_status_line_install": "message.0594",
+    "watched_kettle/integrations/antigravity_status_line_install": "message.0594",
     "watched_kettle/features/integrations/": "message.0594",
     "settings-ui/src/core/CoreAppPage": "message.0595",
     "settings-ui/src/core/UpdateRow": "message.0595",

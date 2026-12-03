@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[로드맵](ROADMAP.md) · [0.15.12 패치노트](docs/release-notes/v0.15.12.md) · [배포 준비 상태](RELEASE_READINESS.md)
+[로드맵](ROADMAP.md) · [0.15.13 패치노트](docs/release-notes/v0.15.13.md) · [배포 준비 상태](RELEASE_READINESS.md)
 
 **코딩 에이전트의 작업 상태를 알려 주는 데스크톱 펫**
 
@@ -12,7 +12,7 @@
 
 Windows 10 이상 · 64비트 · 한국어·English UI · 베타
 
-Codex와 Claude Code가 작업하는 동안 화면 위의 작은 펫이 상태를 알려 줍니다.
+Codex·Claude Code·Antigravity가 작업하는 동안 화면 위의 작은 펫이 상태를 알려 줍니다.
 작업 완료나 확인 요청은 말풍선으로 확인하고, 남은 사용 한도는 위젯으로 살펴보세요.
 에이전트 연결 없이 펫만 사용할 수도 있습니다.
 
@@ -26,8 +26,8 @@ Codex와 Claude Code가 작업하는 동안 화면 위의 작은 펫이 상태�
 
 > A watched pot never boils — 지켜보는 주전자는 끓지 않는다.
 
-> **비공식 프로젝트입니다.** Watched Kettle는 OpenAI 또는 Anthropic이 만들거나 승인한 제품이 아니며,
-> 두 회사와 관계가 없습니다. Codex는 OpenAI, Claude Code는 Anthropic의 제품입니다.
+> **비공식 프로젝트입니다.** Watched Kettle는 OpenAI, Anthropic 또는 Google이 만들거나 승인한 제품이 아니며,
+> 각 회사와 관계가 없습니다. Codex는 OpenAI, Claude Code는 Anthropic, Antigravity는 Google의 제품입니다.
 
 ## 빠르게 시작하기
 
@@ -35,11 +35,11 @@ Codex와 Claude Code가 작업하는 동안 화면 위의 작은 펫이 상태�
    `WatchedKettle-<버전>-public-unsigned-setup.exe`와 같은 이름의 `.exe.sha256` 파일을 받습니다.
    아래 방법으로 SHA-256을 확인한 뒤 설치 파일을 실행하세요.
 2. **구성 선택:** 펫만 쓰려면 `펫만`, 작업 상태와 사용량도 보려면 `펫 + 비서`를 고릅니다.
-3. **도구 선택:** `펫 + 비서`라면 이 PC에서 사용하는 Codex·Claude Code를 선택합니다.
+3. **도구 선택:** `펫 + 비서`라면 이 PC에서 사용하는 Codex·Claude Code를 선택합니다(Antigravity는 설치 후 설정창 `연결·진단`에서 켭니다).
    각 도구는 별도로 설치·로그인해 두어야 합니다.
 4. **실행과 확인:** 설치 후 Watched Kettle를 실행하고 펫을 우클릭해 `설정`을 엽니다.
    비서 구성에서는 `연결·진단`에서 선택한 도구의 상태를 보고 `연결 점검`을 누릅니다.
-   이미 열려 있던 **Claude Code 세션은 다시 시작**한 뒤 새 작업으로 상태 표시를 확인하세요.
+   이미 열려 있던 **Claude Code·Antigravity 세션은 다시 시작**한 뒤 새 작업으로 상태 표시를 확인하세요.
 
 관리자 권한 없이 현재 사용자에게 설치됩니다. 설치·제거 화면은 한국어와 English 중에서 고를 수 있고,
 앱도 두 언어를 지원합니다. 앱 설정의 언어에서 고른 뒤 앱을 다시 실행하세요.
@@ -76,7 +76,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 | 데스크톱 펫·설정창·자동 시작 | ✅ | ✅ |
 | 작업 상태·프로젝트 말풍선·알림 | – | ✅ |
 | 사용량 위젯·알림 기록 | – | ✅ |
-| Codex·Claude Code 연결(hook) | 설치하지 않음 | 도구별로 선택해서 설치 |
+| Codex·Claude Code·Antigravity 연결(hook) | 설치하지 않음 | 도구별로 선택해서 설치 |
 
 연결할 때 각 도구의 사용자 설정에 이 앱의 hook(작업 상태를 전달하는 연결 항목)만 추가합니다.
 연결 해제·구성 변경·제거 때도 관리 항목만 지우며, 다른 hook과 설정은 그대로 둡니다.
@@ -87,7 +87,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 
 펫+비서 구성에서는 작업 중·확인 필요·완료·실패를 펫 동작과 프로젝트별 말풍선으로 확인합니다.
 설정창 `알림 기록`에서 지난 알림을 살펴보고, 집중하고 싶을 때는 알림을 잠시 쉴 수 있습니다.
-두 도구를 함께 쓰면 Codex는 남색, Claude Code는 주황색 점으로 구분합니다.
+두 가지 이상 도구를 함께 쓰면 Codex는 남색, Claude Code는 주황색, Antigravity는 청록색 점으로 구분합니다.
 
 말풍선 제목을 눌렀을 때의 동작은 [아래 지원 범위](#지원-범위)를 참고하세요.
 표시 시간과 세부 조작은 [프로젝트 말풍선](docs/user-guide.md#프로젝트-말풍선)에 있습니다.
@@ -95,8 +95,8 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 ### 남은 한도 확인
 
 펫 옆 위젯과 설정창의 `사용량`에서 남은 한도·초기화 시각·오늘 시간대별 활동을 확인합니다(펫+비서).
-**Claude Code 한도는 기본 꺼짐**입니다. `연결·진단`에서 `Claude Code 사용`을 켠 뒤 `한도 가져오기`를 켜야 하며,
-터미널에서 Claude Code를 사용할 때 갱신됩니다. VS Code 확장 패널만 사용하면 갱신되지 않습니다.
+`연결·진단`에서 각 도구(`Claude Code 사용`·`Antigravity 사용`)와 `한도 가져오기`를 켜면 status line을 통해 한도가 갱신됩니다.
+Claude Code는 터미널에서 쓸 때(VS Code 확장 패널만 사용하면 갱신되지 않음), Antigravity는 Antigravity CLI를 쓸 때 갱신됩니다.
 
 <img src="docs/public/images/settings-usage.png" alt="Codex 남은 한도와 초기화 시각을 카드로 보여 주는 설정창 사용량 현황 화면" width="720">
 
@@ -110,7 +110,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 크기·불투명도·그림자·항상 위를 조절하고 직접 만든 펫을 추가할 수 있습니다.
 마지막 펫과 위치를 기억하며, 모니터 구성이 바뀌면 안전한 위치로 복원합니다.
 트레이 메뉴, Windows 자동 시작, 중복 실행 방지도 제공합니다.
-펫을 더블클릭하면 설정창 홈을 엽니다. `Codex 열기`나 `Claude Code 열기 (VS Code)`로 바꿀 수 있습니다.
+펫을 더블클릭하면 설정창 홈을 엽니다. `VS Code 열기`, `Codex 열기`, `Claude Code 열기`, `Antigravity 열기`로 바꿀 수 있습니다.
 펫이나 위젯이 다른 창을 가리면 **고정**해서 클릭이 뒤의 창으로 지나가게 하고, 원하는 전역 단축키로 켜고 끕니다.
 펫은 PNG/WebP 이미지 외에 펫 ZIP·폴더, CodexPetDB·Pets Codex의 설치 명령어, Codex에 설치된 펫에서 가져올 수 있습니다.
 설정창 `정보`에서 버전, 이번 버전의 새로운 기능, 오픈소스 라이선스를 확인합니다.
@@ -135,8 +135,12 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 | Claude Code — VS Code 확장 패널 | 패널의 해당 대화 열기 시도. 실제 클릭 동작은 미확인 |
 | Claude Code — VS Code 내장 터미널 | 해당 폴더의 VS Code 창 열기(특정 터미널 탭으로 이동하지 않음) |
 | Claude Code — 그 밖의 터미널 | Watched Kettle의 활동 목록 열기 |
+| Claude Code — Claude 데스크톱 앱 | Claude 앱 창 열기(그 대화로 이동하지 않음). 실제 클릭 동작은 미확인 |
+| Antigravity — VS Code 내장 터미널 | 해당 폴더의 VS Code 창 열기 |
+| Antigravity — 앱 · IDE | Antigravity 앱 열기 |
+| Antigravity — 일반 CLI 터미널 | Watched Kettle의 활동 목록 열기 |
 
-Claude 데스크톱 앱·다른 IDE·`claude -p`의 지원은 확인하지 않았습니다.
+Claude 데스크톱 앱은 hook 실행만 확인했고, 다른 IDE·`claude -p`의 지원은 확인하지 않았습니다.
 지원 환경과 실제 검증 이력은 [지원 범위](docs/support-scope.md)와
 [Claude Code 지원 범위](docs/support-claude-code.md)를 확인하세요. 연결이 실패해도 펫은 계속 동작합니다.
 
@@ -173,12 +177,12 @@ VS Code 확장 패널만으로는 갱신되지 않습니다. [한도 안내](doc
 시작할 때 적용하며, 전체 설치 파일이 필요할 때는 직접 누를 때만 설치합니다. 설정·사용자 펫·구성 선택은 유지됩니다. 새 설치 파일을 직접 실행해 업그레이드해도 됩니다.
 
 제거는 Windows `설치된 앱`에서 합니다. 데이터 유지(기본)·기록만 삭제·모두 삭제 중에서 고르며,
-Codex·Claude Code 자체의 대화는 삭제하지 않고 이 앱의 연결 항목만 정리합니다.
+Codex·Claude Code·Antigravity 자체의 대화는 삭제하지 않고 이 앱의 연결 항목만 정리합니다.
 [업데이트](docs/user-guide.md#업데이트) · [제거와 데이터](docs/user-guide.md#제거와-데이터)
 
 ## 데이터와 개인정보
 
-이 앱에는 자체 서버가 없고 데이터는 이 PC에 저장합니다. 작업 상태와 기록은 로컬 Codex·Claude Code에서 읽습니다.
+이 앱에는 자체 서버가 없고 데이터는 이 PC에 저장합니다. 작업 상태와 기록은 로컬 Codex·Claude Code·Antigravity에서 읽습니다.
 계정과 작업 식별자는 해시로 저장하고, 프롬프트·응답·명령·도구 출력·파일 경로·이메일은
 사용량 DB와 로그에 남기지 않습니다.
 

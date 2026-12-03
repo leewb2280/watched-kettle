@@ -21,7 +21,7 @@ export function CoreBubblePage({
 >) {
   return (
     <div className="page">
-      <Heading title={t("message.0592")} subtitle={t("message.1095")} />
+      <Heading title={t("message.0592")} />
       <div className="bubble-intro-card card">
         <div className="bubble-intro">
           <span className="large-icon">
@@ -88,10 +88,7 @@ export function CoreBubblePage({
           <div className="snooze-card">
             <div className="snooze-copy">
               {!snapshot.pet.bubbles_enabled ? (
-                <>
-                  <strong>{t("message.1102")}</strong>
-                  <p>{t("message.1103")}</p>
-                </>
+                <strong>{t("message.1102")}</strong>
               ) : snapshot.pet.bubbles_snoozed ? (
                 <>
                   <strong>{t("message.1104")}</strong>
@@ -102,10 +99,7 @@ export function CoreBubblePage({
                   </p>
                 </>
               ) : (
-                <>
-                  <strong>{t("message.1107")}</strong>
-                  <p>{t("message.1108")}</p>
-                </>
+                <p>{t("message.1108")}</p>
               )}
             </div>
             <div className="snooze-actions">
@@ -134,9 +128,6 @@ export function CoreBubblePage({
             </div>
           </div>
         </Section>
-      )}
-      {snapshot.edition === "pet-only" && (
-        <p className="footnote">{t("message.1110")}</p>
       )}
     </div>
   );

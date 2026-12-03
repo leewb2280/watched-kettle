@@ -19,6 +19,12 @@ def main():
 
         return run_settings_smoke(arguments, ApplicationRuntime, PetAgentController)
     if "--remove-managed-hook" in arguments:
+        from watched_kettle.integrations.antigravity_install import (
+            AntigravityHookInstaller,
+        )
+        from watched_kettle.integrations.antigravity_status_line_install import (
+            AntigravityStatusLineInstaller,
+        )
         from watched_kettle.integrations.claude_code_install import (
             ClaudeCodeHookInstaller,
         )
@@ -34,6 +40,8 @@ def main():
             CodexHookInstaller(),
             ClaudeCodeHookInstaller(),
             ClaudeCodeStatusLineInstaller(),
+            AntigravityHookInstaller(),
+            AntigravityStatusLineInstaller(),
         ):
             plan = installer.preview_remove()
             if plan.can_apply:

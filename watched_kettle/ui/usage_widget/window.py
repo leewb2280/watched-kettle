@@ -55,6 +55,7 @@ _THEME_KEYS = (
     "status-failed",
     "source-codex",
     "source-claude-code",
+    "source-antigravity",
 )
 
 
@@ -273,14 +274,19 @@ class QuickUsageWindow(QQuickView):
         state = widget_state(
             snapshot.for_display(),
             emphasis=context.get("emphasis", "auto"),
+            provider_emphases=context.get("provider_emphases"),
+            provider_auto_excluded=context.get("provider_auto_excluded"),
             reset_display=context.get("reset_display", "remaining"),
             claude_code_enabled=context.get("claude_code_enabled"),
             claude_code_observed_at=context.get("claude_code_observed_at"),
+            antigravity_enabled=context.get("antigravity_enabled"),
+            antigravity_observed_at=context.get("antigravity_observed_at"),
             activity=context.get("activity"),
             tasks_visible=context.get("tasks_visible", True),
             today=context.get("today", False),
             hour_range=context.get("hour_range", (0, 24)),
             claude_code_hourly=context.get("claude_code_hourly", ()),
+            antigravity_hourly=context.get("antigravity_hourly", ()),
         )
         theme_name = context.get("theme") or system_theme_name()
         material = context.get("material", OPAQUE)

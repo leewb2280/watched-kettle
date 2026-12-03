@@ -71,6 +71,11 @@ from watched_kettle.branding import (
     APPLICATION_VERSION,
     INSTALLER_APP_GUID,
 )
+from watched_kettle.integrations.agent_quota_rules import (
+    MAX_RULES_BYTES,
+    RULES_FILENAME,
+    save_cached_rules,
+)
 
 CHECK_TIMEOUT_MS = 8000
 # A download stops only when no bytes arrive for this long.
@@ -85,6 +90,7 @@ LAUNCHER_NAME = "WatchedKettle.exe"
 MAX_RELEASE_BYTES = 256 * 1024
 MAX_CHECKSUM_BYTES = 1024
 MAX_INSTALLER_BYTES = 1 << 30
+RULES_CHECKSUM_FILENAME = f"{RULES_FILENAME}.sha256"
 # Release asset links on github.com redirect to these download hosts.
 OFFICIAL_DOWNLOAD_HOSTS = frozenset(
     {
@@ -363,16 +369,32 @@ class UpdateService(QObject):
     # From the staging thread: (state, detail, staged path, zip path, started).
     _staged = Signal(object)
 
-    def __init__(self, source_path=None, updates_dir=None, parent=None):
+    def __init__(
+        self,
+        source_path=None,
+        updates_dir=None,
+        parent=None,
+        *,
+        rules_cache_path=None,
+    ):
         super().__init__(parent)
         self.source_path = Path(source_path or update_source_path())
         self._updates_dir = Path(updates_dir) if updates_dir else None
+        self._rules_cache_path = (
+            Path(rules_cache_path) if rules_cache_path is not None else None
+        )
         self.manager = QNetworkAccessManager(self)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._timeout)
+        self._rules_timer = QTimer(self)
+        self._rules_timer.setSingleShot(True)
+        self._rules_timer.timeout.connect(self._rules_timeout)
         # Set while a check or download runs; read only then.
         self.reply: Any = None
+        self._rules_reply: Any = None
+        self._rules_request: dict[str, Any] | None = None
+        self._closed = False
         self.release_url = ""
         self.notes_url = ""
         self.release: Any = None
@@ -479,6 +501,8 @@ class UpdateService(QObject):
     # ---- check -------------------------------------------------------------
 
     def check(self, automatic=False):
+        if self._closed:
+            return
         if self.reply is not None:
             if not automatic:
                 # The user now waits on the check already running.
@@ -578,9 +602,13 @@ class UpdateService(QObject):
             payload = bytes(reply.read(MAX_RELEASE_BYTES + 1))
             if len(payload) > MAX_RELEASE_BYTES:
                 raise ValueError("release_response_too_large")
-            self._accept_release(json.loads(payload))
+            row = json.loads(payload)
+            self._accept_release(row)
         except ValueError, TypeError, UnicodeError:
             self._settle("error", t("message.0054"), retry="check")
+        else:
+            if isinstance(row, dict):
+                self._sync_quota_rules(row.get("assets"))
         finally:
             reply.deleteLater()
 
@@ -795,7 +823,11 @@ class UpdateService(QObject):
     # ---- download ----------------------------------------------------------
 
     def download(self):
-        if self.state not in ("available", "error") or self.reply is not None:
+        if (
+            self._closed
+            or self.state not in ("available", "error")
+            or self.reply is not None
+        ):
             return
         if self.release is None or installed_app_root() is None:
             return
@@ -821,6 +853,20 @@ class UpdateService(QObject):
         if self.state == "downloading" and self.reply is not None:
             self._abort_reason = "cancel"
             self.reply.abort()
+
+    def close(self):
+        """Cancel any in-flight update or auxiliary quota rules requests."""
+        self._closed = True
+        self._abort_rules_sync("closed")
+        self.timer.stop()
+        if self.reply is not None:
+            if self.state == "downloading":
+                self.cancel()
+            else:
+                reply, self.reply = self.reply, None
+                self._abort_reason = "cancel"
+                reply.abort()
+                reply.deleteLater()
 
     def _read_checksum(self):
         reply, self.reply = self.reply, None
@@ -1213,6 +1259,299 @@ class UpdateService(QObject):
                     entry.unlink()
                 except OSError:
                     pass
+
+    # ---- quota rules sync --------------------------------------------------
+
+    def _sync_quota_rules(self, assets):
+        """Start fail-open background download of agent-quota-rules.json."""
+        try:
+            self._start_quota_rules_sync(assets)
+        except Exception as error:
+            self._log_rules_exception(error)
+
+    def _start_quota_rules_sync(self, assets):
+        if self._closed or not isinstance(assets, list):
+            return
+        by_name: dict[str, dict[str, Any]] = {}
+        for asset in assets:
+            if not isinstance(asset, dict):
+                continue
+            name = str(asset.get("name") or "")
+            if (
+                name in (RULES_FILENAME, RULES_CHECKSUM_FILENAME)
+                and name not in by_name
+            ):
+                by_name[name] = asset
+        rules_asset = by_name.get(RULES_FILENAME)
+        if rules_asset is None:
+            return
+
+        kind, port, host = self._kind, self._port, self._host
+        rules_url, reason = self._validate_rules_asset(
+            rules_asset, kind, port, host, MAX_RULES_BYTES
+        )
+        if rules_url is None:
+            log_event(
+                "update.rules",
+                "rules_sync_skipped",
+                operation="sync_quota_rules",
+                result="skipped",
+                reason=reason,
+            )
+            return
+
+        checksum_url = None
+        checksum_asset = by_name.get(RULES_CHECKSUM_FILENAME)
+        if checksum_asset is not None:
+            checksum_url, checksum_reason = self._validate_rules_asset(
+                checksum_asset, kind, port, host, MAX_CHECKSUM_BYTES
+            )
+            if checksum_url is None:
+                log_event(
+                    "update.rules",
+                    "rules_sync_skipped",
+                    operation="sync_quota_rules",
+                    result="skipped",
+                    reason=f"checksum_{checksum_reason}",
+                )
+                return
+
+        self._abort_rules_sync("superseded")
+        request: dict[str, Any] = {
+            "rules_url": rules_url,
+            "checksum_url": checksum_url,
+            "kind": kind,
+            "port": port,
+            "host": host,
+            "digest": None,
+            "buffer": bytearray(),
+            "aborted": "",
+            "started": time.monotonic(),
+        }
+        self._rules_request = request
+        if checksum_url is not None:
+            reply = self._rules_get(checksum_url, request)
+            self._rules_reply = reply
+            reply.readyRead.connect(self._read_rules_checksum_chunk)
+            reply.finished.connect(self._finish_rules_checksum)
+            self._rules_timer.start(CHECK_TIMEOUT_MS)
+        else:
+            self._start_rules_download(request)
+
+    @staticmethod
+    def _validate_rules_asset(asset, kind, port, host, max_bytes):
+        url = str(asset.get("browser_download_url") or "")
+        if not download_url_allowed(url, kind, port, host):
+            return None, "disallowed_url"
+        size = asset.get("size")
+        if size is not None:
+            if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+                return None, "invalid_size"
+            if size > max_bytes:
+                return None, "too_large"
+        return url, ""
+
+    def _rules_get(self, url, request):
+        net_request = QNetworkRequest(QUrl(url))
+        net_request.setRawHeader(b"User-Agent", USER_AGENT)
+        net_request.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.UserVerifiedRedirectPolicy,
+        )
+        reply = self.manager.get(net_request)
+
+        def redirected(target):
+            if download_url_allowed(
+                target, request["kind"], request["port"], request["host"]
+            ):
+                reply.redirectAllowed.emit()
+            else:
+                request["aborted"] = "redirect"
+                reply.abort()
+
+        reply.redirected.connect(redirected)
+        return reply
+
+    def _rules_timeout(self):
+        if self._rules_reply is not None and self._rules_request is not None:
+            self._rules_request["aborted"] = self._rules_request["aborted"] or "timeout"
+            self._rules_reply.abort()
+
+    def _abort_rules_sync(self, reason="closed"):
+        self._rules_timer.stop()
+        reply, self._rules_reply = self._rules_reply, None
+        request, self._rules_request = self._rules_request, None
+        if request is not None:
+            request["aborted"] = reason
+        if reply is not None:
+            reply.abort()
+            reply.deleteLater()
+
+    def _start_rules_download(self, request):
+        if self._closed:
+            return
+        request["buffer"] = bytearray()
+        request["aborted"] = ""
+        self._rules_request = request
+        reply = self._rules_get(request["rules_url"], request)
+        self._rules_reply = reply
+        reply.readyRead.connect(self._read_rules_chunk)
+        reply.finished.connect(self._finish_rules_download)
+        self._rules_timer.start(CHECK_TIMEOUT_MS)
+
+    def _read_rules_checksum_chunk(self):
+        self._on_rules_ready_read(MAX_CHECKSUM_BYTES)
+
+    def _read_rules_chunk(self):
+        self._on_rules_ready_read(MAX_RULES_BYTES)
+
+    def _on_rules_ready_read(self, max_bytes):
+        reply = self._rules_reply
+        request = self._rules_request
+        if reply is None or request is None or request["aborted"]:
+            return
+        if self.sender() is not None and self.sender() is not reply:
+            return
+        remaining = (max_bytes + 1) - len(request["buffer"])
+        if remaining <= 0:
+            request["aborted"] = "too_large"
+            reply.abort()
+            return
+        chunk = bytes(reply.read(remaining))
+        if not chunk:
+            return
+        request["buffer"].extend(chunk)
+        if len(request["buffer"]) > max_bytes:
+            request["aborted"] = "too_large"
+            reply.abort()
+
+    def _take_finished_rules_reply(self, max_bytes):
+        reply = self._rules_reply
+        request = self._rules_request
+        if reply is None or request is None:
+            return None, None
+        if self.sender() is not None and self.sender() is not reply:
+            return None, None
+        self._rules_timer.stop()
+        self._rules_reply = None
+        self._rules_request = None
+        try:
+            if self._closed or request["aborted"]:
+                self._log_rules_failure(request, request["aborted"] or "closed")
+                return None, None
+            status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
+            if reply.error() != QNetworkReply.NetworkError.NoError or status != 200:
+                reason = (
+                    "network_error"
+                    if reply.error() != QNetworkReply.NetworkError.NoError
+                    else "http_status"
+                )
+                self._log_rules_failure(
+                    request,
+                    reason,
+                    error_code=self._rules_error_code(reply, status),
+                )
+                return None, None
+            remaining = (max_bytes + 1) - len(request["buffer"])
+            if remaining > 0:
+                request["buffer"].extend(bytes(reply.read(remaining)))
+            payload = bytes(request["buffer"])
+            if not payload:
+                self._log_rules_failure(request, "empty")
+                return None, None
+            if len(payload) > max_bytes:
+                self._log_rules_failure(request, "too_large")
+                return None, None
+            return request, payload
+        finally:
+            reply.deleteLater()
+
+    def _finish_rules_checksum(self):
+        try:
+            request, payload = self._take_finished_rules_reply(MAX_CHECKSUM_BYTES)
+            if request is None or payload is None:
+                return
+            digest = _parse_checksum(payload, RULES_FILENAME)
+            if digest is None:
+                self._log_rules_failure(request, "invalid_checksum")
+                return
+            request["digest"] = digest
+            self._start_rules_download(request)
+        except Exception as error:
+            self._log_rules_exception(error)
+
+    def _finish_rules_download(self):
+        try:
+            request, raw_bytes = self._take_finished_rules_reply(MAX_RULES_BYTES)
+            if request is None or raw_bytes is None:
+                return
+            expected_digest = request["digest"]
+            if (
+                expected_digest is not None
+                and hashlib.sha256(raw_bytes).hexdigest() != expected_digest
+            ):
+                self._log_rules_failure(
+                    request, "checksum_mismatch", byte_count=len(raw_bytes)
+                )
+                return
+            saved = save_cached_rules(raw_bytes, cache_path=self._rules_cache_path)
+            duration_ms = round((time.monotonic() - request["started"]) * 1000)
+            if saved:
+                log_event(
+                    "update.rules",
+                    "rules_sync_saved",
+                    operation="sync_quota_rules",
+                    result="saved",
+                    state="verified" if expected_digest is not None else "unverified",
+                    bytes=len(raw_bytes),
+                    duration_ms=duration_ms,
+                )
+            else:
+                log_event(
+                    "update.rules",
+                    "rules_sync_failed",
+                    operation="sync_quota_rules",
+                    result="rejected",
+                    reason="invalid_rules",
+                    bytes=len(raw_bytes),
+                    duration_ms=duration_ms,
+                )
+        except Exception as error:
+            self._log_rules_exception(error)
+
+    @staticmethod
+    def _rules_error_code(reply, status):
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            name = getattr(reply.error(), "name", "")
+            return name if isinstance(name, str) and name else "network_error"
+        if isinstance(status, int):
+            return str(status)
+        return "http_error"
+
+    @staticmethod
+    def _log_rules_failure(request, reason, *, error_code="", byte_count=None):
+        fields: dict[str, Any] = {
+            "operation": "sync_quota_rules",
+            "result": "failed",
+            "reason": reason,
+            "duration_ms": round((time.monotonic() - request["started"]) * 1000),
+        }
+        if byte_count is not None:
+            fields["bytes"] = byte_count
+        if error_code:
+            fields["error_code"] = error_code
+        log_event("update.rules", "rules_sync_failed", **fields)
+
+    @staticmethod
+    def _log_rules_exception(error):
+        log_event(
+            "update.rules",
+            "rules_sync_failed",
+            operation="sync_quota_rules",
+            result="failed",
+            reason="exception",
+            error_code=type(error).__name__,
+        )
 
 
 class UpdateCheckSchedule(QObject):

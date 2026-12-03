@@ -11,6 +11,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { InfoTip, Modal, Switch } from "../components";
 import type {
+  AntigravityIntegration,
   ClaudeIntegration,
   Diagnostics,
   InstallStatus,
@@ -23,6 +24,7 @@ import {
   checkIcons,
   minuteOptions,
   SOURCE_CLASSES,
+  ANTIGRAVITY_KEYBINDING,
   TERMINAL_KEYBINDING,
   time,
   WAITING_MINUTES,
@@ -152,7 +154,7 @@ export function appChecks(
 const otherCopyHero = {
   tone: "ok",
   title: t("integration.other_copy_title"),
-  body: t("integration.other_copy_body"),
+  body: "",
   action: ["repair", t("integration.other_copy_action")] as [string, string],
 };
 
@@ -167,6 +169,7 @@ export const heroes: Record<
   installed: {
     tone: "ok",
     title: t("message.0759"),
+    body: "",
   },
   // Codex is in use but its hook is missing: logs still give some activity,
   // and the hero reconnects the hook.
@@ -241,7 +244,7 @@ export const claudeHeroes: Record<
   not_installed: {
     tone: "warn",
     title: t("message.0773"),
-    body: t("message.0774"),
+    body: "",
     action: ["repair", t("message.0762")],
   },
   partial: {
@@ -269,6 +272,99 @@ export const claudeHeroes: Record<
     title: t("message.0779"),
   },
 };
+
+export const antigravityHeroes: Record<
+  string,
+  { tone: string; title: string; body?: string; action?: [string, string] }
+> = {
+  installed: {
+    tone: "ok",
+    title: t("antigravity.hero_installed_title"),
+    body: "",
+  },
+  not_installed: {
+    tone: "warn",
+    title: t("antigravity.hero_not_installed_title"),
+    body: "",
+    action: ["repair", t("message.0762")],
+  },
+  partial: {
+    tone: "warn",
+    title: t("antigravity.hero_partial_title"),
+    action: ["repair", t("message.0764")],
+  },
+  drifted: {
+    tone: "warn",
+    title: t("antigravity.hero_partial_title"),
+    action: ["repair", t("message.0764")],
+  },
+  other_copy: otherCopyHero,
+  invalid: {
+    tone: "error",
+    title: t("antigravity.hero_invalid_title"),
+  },
+};
+
+export function antigravityChecks(
+  antigravity: AntigravityIntegration,
+  diagnostics: ProviderDiagnostic,
+): Check[] {
+  const install = antigravity.install || {};
+  const monitor = diagnostics.turn_end_monitor || {};
+  const installed = hooksConnected(install.state);
+  return [
+    {
+      label: t("message.0737"),
+      state: install.detected ? "ok" : "warn",
+      value: install.detected ? t("message.0738") : t("message.0739"),
+    },
+    {
+      label: t("message.0740"),
+      state: installed
+        ? "ok"
+        : install.state === "not_installed"
+          ? "off"
+          : "warn",
+      value: t("message.0741", {
+        value0: install.installed_events ?? 0,
+        value1: install.expected_events ?? 0,
+      }),
+    },
+    {
+      label: t("message.0742"),
+      state: diagnostics.last_hook_received_at ? "ok" : "off",
+      value: diagnostics.last_hook_received_at
+        ? time(diagnostics.last_hook_received_at)
+        : t("message.0743"),
+    },
+    ...(antigravity.status_line
+      ? [
+          {
+            label: t("message.0780"),
+            state: (antigravity.status_line.observed_at
+              ? "ok"
+              : antigravity.status_line.state === "installed"
+                ? "off"
+                : "warn") as CheckState,
+            value: antigravity.status_line.observed_at
+              ? t("message.0781", {
+                  value0: time(antigravity.status_line.observed_at),
+                })
+              : antigravity.status_line.state === "installed"
+                ? t("antigravity.status_line_waiting")
+                : t("message.0783"),
+          },
+        ]
+      : []),
+    {
+      label: t("message.0784"),
+      state: monitor.attached ? "ok" : "off",
+      value: monitor.active_turns
+        ? t("message.0785", { value0: monitor.active_turns })
+        : t("message.0786", { value0: monitor.detected_count ?? 0 }),
+    },
+  ];
+}
 
 export function claudeChecks(
   claude: ClaudeIntegration,
@@ -449,27 +545,34 @@ export function StatusLineEditor({
   );
 }
 
-export function TerminalHelp({ close }: { close: () => void }) {
+// One layout for each tool's terminal help: why the terminal, a VS Code
+// shortcut to open it, then the commands people reach for.
+function TerminalHelpDialog({
+  title,
+  intro,
+  keybinding,
+  keybindingHelp,
+  notes,
+  commandsTitle,
+  commands,
+  close,
+}: {
+  title: string;
+  intro: ReactNode;
+  keybinding: object;
+  keybindingHelp: ReactNode;
+  notes: ReactNode[];
+  commandsTitle: string;
+  commands: ReactNode[];
+  close: () => void;
+}) {
   const [copied, setCopied] = useState(false);
-  const text = JSON.stringify(TERMINAL_KEYBINDING, null, 4);
+  const text = JSON.stringify(keybinding, null, 4);
   return (
-    <Modal title={t("message.0804")} close={close}>
-      <p>
-        <LocalizedText
-          id="integration.terminal_help"
-          values={{ command: <code>claude</code> }}
-        />
-      </p>
+    <Modal title={title} close={close} className="terminal-help">
+      <p>{intro}</p>
       <h3>{t("message.0807")}</h3>
-      <p>
-        <LocalizedText
-          id="integration.keybinding_help"
-          values={{
-            file: <code>%APPDATA%\Code\User\keybindings.json</code>,
-            shortcut: <code>Ctrl+Shift+&apos;</code>,
-          }}
-        />
-      </p>
+      <p>{keybindingHelp}</p>
       <pre className="code-block">{text}</pre>
       <button
         className="button compact"
@@ -480,31 +583,124 @@ export function TerminalHelp({ close }: { close: () => void }) {
         {copied ? t("message.0810") : t("message.0811")}
       </button>
       <ul className="help-notes">
-        <li>{t("message.0812")}</li>
-        <li>
-          <LocalizedText
-            id="integration.venv_note"
-            values={{ command: <code>claude</code> }}
-          />
-        </li>
-        <li>{t("message.0815")}</li>
+        {notes.map((note, index) => (
+          <li key={index}>{note}</li>
+        ))}
       </ul>
-      <h3>{t("message.0816")}</h3>
+      <h3>{commandsTitle}</h3>
       <ul className="help-notes">
-        <li>
+        {commands.map((command, index) => (
+          <li key={index}>{command}</li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+const KEYBINDINGS_FILE = <code>%APPDATA%\Code\User\keybindings.json</code>;
+
+export function TerminalHelp({ close }: { close: () => void }) {
+  return (
+    <TerminalHelpDialog
+      title={t("message.0804")}
+      close={close}
+      intro={
+        <LocalizedText
+          id="integration.terminal_help"
+          values={{ command: <code>claude</code> }}
+        />
+      }
+      keybinding={TERMINAL_KEYBINDING}
+      keybindingHelp={
+        <LocalizedText
+          id="integration.keybinding_help"
+          values={{
+            file: KEYBINDINGS_FILE,
+            shortcut: <code>Ctrl+Shift+&apos;</code>,
+          }}
+        />
+      }
+      notes={[
+        t("message.0812"),
+        <LocalizedText
+          id="integration.venv_note"
+          values={{ command: <code>claude</code> }}
+        />,
+        t("message.0815"),
+      ]}
+      commandsTitle={t("message.0816")}
+      commands={[
+        <>
           <code>/context</code> {t("message.0817")}
           <code>/usage</code> {t("message.0818")}
-        </li>
-        <li>
+        </>,
+        <>
           <code>/clear</code> {t("message.0819")}
           <code>/compact</code> {t("message.0820")} <code>/resume</code>{" "}
           {t("message.0821")}
-        </li>
-        <li>
+        </>,
+        <>
           <code>/rename</code> {t("message.0822")}
-        </li>
-      </ul>
-    </Modal>
+        </>,
+      ]}
+    />
+  );
+}
+
+// Antigravity limits arrive only through its CLI's statusLine. The options
+// listed are the ones `agy --help` documents.
+export function AntigravityTerminalHelp({ close }: { close: () => void }) {
+  return (
+    <TerminalHelpDialog
+      title={t("antigravity.terminal_help_title")}
+      close={close}
+      intro={
+        <LocalizedText
+          id="antigravity.terminal_help"
+          values={{ command: <code>agy</code> }}
+        />
+      }
+      keybinding={ANTIGRAVITY_KEYBINDING}
+      keybindingHelp={
+        <LocalizedText
+          id="antigravity.keybinding_help"
+          values={{
+            file: KEYBINDINGS_FILE,
+            shortcut: <code>Ctrl+Alt+&apos;</code>,
+          }}
+        />
+      }
+      notes={[
+        t("message.0812"),
+        <LocalizedText
+          id="integration.venv_note"
+          values={{ command: <code>agy</code> }}
+        />,
+        t("message.0815"),
+        t("antigravity.keybinding_both_note"),
+      ]}
+      commandsTitle={t("antigravity.help_commands_title")}
+      commands={[
+        <>
+          <code>agy -c</code> {t("antigravity.help_continue")}
+        </>,
+        <>
+          <code>agy conversations list</code>
+          {" " + t("antigravity.help_list") + " "}
+          <code>agy -r ID</code>
+          {" " + t("antigravity.help_resume")}
+        </>,
+        <>
+          <code>agy models</code>
+          {" " + t("antigravity.help_models") + " "}
+          <code>agy --model</code>
+          {" " + t("antigravity.help_model")}
+        </>,
+        <>
+          <code>agy --effort</code> {t("antigravity.help_effort")}
+        </>,
+      ]}
+    />
   );
 }
 
@@ -539,7 +735,9 @@ export function StatusHero({
       </span>
       <div className="status-copy">
         <h3>{hero.title}</h3>
-        <p>{hero.body || message}</p>
+        {/* An empty body keeps the title alone; only a hero without one
+            falls back to the installer's status message. */}
+        {(hero.body ?? message) && <p>{hero.body ?? message}</p>}
       </div>
       {hero.action && (
         <button className="button primary" onClick={() => act(hero.action![0])}>
@@ -600,12 +798,6 @@ export function ToolSwitchRow({
     <div className="setting-row">
       <div className="field-label">
         <label>{t("integration.tool_label", { name })}</label>
-        <p className="field-description">
-          {value
-            ? t("message.0825", { value0: name })
-            : t("message.0826", { value0: name })}{" "}
-          {t("message.0827")}
-        </p>
       </div>
       <Switch
         label={t("message.0828", { value0: name })}
@@ -738,17 +930,15 @@ export function ClaudeCodeSection({
                 label={t("message.0833")}
                 text={[
                   t("message.0834"),
-                  t("message.0835"),
-                  t("message.0836"),
+                  t("integration.limits_stale_note"),
                 ].join("\n")}
               />
             </div>
+            {/* The only way into the terminal help dialog. */}
             <p className="field-description">
-              {t("message.0837")}
               <button className="text-button inline" onClick={openHelp}>
                 {t("message.0838")}
               </button>
-              )
             </p>
           </div>
           <Switch
@@ -791,6 +981,121 @@ export function ClaudeCodeSection({
             )}
             <StatusLineEditor layout={statusLine.layout} save={saveLayout} />
           </div>
+        )}
+      </details>
+    </ProviderBlock>
+  );
+}
+
+export function AntigravitySection({
+  antigravity,
+  diagnostics,
+  preview,
+  previewStatusLine,
+  setSetting,
+  openHelp,
+}: {
+  antigravity: AntigravityIntegration;
+  diagnostics: ProviderDiagnostic;
+  preview: (operation: string) => void;
+  previewStatusLine: (operation: string) => void;
+  setSetting: (key: string, value: number) => void;
+  openHelp: () => void;
+}) {
+  const statusLine = antigravity.status_line;
+  const statusLineOn = ["installed", "drifted"].includes(
+    statusLine?.state ?? "",
+  );
+  const state = antigravity.install?.state || "invalid";
+  const hero = antigravityHeroes[state] || antigravityHeroes.invalid;
+  const selectRow = (
+    key: string,
+    label: string,
+    choices: number[],
+    current: number,
+    unit: string,
+    description: string,
+  ) => (
+    <div className="setting-row">
+      <div className="field-label">
+        <label>{label}</label>
+        <p className="field-description">{description}</p>
+      </div>
+      <select
+        aria-label={label}
+        value={String(current)}
+        onChange={(event) => setSetting(key, Number(event.target.value))}
+      >
+        {minuteOptions(choices, current).map((value) => (
+          <option key={value} value={String(value)}>
+            {value.toLocaleString()}
+            {unit}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <ProviderBlock
+      name="Antigravity"
+      hero={hero}
+      message={antigravity.install?.message}
+      act={preview}
+      checks={antigravityChecks(antigravity, diagnostics)}
+    >
+      <ToolSwitchRow name="Antigravity" value preview={preview} />
+      {statusLine && (
+        <div className="setting-row">
+          <div className="field-label">
+            <div className="heading-title">
+              <label>{t("antigravity.status_line_switch_label")}</label>
+              <InfoTip
+                label={t("message.0833")}
+                text={[
+                  t("antigravity.status_line_cli_note"),
+                  t("integration.limits_stale_note"),
+                ].join("\n")}
+              />
+            </div>
+            <p className="field-description">
+              <button className="text-button inline" onClick={openHelp}>
+                {t("message.0838")}
+              </button>
+            </p>
+          </div>
+          <Switch
+            label={t("antigravity.status_line_switch_label")}
+            value={statusLineOn}
+            disabled={statusLine.state === "invalid"}
+            change={(value) =>
+              previewStatusLine(
+                value
+                  ? statusLine.state === "drifted"
+                    ? "repair"
+                    : "install"
+                  : "remove",
+              )
+            }
+          />
+        </div>
+      )}
+      <details className="status-line-details">
+        <summary>{t("message.0839")}</summary>
+        {selectRow(
+          "antigravity_work_minutes",
+          t("message.0840"),
+          WORK_MINUTES,
+          antigravity.work_minutes,
+          t("message.0831"),
+          t("antigravity.work_minutes_description"),
+        )}
+        {selectRow(
+          "antigravity_waiting_minutes",
+          t("message.0842"),
+          WAITING_MINUTES,
+          antigravity.waiting_minutes,
+          t("message.0831"),
+          t("message.0843"),
         )}
       </details>
     </ProviderBlock>

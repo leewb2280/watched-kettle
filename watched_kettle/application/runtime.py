@@ -39,6 +39,14 @@ from watched_kettle.ui.actionable_bubbles import (
 from watched_kettle.features.pet.viewmodel import PetViewModel
 from watched_kettle.features.settings.viewmodel import SettingsViewModel
 from watched_kettle.features.usage.viewmodel import UsageViewModel
+from watched_kettle.integrations.antigravity_install import AntigravityHookInstaller
+from watched_kettle.integrations.antigravity_status_line_install import (
+    AntigravityStatusLineInstaller,
+)
+from watched_kettle.integrations.antigravity_transcript import (
+    AntigravityTranscriptMonitor,
+    antigravity_detected,
+)
 from watched_kettle.integrations.claude_code_install import ClaudeCodeHookInstaller
 from watched_kettle.integrations.claude_code_status_line_install import (
     ClaudeCodeStatusLineInstaller,
@@ -98,6 +106,8 @@ class ApplicationRuntime(QObject):
             self.codex_hook_installer = CodexHookInstaller()
             self.claude_code_hook_installer = ClaudeCodeHookInstaller()
             self.claude_code_status_line_installer = ClaudeCodeStatusLineInstaller()
+            self.antigravity_hook_installer = AntigravityHookInstaller()
+            self.antigravity_status_line_installer = AntigravityStatusLineInstaller()
             # Before the usage worker reads either tool switch.
             migrated = migrate_tool_activation(
                 preferences,
@@ -147,6 +157,9 @@ class ApplicationRuntime(QObject):
             self.claude_code_transcript_monitor = ClaudeCodeTranscriptMonitor(
                 parent=self
             )
+            self.antigravity_transcript_monitor = AntigravityTranscriptMonitor(
+                parent=self
+            )
             self.startup_registration = WindowsStartupRegistration()
             self.notification_service = NotificationService(parent=self)
             self.projects = ProjectActivityService(
@@ -161,6 +174,9 @@ class ApplicationRuntime(QObject):
             )
             self.claude_code_transcript_monitor.title_detected.connect(
                 self.projects.set_claude_code_title
+            )
+            self.antigravity_transcript_monitor.title_detected.connect(
+                self.projects.set_antigravity_title
             )
             self.usage_service.account_changed.connect(
                 self.codex_log_monitor.account_changed
@@ -215,6 +231,10 @@ class ApplicationRuntime(QObject):
                 project_activity=self.projects,
                 claude_code_installer=self.claude_code_hook_installer,
                 status_line_installer=self.claude_code_status_line_installer,
+                antigravity_installer=self.antigravity_hook_installer,
+                antigravity_status_line_installer=(
+                    self.antigravity_status_line_installer
+                ),
                 provider_active=lambda provider: provider in self.active_providers(),
             )
             self.tool_activation = ToolActivation(
@@ -224,6 +244,7 @@ class ApplicationRuntime(QObject):
                 switches={
                     "codex": self.usage_vm.set_enabled,
                     "claude_code": self.usage_vm.set_claude_code_enabled,
+                    "antigravity": self.usage_vm.set_antigravity_enabled,
                 },
             )
             self.connection_watch = ConnectionWatch(
@@ -312,7 +333,11 @@ class ApplicationRuntime(QObject):
             self.codex_server.attach_transcript_monitor(
                 self.claude_code_transcript_monitor
             )
+            self.codex_server.attach_antigravity_transcript_monitor(
+                self.antigravity_transcript_monitor
+            )
             self._apply_claude_code_timeouts()
+            self._apply_antigravity_timeouts()
             for tool in TOOLS:
                 self._apply_tool_state(tool, self.tool_enabled(tool), initial=True)
             self._update_source_marks()
@@ -454,6 +479,19 @@ class ApplicationRuntime(QObject):
         if controller is not None and hasattr(controller, "set_inactivity_limit"):
             controller.set_inactivity_limit("claude_code", limit)
 
+    def set_antigravity_timeouts(self, work_minutes, waiting_minutes):
+        """Save and apply Antigravity inactivity limits in minutes."""
+        self.preferences.save_antigravity_timeouts(work_minutes, waiting_minutes)
+        self._apply_antigravity_timeouts()
+
+    def _apply_antigravity_timeouts(self):
+        work, waiting = self.preferences.load_antigravity_timeouts()
+        limit = InactivityLimit(work_ms=work * 60_000, waiting_ms=waiting * 60_000)
+        self.projects.set_inactivity_limit("antigravity", limit)
+        controller = getattr(self.pet, "agent_controller", None)
+        if controller is not None and hasattr(controller, "set_inactivity_limit"):
+            controller.set_inactivity_limit("antigravity", limit)
+
     def _widget_activity(self):
         counts: dict = {}
         for card in self.projects.cards:
@@ -469,14 +507,24 @@ class ApplicationRuntime(QObject):
     def tool_enabled(self, tool):
         if tool == "codex":
             return bool(self.usage_vm.enabled)
-        return bool(self.usage_vm.claude_code_enabled)
+        if tool == "claude_code":
+            return bool(self.usage_vm.claude_code_enabled)
+        return bool(self.usage_vm.antigravity_enabled)
 
     def active_providers(self):
         """Installer providers whose tool is switched on."""
-        return (("codex",) if self.tool_enabled("codex") else ()) + (
-            ("claude_code", "claude_code_status_line")
-            if self.tool_enabled("claude_code")
-            else ()
+        return (
+            (("codex",) if self.tool_enabled("codex") else ())
+            + (
+                ("claude_code", "claude_code_status_line")
+                if self.tool_enabled("claude_code")
+                else ()
+            )
+            + (
+                ("antigravity", "antigravity_status_line")
+                if self.tool_enabled("antigravity")
+                else ()
+            )
         )
 
     def codex_detected(self):
@@ -493,10 +541,21 @@ class ApplicationRuntime(QObject):
         except OSError, KeyError, AttributeError:
             return False
 
+    def antigravity_detected(self):
+        try:
+            installer = self.integrations_vm.installer("antigravity")
+            if installer.settings_path.parent.parent.is_dir():
+                return True
+        except OSError, KeyError, AttributeError:
+            pass
+        return antigravity_detected()
+
     def tool_detected(self, tool):
         if tool == "codex":
             return self.codex_detected()
-        return self.claude_code_detected()
+        if tool == "claude_code":
+            return self.claude_code_detected()
+        return self.antigravity_detected()
 
     def _announce_connection(self, alert):
         """A connection alert is a system notice; its card opens the connections page."""
@@ -554,7 +613,7 @@ class ApplicationRuntime(QObject):
         self.usage_companion.refresh()
 
     def _update_source_marks(self, *_args):
-        """Dot each agent source only when Codex and Claude Code are both in use."""
+        """Dot each agent source only when two or more tools are in use."""
         claude_code = False
         # Claude Code's settings file is not read while it is off.
         if self.tool_enabled("claude_code"):
@@ -563,7 +622,17 @@ class ApplicationRuntime(QObject):
                 claude_code = status.installed_events > 0
             except Exception:
                 claude_code = False
-        shown = claude_code and codex_seen(self.usage_vm.snapshot)
+        antigravity = False
+        if self.tool_enabled("antigravity"):
+            try:
+                status = self.integrations_vm.installer("antigravity").inspect()
+                antigravity = status.installed_events > 0
+            except Exception:
+                antigravity = False
+        codex = codex_seen(self.usage_vm.snapshot)
+        shown = (
+            int(bool(codex)) + int(bool(claude_code)) + int(bool(antigravity))
+        ) >= 2
         self.bubbles.set_source_marks_shown(shown)
         tray = getattr(self, "tray", None)
         if tray is not None:
@@ -608,6 +677,7 @@ class ApplicationRuntime(QObject):
             ("app_server_hub", "close"),
             ("codex_server", "close"),
             ("claude_code_transcript_monitor", "close"),
+            ("antigravity_transcript_monitor", "close"),
             ("codex_log_monitor", "close"),
         ):
             attribute = "metadata_service" if name == "conversation_metadata" else name

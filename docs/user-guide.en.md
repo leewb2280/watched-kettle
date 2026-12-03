@@ -31,8 +31,8 @@ First, choose the setup language (Korean or English). The app also uses the setu
 
 1. **Edition**: choose `Pet only` or `Pet + assistant`. When you reinstall, the current edition is preselected.
    Switching from Pet + assistant to Pet only shows a notice that the hooks this app added will be removed.
-2. **Tools** (Pet + assistant only): choose `Codex` and `Claude Code` separately. On a new installation, a tool is preselected
-   if its settings folder (`~/.codex`, `~/.claude`) exists on this PC. The app installs its hooks and shows usage only for the tools
+2. **Tools** (Pet + assistant only): choose `Codex`, `Claude Code` and `Antigravity` separately. On a new installation, a tool is preselected
+   if its settings folder (`~/.codex`, `~/.claude`, or Antigravity's folder under `~/.gemini`) exists on this PC. The app installs its hooks and shows usage only for the tools
    you choose, and does not read the files of tools you leave out. When you reinstall, the tools turned on in the app are
    preselected, and only your changes are applied. After installation you can change this at any time in [Turning tools on and off](#turning-tools-on-and-off).
 3. **Shortcuts and startup**: choose a desktop shortcut and starting the app when you sign in to Windows. The startup checkbox
@@ -43,8 +43,8 @@ The Start menu gets a single `Watched Kettle` shortcut without a folder. The sho
 taskbar items and shortcuts keep working when you change editions.
 
 A silent installation (`/SILENT`, `/VERYSILENT`) keeps the current edition, tools and startup setting. A new silent installation
-installs Pet only, and even if you choose Pet + assistant, Claude Code stays off unless you pass `/CLAUDECODE=on`. On the command line you can choose
-`/EDITION=pet-only|pet-assistant`, `/CODEX=on|off` and `/CLAUDECODE=on|off`. `/LANG=ko|en` skips the language selection.
+installs Pet only, and even if you choose Pet + assistant, Claude Code and Antigravity stay off unless you pass `/CLAUDECODE=on` or `/ANTIGRAVITY=on`. On the command line you can choose
+`/EDITION=pet-only|pet-assistant`, `/CODEX=on|off`, `/CLAUDECODE=on|off` and `/ANTIGRAVITY=on|off`. `/LANG=ko|en` skips the language selection.
 
 ### Updates
 
@@ -88,7 +88,7 @@ program and uninstall again. Whatever stops an uninstallation, the app stays ins
 ## Basic pet controls
 
 - Left-drag: move the pet
-- Left double-click: wave and open the settings home (default). In `Customize → Pet → Behavior`, `Double-click action` can be changed to `Open Codex`, `Open Claude Code (VS Code)` or `Wave only`.
+- Left double-click: wave and open the settings home (default). In `Customize → Pet → Behavior`, `Double-click action` can be changed to `Open VS Code`, `Open Codex`, `Open Claude Code`, `Open Antigravity` or `Wave only`.
 - Right-click: settings window, display, movement and quit menu
 - Tray left-click: show or hide the pet
 - Tray right-click (Pet + assistant): current status and usage, active projects and recent notifications,
@@ -136,7 +136,7 @@ Drop-downs, sliders and the tabs at the top of a page do not change with the mou
 A closed settings window frees its memory after one minute; reopening it after that takes about half a second. It reopens on the tab you last viewed while the app has been running.
 Turning off `Settings window hardware acceleration` (on by default) in `App settings → Performance` saves about 120 MB while the settings window is open. Transitions and blur effects may be less smooth, and the change takes effect when you close and reopen the settings window.
 
-In both editions, `Home` shows the current pet, customization shortcuts and the double-click action. In Pet + assistant, it also brings together notifications to review, active conversations, remaining limits (in separate Codex and Claude Code areas) and the connection status of the tools in use,
+In both editions, `Home` shows the current pet, customization shortcuts and the double-click action. In Pet + assistant, it also brings together notifications to review, active conversations, remaining limits (in separate Codex, Claude Code and Antigravity areas) and the connection status of the tools in use,
 with links to each page. `Open home` in the tray opens Home.
 
 ### About page
@@ -150,20 +150,19 @@ If bubbles are off or snoozed at that time, the message is not shown and is not 
 ### First connection check
 
 1. Right-click the pet and open `Settings`. Task status requires the `Pet + assistant` edition.
-2. Install and sign in to the Codex or Claude Code tools you want to connect, then open `Connections & diagnostics` in the settings window.
-3. Check the `Codex enabled` or `Claude Code enabled` switch for each tool you use. If it is off, turn it on, review the changes and click
-   `Apply changes`. If you already chose the tool during installation, there is nothing more to apply.
-4. Restart any Claude Code sessions that were already open and run a new task.
+2. Install and sign in to the Codex, Claude Code or Antigravity tools you want to connect, then open `Connections & diagnostics` in the settings window.
+3. Check the `Codex enabled`, `Claude Code enabled` or `Antigravity enabled` switch for each tool you use. If it is off, turn it on, review the changes and click
+   `Apply changes`. The installer wizard selects Codex and Claude Code only; Antigravity is enabled in `Connections & diagnostics` or with `--configure-integrations --antigravity=on`.
+4. Restart any Claude Code or Antigravity sessions that were already open and run a new task.
    In `Connection checks`, confirm that a recent event was received. For Codex, follow any hook trust guidance in the check results.
-5. Turning on `Claude Code enabled` also turns on `Collect Claude Code limits` in the same place. To turn off only the limits, turn off this switch.
-   Limits arrive after the first response in a terminal session with a supported claude.ai Pro or Max subscription.
-   Using only the VS Code extension panel does not update them.
+5. Turning on `Claude Code enabled` or `Antigravity enabled` also turns on its limit-fetching switch (`Collect Claude Code limits` / `Fetch Antigravity limits`) in the same place. To turn off only the limits, turn off that switch.
+   Claude Code limits arrive after the first response in a terminal session with a supported claude.ai Pro or Max subscription (using only the VS Code extension panel does not update them); Antigravity limits arrive from `statusLine` in Antigravity CLI sessions.
 
 The Pet only edition has no connection page. The pet keeps running if a connection fails.
 
 ### Turning tools on and off
 
-In `Connections & diagnostics`, turn **Codex enabled** and **Claude Code enabled** on and off separately. Before applying, the app shows what will change.
+In `Connections & diagnostics`, turn **Codex enabled**, **Claude Code enabled** and **Antigravity enabled** on and off separately. Before applying, the app shows what will change.
 
 - Turning a tool on adds only this app's hooks to that tool's user settings and shows its task status and usage. It turns on even if the tool's
   settings block hooks; a notice then says that activity display is limited. Codex reports some status from its task logs even without hooks.
@@ -265,11 +264,14 @@ Clicking a Codex conversation title opens that conversation in the Codex app. Fo
 A conversation in the VS Code extension panel tries to open in the panel (`Open conversation`; the actual click behavior is unverified). A conversation in the VS Code integrated terminal
 brings forward the VS Code window for its folder (`Open window`). For a conversation running in another terminal, the app cannot find that window,
 so it opens the activity list in the settings window (`View list`). A running terminal conversation is never reopened elsewhere.
+A conversation started in the Claude desktop app brings forward or starts the Claude app (`Open app`). It does not go to that conversation inside the app,
+and if the app cannot be found, the activity list opens.
+For Antigravity, a conversation in a VS Code integrated terminal brings forward the VS Code window for its folder (`Open window`), an Antigravity app conversation opens the Antigravity app (`Open app`), an IDE conversation opens Antigravity (`Open window`), and a plain CLI conversation opens the activity list (`View list`).
 
 If Claude Code finishes its response while leaving background commands or subagents running, it is reported as complete right away and the row shows `Complete · Background: N`.
 When the background work ends and Claude Code picks up the results, the row shows working again, and `Complete` is shown once more when it finishes.
 
-When you use both Codex and Claude Code, source dots (navy for Codex, orange for Claude Code) appear before the card and notification headings.
+When you use more than one of Codex, Claude Code and Antigravity, source dots (navy for Codex, orange for Claude Code, teal for Antigravity) appear before the card and notification headings.
 With only one tool, no dot is added. Hover over a heading to see the source name.
 
 Clicking a title only opens the conversation. Whether the link request succeeds or fails, or opens the Codex home instead,
@@ -324,15 +326,16 @@ reset times and the number of available usage resets. Choosing tokens in today's
 The Usage page shows only the tools in use. Tools are turned on and off in `Connections & diagnostics`.
 Remaining limits on Overview and Home show the two tools in separate areas, with the reserve limit as the last card in the Codex group.
 
-The usage widget beside the pet shows the remaining limits of Codex and Claude Code together.
-A tool that is off or has never received a value takes no space. With both tools off,
+The usage widget beside the pet shows the remaining limits of Codex, Claude Code and Antigravity together.
+A tool that is off or has never received a value takes no space. With all enabled tools off,
 the widget is hidden. Its appearance settings are in `Customize → Widget`.
 The preview at the top of that page is drawn the same way as the widget beside the pet and reflects changes immediately.
 Clicking `Sample values`, or having no limits yet, shows sample values, and for `Compact` you can also see how it looks on hover.
 
 - **Widget layout**: choose `Rings` (default), `Bars` or `Compact`. Compact expands on hover to show reset times and the other limits.
 - **Reset display**: `Time left` (default) shows text like `Resets in 4h 12m`, and `Reset time` shows text like `Resets 12:39 PM`. A reset on another day adds the date, as in `Resets Thu 11/6 9:00 AM`. Times follow the current Windows time zone. The reset time in limit alerts uses the same style.
-- **Main limit**: choose whichever of the 5-hour and 7-day limits has less left (automatic), 5-hour or 7-day; this applies to both tools. Other limits are shown in small text. Less than 30% left uses the caution color, and less than 10% the low color.
+- **Main limit**: choose whichever of the 5-hour and 7-day limits has less left (automatic), 5-hour or 7-day; this applies to every tool. Other limits are shown in small text. Less than 30% left uses the caution color, and less than 10% the low color.
+  `Details` next to it lets you pick the main limit separately for Codex, Claude Code and Antigravity (for example `Gemini Model (5 hours)` or `Claude · GPT (7 days)`) and check which limits automatic mode compares (`Auto targets`). Limits not seen yet can be chosen in advance and are marked `Not seen yet`. When the tools differ, the main choice shows `Custom`; `Reset content` returns all of them to automatic.
 - **Show task status**: shows each tool's working and needs-attention counts, with needs attention first when present. In Compact, both tools have status dots in the same position: gray when there are no tasks to show, the working color while working, and the attention color when something needs attention. Hovering shows the counts or `No tasks to show`, so you can check task status even without limit information. A gray dot does not guarantee a working connection or an actual idle state. Turning this setting off hides both the status dots and the task status text.
 - **Show today's activity** (off by default): draws today's hourly tokens as small bars. Codex values are observed in this device's logs, so hours without observations are shown as faint short bars; Claude Code adds up the tokens of finished turns from conversation transcripts. `Today's activity hours` narrows the hours shown.
 - **Color**: by default it follows the app theme (light or dark); choose `Custom background color` to set the background color (when the background material is `Solid`). In the color window, moving up or down in the square changes brightness, and moving left or right changes intensity. The text color adapts to the background's brightness. When `Background opacity` is below 100%, secondary text is darkened to the body text color so it stays readable over the desktop, and below 60% the text gets an outline. A light card made semi-transparent over a dark desktop looks gray; in that case, a dark app theme or a higher background opacity looks better.
@@ -351,28 +354,30 @@ the app distinguishes this from an actual 0 and shows that it is waiting for obs
 
 Device tokens can include local activity from several accounts and are not added to account limits. Account history and device observation history are deleted with their own buttons. Device history is limited to 8 days or 20,000 rows per table; older records are excluded from totals but can be viewed separately.
 
-On Codex's `Overview`, expand `Limit details and account statistics` to see each limit window's remaining percentage, reset time and available resets, the plan and credits, and account statistics such as total account tokens, peak daily tokens and active-day streaks. When the server provides a window's duration, it is labeled like `5-hour limit`; limits that do not exist are not invented from the plan name alone. Hourly and daily tokens and changes in remaining limits are shown separately in the `Trends` charts below; tokens and limit percentages, which use different units, are never added together or converted.
+On Codex's `Overview`, expand `Limit details and account statistics` to see each limit window's remaining percentage, reset time and available resets, the plan and credits, and account statistics such as total account tokens, peak daily tokens and active-day streaks. When the server provides a window's duration, it is labeled like `5-hour limit`; limits that do not exist are not invented from the plan name alone. Hourly and daily tokens and changes in remaining limits are shown separately in the `Trends` charts below; tokens and limit percentages, which use different units, are never added together or converted. If you have usage reset credits, click the `N usage reset credits` badge to see each credit's expiry date, days left and the date it was granted, soonest expiry first. It is view-only and never uses a credit. If details are not available yet, they appear after the next limit refresh.
 
-While the connection is healthy, the shared usage status and last update time appear on one line to the right of the account name. If the account name or status text is truncated in a narrow window, hover over it to read the full text. Connection errors, stale caches, partial updates and history-related notices are shown in a separate banner.
+The status line at the top shows `Updated <time>` for each tool that is on (time only for today), followed by the account and plan for Codex. If the account name or status text is truncated in a narrow window, hover over it to read the full text. Connection errors, stale caches, partial updates and history-related notices are shown in a separate banner.
 
-The `Usage` page has **Overview / History / Settings** tabs. Collection for each tool is turned on and off with `Codex enabled` and `Claude Code enabled` in `Connections & diagnostics`; with both off, limits are not checked and `Refresh` is unavailable.
+The `Usage` page has **Overview / History / Settings** tabs. Collection for each tool is turned on and off with `Codex enabled`, `Claude Code enabled` and `Antigravity enabled` in `Connections & diagnostics`; with all of them off, limits are not checked and `Refresh` is unavailable.
 
-- **Overview**: remaining limit cards in separate Codex and Claude Code areas (`Healthy` at 30% or more left, `Caution` at 10% or more, `Low` below that), today's device activity and the `Trends` charts. Claude Code limit cards show when they were last observed and are marked `Stale value` after more than 15 minutes. Claude Code limits update only while you use Claude Code in a terminal, so usage while you were inactive, or on the web or the desktop app, is not reflected. If the reset time has passed with no new value, the card shows 100% left marked as estimated, and the 5-hour limit says `Starts fresh the next time you use it` (the 5-hour window starts at your next use). The top line shows, for each tool that is on, the Codex account and plan and when Claude Code was last observed.
+- **Overview**: remaining limit cards in separate Codex, Claude Code and Antigravity areas (`Healthy` at 30% or more left, `Caution` at 10% or more, `Low` below that), today's device activity and the `Trends` charts. Claude Code and Antigravity limit cards show when they were last observed and are marked `Stale value` after more than 15 minutes. Antigravity shows cards per model group (`Gemini Model`, `Gemini 4 Argon`, `Gemini 4 Carbon`, `Claude · GPT`, `Claude`, `GPT`) from Antigravity CLI `statusLine`. Claude Code limits update only while you use Claude Code in a terminal, so usage while you were inactive, or on the web or the desktop app, is not reflected. If the reset time has passed with no new value, the card shows 100% left marked as estimated, and the 5-hour limit says `Starts fresh the next time you use it` (the 5-hour window starts at your next use).
 
-In `Trends`, choose `Codex | Claude Code` to the right of the heading and the chart type inside the card. Tools that are not in use are left out of the limits on Home and Usage and out of the tool choice in `Trends` and `History`; with only one tool on, that tool is shown without a choice (tools not chosen during installation start off). To see a tool again, turn it on in `Connections & diagnostics`. Summary numbers sit above each chart, and hovering over a bar or line shows the exact value. If there are no observations or the tool is off, a message is shown instead of an empty chart.
+`Today's device activity` shows one column per connected tool with the `Tokens` counted on this PC today and the `Limit decrease` (percentage points). The decrease is based on the limit the widget emphasizes for Codex and on the 5-hour limit for Claude Code and Antigravity, with the limit's name under the value. With two or more tools connected, a `Total` column appears; since each tool has different limits, it adds only tokens and shows `—` for the decrease.
+
+In `Trends`, choose `Codex | Claude Code | Antigravity` to the right of the heading and the chart type inside the card. Tools that are not in use are left out of the limits on Home and Usage and out of the tool choice in `Trends` and `History`; with only one tool on, that tool is shown without a choice (tools not chosen during installation start off). To see a tool again, turn it on in `Connections & diagnostics`. Summary numbers sit above each chart, and hovering over a bar or line shows the exact value. If there are no observations or the tool is off, a message is shown instead of an empty chart.
 
 | Chart | Bars | Line | Summary |
 |---|---|---|---|
 | Today's tokens | Tokens per hour (the current hour is darker) | A faint gray area behind the bars = the average for the same hour on days with records in the last 7 days (your usual pattern). Hours without observations are left blank, and it is not drawn with fewer than 3 days of records | Today's total, compared with usual (up to the current hour), busiest hour |
-| Today's limits | None | Remaining limit percentage (0–100%). Vertical dotted lines are resets; a faint dotted line runs from the last observation to now. Choose `5-hour / 7-day` on the chart, separately from the widget's `Main limit` | Remaining limit now, limit used today (percentage points; the first value after a reset is used only as a baseline), number of resets |
+| Today's limits | None | Remaining limit percentage (0–100%). Vertical dotted lines are resets; a faint dotted line runs from the last observation to now (when more than 5 minutes have passed). A legend below the chart tells `Remaining`, `Since last observed` and `Reset` apart. Choose `5-hour / 7-day` on the chart; Codex follows the Codex limit the widget emphasizes | Remaining limit now, limit used today (percentage points; the first value after a reset is used only as a baseline), number of resets |
 | Daily tokens | Tokens per day (today is darker) | 7-day moving average (thin line, when at least 4 of the 7 days have records) | Period total, daily average, busiest day. The period is 7, 14 or 30 days |
 
 The data range differs by tool.
 
 - **Codex**: today's tokens are based on this PC's Codex logs, and hours without observations are shown faintly at the bottom. Daily tokens are the server-provided values for the whole account (including other PCs). Limits are the main limits, excluding the reserve limit.
-- **Claude Code**: both today's and daily tokens are based on this PC's conversation transcripts, counting the tokens of each finished turn at the time it finished. Limits are observed only while you use Claude Code in a terminal, so there may be gaps.
-- **History**: choose `Codex | Claude Code`. Projects are listed on the left and the selected project's conversations on the right. Projects are sorted by newest or name (Codex also supports a custom order), and conversations by most recently completed or by tokens. Sorting applies as soon as you choose it, and a search applies with `Enter` or `Search`. Clicking a conversation opens its task list, and clicking a task row expands details such as tokens, estimated credits and model. Move through the list with `Previous 100` and `Next 100`. Claude Code tasks collect per-turn tokens from the conversation transcript files, including work done while the app was off, within 90 days. To the right of the tool choice are that tool's history source and `Clear history`. With Codex chosen it clears the current account's task history; with Claude Code chosen it clears the Claude Code task history saved on this device (Claude Code's own transcript files are not touched).
-- **Settings**: usage notifications and `Data management` (clearing device observations). Clearing asks for confirmation first. Widget settings moved to `Customize → Widget`.
+- **Claude Code & Antigravity**: both today's and daily tokens are based on this PC's conversation transcripts, counting the tokens of each finished turn at the time it finished. Limits are observed while you use Claude Code in a terminal or Antigravity CLI, so there may be gaps. Antigravity's limit chart uses the Gemini model group limit.
+- **History**: choose `Codex | Claude Code | Antigravity`. Projects are listed on the left and the selected project's conversations on the right. Projects are sorted by newest or name (Codex also supports a custom order), and conversations by most recently completed or by tokens. Sorting applies as soon as you choose it, and a search applies with `Enter` or `Search`. Clicking a conversation opens its task list, and clicking a task row expands details such as tokens, estimated credits and model. Move through the list with `Previous 100` and `Next 100`. Claude Code and Antigravity tasks collect per-turn tokens from conversation transcript files (with Antigravity also reading workspace folders from its summary DB), including work done while the app was off, within 90 days. To the right of the tool choice are that tool's history source and `Clear history`. With Codex chosen it clears the current account's task history; with Claude Code or Antigravity chosen it clears that tool's task history saved on this device (the original transcript and summary DB files are not touched). With Codex chosen, `Clear device observations` sits next to it and clears this PC's Codex observations after a confirmation.
+- **Settings**: usage notifications and daily usage summaries per tool. `Codex daily usage summary` (whole account), `Claude Code daily usage summary (this PC)` and `Antigravity daily usage summary (this PC)` (tokens counted on this PC) appear only for connected tools. When on, after the `Summary time` (default 18:00) a bubble such as `<tool> today's tokens N · N% more/less than the 7-day average` appears once a day, when that tool finishes work and today's tokens have grown. A new tool's switch follows the Codex setting until you change it. Widget settings moved to `Customize → Widget`.
 
 Per-task Codex tokens are calculated from this device's Codex logs by matching the start and completion of the same task and the difference in cumulative values. When a log is split into several files, the boundary with the previous file is verified too. **Partial measurement** means the task's total tokens were confirmed but some items, such as input, output or model, are missing. A confirmed zero is shown as `0` and an unknown value as `—`; unmeasurable records are excluded from usage rankings. Account-wide usage is never divided among tasks.
 
@@ -392,6 +397,7 @@ The last pet and its screen position are restored on the next start. If the save
 - **Ground shadow** (off by default): draws a faint shadow under the pet's feet.
 - **Fade in and out** (on by default): the pet fades gradually when hidden and shown again. With `Reduce motion` on in `App settings`, it appears and disappears instantly.
 - **Show current activity below pet**: the caption below the pet shows the working tools (Codex, Claude Code) with colored dots. It follows the app theme colors.
+- **Appearance** (pets with several looks, `Behavior` tab): with `Automatic`, the pet changes to another look at each `Automatic change interval` in the `Automatic order` while it rests facing forward. Choosing one look keeps it and turns automatic changes off.
 
 The pet's original sprite cell is `192×208px`. A display width of `112px` is the default,
 `192px` the original size, `224px` the standard maximum and `352px` the extended maximum.
@@ -482,12 +488,12 @@ From the top, it shows `Unread notifications` and `Recent activity` grouped by d
 
 ### Connections and diagnostics tools
 
-`Connections & diagnostics` in the settings window shows `Codex` and `Claude Code` side by side in the same layout. For each tool,
+`Connections & diagnostics` in the settings window shows `Codex`, `Claude Code` and `Antigravity` in the same layout. For each tool,
 below a heading with its source-colored dot, come the current connection state, the enable switch and `Connection checks`. A tool that is off shows only its switch.
 The connection state is connected (green), disconnected (gray), needs attention (warning) or settings unreadable (error),
 and buttons such as `Connect hooks` or `Repair connection` appear on the status card only when something needs fixing. Turning a tool on and off is done with its switch.
-For both tools, `Connection checks` starts with `Installation → Managed hooks → Last event received`; it then shows
-hook trust and task log monitoring for Codex, and limits received and rejection/interruption detection for Claude Code.
+For all three tools, `Connection checks` starts with `Installation → Managed hooks → Last event received`; it then shows
+hook trust and task log monitoring for Codex, and limits received and rejection/interruption detection for Claude Code and Antigravity.
 The last error, local history storage and reminders are under `App status` below. Repair review for the tools that are on,
 diagnostic ZIP export and the raw status are in `Advanced tools`. Every change shows what will change first and is applied only
 when you click `Apply changes`.
@@ -510,6 +516,8 @@ status line of your own, the app shows a default two-line status line, and in `S
 their lines and order, color emphasis and the 5-hour reset time. Limits update only from Claude Code running in a terminal;
 for using it from VS Code, see `How to use it in a terminal` in the same place. Support by tool and launch environment is described in
 [Claude Code support](support-claude-code.en.md).
+
+`Fetch Antigravity limits` receives per-model-group limits through the `statusLine` of the Antigravity CLI (`agy`), so they update only while you use the CLI in a terminal. Usage in the Antigravity editor is reflected the next time you use the CLI. `How to use it in a terminal` in the same place explains opening the CLI from VS Code with a shortcut (`Ctrl+Alt+'`) and `agy` commands such as continuing, listing conversations, and choosing the model and effort.
 
 Snooze notifications is in `Customize → Bubbles`. Reminders are only ready to be received and displayed and are not yet connected to an external calendar system.
 
@@ -545,6 +553,10 @@ For installation warnings, see [Installation and launch](#installation-and-launc
 for how data is handled during updates and uninstallation, see [Updates](#updates) and [Uninstalling and data](#uninstalling-and-data).
 When reporting a problem, follow [Security and privacy](../SECURITY.en.md) and include the app and Windows versions and the steps to reproduce.
 
+### Usage history says it is lost when the app closes
+
+If a newer version of the app has already moved the history DB to a newer format, an older version does not open that DB and keeps usage history in memory only. Updating the app to the latest version saves history again. The reason it could not be opened is recorded in the diagnostic log.
+
 ## Limitations
 
 The conversation discovery, candidate analysis, task queue and automatic execution of earlier versions are neither shown nor started in any edition.
@@ -559,6 +571,8 @@ If you update from an earlier version, the settings home becomes the default ins
 `Open Codex` keeps the conversation you were viewing and restores and activates the frontmost Codex window; if there is no window,
 it starts the registered app. It does not create a new conversation or automatically select the most recently active one.
 If it fails, the settings home opens with an error message, and your choice is kept. `Wave only` opens no window.
-`Open Claude Code (VS Code)` restores and activates the frontmost VS Code window where you use Claude Code. Open
-Claude Code panels and terminals are left as they are, and no new conversation is created. If there is no VS Code window, it starts VS Code,
+`Open VS Code` restores and activates the frontmost VS Code window. Open
+panels and terminals are left as they are, and no new conversation is created. If there is no VS Code window, it starts VS Code,
 and VS Code restores your previous workspace. Only the official VS Code release is supported; if it fails, the settings home opens with an error message.
+`Open Claude Code` brings forward or starts the Claude desktop app. It does not create a conversation or go to a particular one, and opens the settings home with an error message if it fails.
+`Open Antigravity` brings forward the registered Antigravity app window or starts it, and opens the settings home with an error message if it fails.

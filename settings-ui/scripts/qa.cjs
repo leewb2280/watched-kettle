@@ -447,12 +447,27 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
     await page.getByRole("tab", { name: "동작·화면", exact: true }).click();
     const doubleClick = page.getByLabel("더블클릭 동작", { exact: true });
     assert.equal(await doubleClick.inputValue(), "settings_home");
-    assert.equal(await doubleClick.locator("option").count(), 4);
+    assert.equal(await doubleClick.locator("option").count(), 6);
     assert.equal(
       await doubleClick.locator('option[value="claude"]').isDisabled(),
       false,
     );
-    for (const value of ["codex", "claude", "wave_only", "settings_home"]) {
+    assert.equal(
+      await doubleClick.locator('option[value="antigravity"]').isDisabled(),
+      false,
+    );
+    assert.equal(
+      await doubleClick.locator('option[value="claude_desktop"]').isDisabled(),
+      false,
+    );
+    for (const value of [
+      "codex",
+      "claude",
+      "claude_desktop",
+      "antigravity",
+      "wave_only",
+      "settings_home",
+    ]) {
       await doubleClick.selectOption(value);
       await until(
         async () =>
@@ -487,8 +502,9 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
       .waitFor();
     metrics.doubleClick = {
       commonHome: true,
-      choices: 4,
-      claudeDisabled: true,
+      choices: 6,
+      claudeEnabled: true,
+      claudeDesktopEnabled: true,
       gestureOpensHome: true,
       hiddenReopen: true,
     };
@@ -752,15 +768,8 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
           )
         ).pet.pet_width === 144,
     );
-    assert.equal(
-      await page
-        .getByText(
-          "원본 스프라이트 셀은 192×208px입니다. 80~224px는 표준 크기, 256~352px는 큰 화면용 확장 크기입니다.",
-          { exact: true },
-        )
-        .count(),
-      1,
-    );
+    // The size label and presets name the ranges; no note repeats them.
+    assert.equal(await page.getByText(/원본 스프라이트 셀은/).count(), 0);
     const petPreview = page.locator(".pet-image");
     await until(
       async () =>
@@ -1437,10 +1446,11 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
         await themeSelect.locator('option[value="custom"]').textContent()
       ).includes("아직 없음"),
     );
-    await page
-      .locator(".bubble-intro-card .field-description")
-      .getByText(/말풍선 꾸미기에서 적용하면/)
-      .waitFor();
+    // The option name says it; the design card above says how to make one.
+    assert.equal(
+      await page.locator(".bubble-intro-card .field-description").count(),
+      0,
+    );
     await bubbleIntro
       .getByRole("button", { name: "펫에서 미리보기", exact: true })
       .click();
@@ -2259,7 +2269,7 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
         /100[\s\S]*다음에 사용할 때 새로 시작/,
       );
       await page
-        .locator(".quota-note", { hasText: "웹·데스크톱 앱에서 쓴 양" })
+        .locator(".quota-note", { hasText: "CLI에서 쓸 때만 갱신돼요" })
         .waitFor();
       await page.screenshot({
         path: path.join(out, "usage-claude-estimated.png"),
@@ -2404,6 +2414,53 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
           },
           [provider, enabled],
         );
+      // Antigravity shares the charts; its notes name its own records, and
+      // the remaining line names its marks in a legend.
+      await switchTool("antigravity", true);
+      await fs.writeFile(
+        connection.control,
+        JSON.stringify({ action: "antigravity_limits" }),
+      );
+      await trendButton("추이 도구", "Antigravity").click();
+      await trendButton("추이 그래프 종류", "오늘 한도").click();
+      await trendButton("한도 기간", "5시간").click();
+      await until(async () =>
+        /^Antigravity 5시간 한도/.test((await trendLabel()) || ""),
+      );
+      await page.getByText(/Gemini 모델 묶음 한도 기준/).waitFor();
+      await page.locator(".trend-legend .swatch-held").waitFor();
+      assert.equal(await page.getByText(/Claude Code를 쓸 때만/).count(), 0);
+      await page.locator(".trend-card").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(out, "usage-trend-antigravity.png"),
+      });
+      await trendButton("추이 그래프 종류", "일별 토큰").click();
+      await page.getByText(/이 PC의 Antigravity 대화 기록 기준/).waitFor();
+      // The Codex line follows the widget's emphasized limit and says so.
+      await trendButton("추이 도구", "Codex").click();
+      await trendButton("추이 그래프 종류", "오늘 한도").click();
+      await page.getByText(/Codex 한도 기준이며, 위젯의/).waitFor();
+      // Today's device activity: one column per tool after a total.
+      await until(
+        async () =>
+          (
+            await page
+              .locator(".activity-summary .activity-tool")
+              .allInnerTexts()
+          ).join("|") === "전체|Codex|Claude Code|Antigravity",
+      );
+      await page.locator(".activity-summary").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(out, "usage-device-activity.png"),
+      });
+      await switchTool("antigravity", false);
+      await until(
+        async () =>
+          !(
+            await page.evaluate(() => window.settings.request("usage.snapshot"))
+          ).antigravity_enabled,
+      );
+      await trendButton("추이 그래프 종류", "오늘 토큰").click();
       // No per-tool switch on the usage page any more.
       assert.equal(
         await page.getByRole("switch", { name: /사용량 사용$/ }).count(),
@@ -2435,10 +2492,14 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
         await page.getByRole("group", { name: "추이 도구" }).count(),
         0,
       );
-      // Codex-only sections go with it.
-      assert.equal(
-        await page.getByRole("heading", { name: "오늘의 기기 활동" }).count(),
-        0,
+      // Device activity keeps the tools still on, without a total.
+      await until(
+        async () =>
+          (
+            await page
+              .locator(".activity-summary .activity-tool")
+              .allInnerTexts()
+          ).join("|") === "Claude Code",
       );
       await page.screenshot({ path: path.join(out, "usage-claude-only.png") });
       await switchTool("codex", true);
@@ -2586,19 +2647,25 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
         .getByRole("dialog", { name: "현재 계정 기록 지우기" })
         .waitFor();
       await page.getByRole("button", { name: "취소", exact: true }).click();
+      // Codex alone also clears its device records from the same row.
+      await page
+        .locator(".provider-row")
+        .getByRole("button", { name: "기기 관측 기록 지우기", exact: true })
+        .click();
+      await page
+        .getByRole("dialog", { name: "기기 관측 기록 지우기" })
+        .waitFor();
+      await page.getByRole("button", { name: "취소", exact: true }).click();
       await usageTab("기록").focus();
       await page.keyboard.press("End");
       assert.equal(
         await usageTab("설정").getAttribute("aria-selected"),
         "true",
       );
-      // Only the device record is cleared here; account history moved to
-      // the history tab.
-      await page.getByRole("button", { name: "지우기", exact: true }).click();
-      await page
-        .getByRole("dialog", { name: "기기 관측 기록 지우기" })
-        .waitFor();
-      await page.getByRole("button", { name: "취소", exact: true }).click();
+      assert.equal(
+        await page.getByRole("heading", { name: "데이터 관리" }).count(),
+        0,
+      );
       await page.screenshot({ path: path.join(out, "usage-settings.png") });
       // Widget settings live on their own page under 꾸미기.
       await page.getByRole("button", { name: "위젯", exact: true }).click();
@@ -2658,7 +2725,7 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
           async () => (await preview.getAttribute("src")) !== opaqueImage,
         );
         await page
-          .getByText("아크릴은 실제 위젯에서만", { exact: false })
+          .getByText("흐림 효과는 실제 위젯에서만", { exact: false })
           .waitFor();
         await until(() => page.getByLabel("배경 농도").isDisabled());
         await page.screenshot({ path: path.join(out, "widget-acrylic.png") });
@@ -2738,12 +2805,12 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
       await page
         .getByRole("heading", { name: "앱 상태", exact: true })
         .waitFor();
-      // Both tools share one layout: heading, state, settings, checks.
+      // Every tool shares one layout: heading, state, settings, checks.
       assert.deepEqual(
         await page
           .locator(".provider-block")
           .evaluateAll((nodes) => nodes.map((node) => node.ariaLabel)),
-        ["Codex", "Claude Code"],
+        ["Codex", "Claude Code", "Antigravity"],
       );
       assert.equal(
         await page
@@ -2947,6 +3014,56 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
         path: path.join(out, "integration-terminal-help.png"),
       });
       await page.keyboard.press("Escape");
+      // Antigravity has its own help with the same layout and agy commands.
+      const applyTool = (provider, enabled) =>
+        page.evaluate(
+          async ([provider, enabled]) => {
+            const { epoch } = await window.settings.request("usage.snapshot");
+            const plan = await window.settings.request("integration.preview", {
+              epoch,
+              operation: enabled ? "enable" : "disable",
+              provider,
+            });
+            await window.settings.request("integration.apply", {
+              epoch,
+              token: plan.token,
+            });
+          },
+          [provider, enabled],
+        );
+      await applyTool("antigravity", true);
+      await page.getByRole("button", { name: "새로고침", exact: true }).click();
+      const antigravityBlock = page.locator(
+        '.provider-block[aria-label="Antigravity"]',
+      );
+      await antigravityBlock
+        .getByRole("button", { name: "터미널에서 쓰는 방법", exact: true })
+        .click();
+      const antigravityHelp = page.getByRole("dialog", {
+        name: "터미널에서 Antigravity 쓰기",
+      });
+      await antigravityHelp.waitFor();
+      assert.match(await antigravityHelp.innerText(), /agy -c/);
+      await page.screenshot({
+        path: path.join(out, "integration-terminal-help-antigravity.png"),
+      });
+      await antigravityHelp
+        .getByText("자주 쓰는 Antigravity CLI 명령")
+        .scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(
+          out,
+          "integration-terminal-help-antigravity-commands.png",
+        ),
+      });
+      await page.keyboard.press("Escape");
+      await applyTool("antigravity", false);
+      await until(
+        async () =>
+          !(
+            await page.evaluate(() => window.settings.request("usage.snapshot"))
+          ).antigravity_enabled,
+      );
       await fs.writeFile(
         connection.control,
         JSON.stringify({ action: "notice" }),

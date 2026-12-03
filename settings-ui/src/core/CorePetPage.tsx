@@ -63,7 +63,7 @@ export function CorePetPage({
 >) {
   return (
     <div className="page">
-      <Heading title={t("message.0591")} subtitle={t("message.1112")} />
+      <Heading title={t("message.0591")} />
       <div className="pet-grid">
         <section className="pet-stage card">
           <div className="stage-top">
@@ -126,10 +126,8 @@ export function CorePetPage({
             <ChevronRight size={14} />
           </button>
           <div className="stage-footer">
+            {/* The badge above already says whether the pet is shown. */}
             <span className="stage-visibility">
-              <span>
-                {snapshot.pet.visible ? t("message.1118") : t("message.1119")}
-              </span>
               <button
                 className="text-button"
                 onClick={() => call("pet.action", { action: "visibility" })}
@@ -164,7 +162,6 @@ export function CorePetPage({
               )}
               change={change}
               hideTitles
-              descriptionTips={{ pet_appearance: t("pet.appearance.help") }}
               fieldExtras={
                 movementScreen && movementScreen !== "current"
                   ? {
@@ -187,7 +184,6 @@ export function CorePetPage({
                   <div className="setting-row recover-row">
                     <div>
                       <h3>{t("message.1123")}</h3>
-                      <p>{t("message.1124")}</p>
                     </div>
                     <button
                       className="button"
@@ -207,7 +203,6 @@ export function CorePetPage({
                 <Plus size={19} />
                 <span>
                   <strong>{t("message.1126")}</strong>
-                  <small>{t("message.1127")}</small>
                 </span>
                 <ChevronRight size={16} />
               </button>
@@ -227,7 +222,6 @@ export function CorePetPage({
                 <LayoutGrid size={19} />
                 <span>
                   <strong>{t("message.1128")}</strong>
-                  <small>{t("message.1129")}</small>
                 </span>
                 <ChevronRight size={16} />
               </button>
@@ -238,7 +232,6 @@ export function CorePetPage({
                 <Palette size={19} />
                 <span>
                   <strong>{t("message.1100")}</strong>
-                  <small>{t("message.1130")}</small>
                 </span>
                 <ChevronRight size={16} />
               </button>
@@ -265,7 +258,6 @@ export function CorePetPage({
                     </span>
                     <span>
                       <strong>{t("message.1133")}</strong>
-                      <small>{t("message.1134")}</small>
                     </span>
                   </span>
                   <span className="animation-current" aria-live="polite">
@@ -348,6 +340,5 @@ function doubleClickControl(value: string, look: Control): Control {
     groupId: look.groupId,
     group: look.group,
     options: doubleClickOptions(),
-    description: t("double_click.description"),
   };
 }

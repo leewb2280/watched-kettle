@@ -129,12 +129,12 @@ en.EditionPageDescription=Choose how you want to use Watched Kettle.
 en.EditionPetOnly=Pet only
 en.EditionPetOnlyNote=Installs the desktop pet and its speech bubbles. Other tools' settings stay untouched.
 en.EditionAssistant=Pet + assistant
-en.EditionAssistantNote=The pet also reports Codex and Claude Code task status, notifications and usage.%nYou choose the tools on the next page.
+en.EditionAssistantNote=The pet also reports Codex, Claude Code and Antigravity task status, notifications and usage.%nYou choose the tools on the next page.
 en.CurrentPetOnly=Currently installed: pet only.
 en.CurrentAssistant=Currently installed: pet + assistant.
 en.CurrentBoth=Both editions were found. Choose the one to keep.
 en.CurrentLegacy=An earlier Codex Desktop Pets installation with the assistant was found.
-en.RemoveAssistantWarning=Switching to pet only removes the Codex and Claude Code hooks this app added. Assistant history is kept.
+en.RemoveAssistantWarning=Switching to pet only removes the Codex, Claude Code and Antigravity hooks this app added. Assistant history is kept.
 en.ToolsPageCaption=Choose Your Tools
 en.ToolsPageDescription=Choose the coding tools the pet should watch.
 en.ToolConnected=In use now.
@@ -149,8 +149,8 @@ en.ReadyNoTools=None
 en.LegacyHookMigrateFailed=Could not move the Codex hook from the previous name to the new program. Repair it on the app's connection page.
 en.RuntimeSwapFailed=The new version could not be put in place. A version that was already installed is kept as it was. Close Watched Kettle and run Setup again.
 en.RuntimeRelaunchFailed=Installation finished, but Watched Kettle could not be started. Open Watched Kettle from the Start menu.
-en.IntegrationsFailed=Some Codex or Claude Code connection settings could not be applied. Check the app's connection and diagnostics page.
-en.HookRemoveFailed=Could not remove the Codex and Claude Code hooks this app added, so the assistant files were kept. Run Setup again, or check each tool's hook settings.
+en.IntegrationsFailed=Some Codex, Claude Code or Antigravity connection settings could not be applied. Check the app's connection and diagnostics page.
+en.HookRemoveFailed=Could not remove the Codex, Claude Code and Antigravity hooks this app added, so the assistant files were kept. Run Setup again, or check each tool's hook settings.
 en.UninstallDataCaption=Uninstall Watched Kettle
 en.UninstallDataTitle=What should happen to your Watched Kettle data?
 en.UninstallKeep=Keep my data (recommended)
@@ -159,7 +159,7 @@ en.UninstallRecords=Delete history only
 en.UninstallRecordsNote=Deletes assistant task history, usage history and logs. Settings and your pets stay.
 en.UninstallAll=Delete everything
 en.UninstallAllNote=Deletes settings, your pets and all history. This cannot be undone.
-en.UninstallInfoHooks=Whatever you choose, the Codex and Claude Code hooks and the startup entry this app added are removed. Each tool's own conversations and settings are not touched.
+en.UninstallInfoHooks=Whatever you choose, the Codex, Claude Code and Antigravity hooks and the startup entry this app added are removed. Each tool's own conversations and settings are not touched.
 en.UninstallInfoStartup=Whatever you choose, the startup entry this app added is removed.
 en.UninstallDataFolder=Data folder: %1
 en.UninstallButton=Uninstall
@@ -167,12 +167,13 @@ en.UninstallAllButton=Delete all and uninstall
 en.UnsafeDataRoot=Uninstall stopped because the user data folder could not be verified safely: %1
 en.HookFileUnreadable=Could not read the Codex hook file: %1
 en.ClaudeSettingsUnreadable=Could not read the Claude Code settings file: %1
+en.AntigravitySettingsUnreadable=Could not read the Antigravity settings file: %1
 en.StartupRemoveFailed=Could not remove the app's startup entry.
 en.AppStillRunning=Watched Kettle did not close on its own. Force it to close and continue?
 en.AppRunningAbort=Watched Kettle is still running. Quit it from the tray menu, then try again.
 en.UpdateEditionMismatch=This update installer only updates an installed Watched Kettle of the same edition. Download the full installer from the release page.
-en.HookRemoveAbort=Uninstall stopped because the Codex and Claude Code hooks this app manages could not be removed.
-en.HookRemainAbort=Uninstall stopped because hooks this app manages are still present in Codex or Claude Code.
+en.HookRemoveAbort=Uninstall stopped because the Codex, Claude Code and Antigravity hooks this app manages could not be removed.
+en.HookRemainAbort=Uninstall stopped because hooks this app manages are still present in Codex, Claude Code or Antigravity.
 en.DataLinkedAbort=Deleting everything stopped because the app data contains a link to another folder: %1
 en.DataInUseAbort=Deleting everything stopped because another program is using the app data. Nothing was deleted. Close that program and try again: %1
 en.DataLeftover=Some app data could not be deleted. You can delete this folder yourself: %1
@@ -187,12 +188,12 @@ ko.EditionPageDescription=Watched Kettle을 어떻게 쓸지 고르세요.
 ko.EditionPetOnly=펫만
 ko.EditionPetOnlyNote=데스크톱 펫과 말풍선만 설치합니다. 다른 도구의 설정은 건드리지 않습니다.
 ko.EditionAssistant=펫 + 비서
-ko.EditionAssistantNote=Codex·Claude Code 작업 상태와 알림, 사용량을 펫이 알려 줍니다.%n다음 화면에서 연결할 도구를 고릅니다.
+ko.EditionAssistantNote=Codex·Claude Code·Antigravity 작업 상태와 알림, 사용량을 펫이 알려 줍니다.%n다음 화면에서 연결할 도구를 고릅니다.
 ko.CurrentPetOnly=지금은 펫만 설치되어 있습니다.
 ko.CurrentAssistant=지금은 펫 + 비서가 설치되어 있습니다.
 ko.CurrentBoth=두 구성이 모두 발견됐습니다. 남길 구성을 고르세요.
 ko.CurrentLegacy=이전 이름(Codex Desktop Pets)의 비서 구성이 설치되어 있습니다.
-ko.RemoveAssistantWarning=펫만으로 바꾸면 이 앱이 추가한 Codex·Claude Code hook을 제거합니다. 비서 기록은 지우지 않습니다.
+ko.RemoveAssistantWarning=펫만으로 바꾸면 이 앱이 추가한 Codex·Claude Code·Antigravity hook을 제거합니다. 비서 기록은 지우지 않습니다.
 ko.ToolsPageCaption=사용할 도구
 ko.ToolsPageDescription=펫이 지켜볼 코딩 도구를 고르세요.
 ko.ToolConnected=지금 사용 중입니다.
@@ -207,8 +208,8 @@ ko.ReadyNoTools=없음
 ko.LegacyHookMigrateFailed=이전 이름의 Codex hook을 새 실행 파일로 옮기지 못했습니다. 앱의 연결 화면에서 hook을 복구해 주세요.
 ko.RuntimeSwapFailed=새 버전을 설치하지 못했습니다. 이미 설치되어 있던 버전은 그대로 두었습니다. Watched Kettle을 닫고 설치 프로그램을 다시 실행해 주세요.
 ko.RuntimeRelaunchFailed=설치는 완료됐지만 Watched Kettle을 시작하지 못했습니다. 시작 메뉴에서 Watched Kettle을 실행해 주세요.
-ko.IntegrationsFailed=Codex·Claude Code 연동 설정 일부를 적용하지 못했습니다. 앱의 연결·진단 화면에서 확인해 주세요.
-ko.HookRemoveFailed=이 앱이 추가한 Codex·Claude Code hook을 제거하지 못해 비서 파일을 남겨 두었습니다. 설치 프로그램을 다시 실행하거나 각 도구의 hook 설정을 확인해 주세요.
+ko.IntegrationsFailed=Codex·Claude Code·Antigravity 연동 설정 일부를 적용하지 못했습니다. 앱의 연결·진단 화면에서 확인해 주세요.
+ko.HookRemoveFailed=이 앱이 추가한 Codex·Claude Code·Antigravity hook을 제거하지 못해 비서 파일을 남겨 두었습니다. 설치 프로그램을 다시 실행하거나 각 도구의 hook 설정을 확인해 주세요.
 ko.UninstallDataCaption=Watched Kettle 제거
 ko.UninstallDataTitle=Watched Kettle 데이터를 어떻게 할까요?
 ko.UninstallKeep=데이터 유지 (권장)
@@ -217,7 +218,7 @@ ko.UninstallRecords=기록만 삭제
 ko.UninstallRecordsNote=비서 작업 기록·사용량 기록·로그를 지웁니다. 설정과 사용자 펫은 남깁니다.
 ko.UninstallAll=모두 삭제
 ko.UninstallAllNote=설정·사용자 펫·기록을 모두 지웁니다. 되돌릴 수 없습니다.
-ko.UninstallInfoHooks=어떤 선택이든 이 앱이 추가한 Codex·Claude Code hook과 자동 시작 등록은 해제합니다. 각 도구의 대화와 설정은 건드리지 않습니다.
+ko.UninstallInfoHooks=어떤 선택이든 이 앱이 추가한 Codex·Claude Code·Antigravity hook과 자동 시작 등록은 해제합니다. 각 도구의 대화와 설정은 건드리지 않습니다.
 ko.UninstallInfoStartup=어떤 선택이든 이 앱의 자동 시작 등록은 해제합니다.
 ko.UninstallDataFolder=데이터 위치: %1
 ko.UninstallButton=제거
@@ -225,12 +226,13 @@ ko.UninstallAllButton=모두 삭제하고 제거
 ko.UnsafeDataRoot=사용자 데이터 경로를 안전하게 확인할 수 없어 제거를 중단했습니다: %1
 ko.HookFileUnreadable=Codex hook 파일을 확인하지 못했습니다: %1
 ko.ClaudeSettingsUnreadable=Claude Code 설정 파일을 확인하지 못했습니다: %1
+ko.AntigravitySettingsUnreadable=Antigravity 설정 파일을 확인하지 못했습니다: %1
 ko.StartupRemoveFailed=앱 자동 시작 등록을 해제하지 못했습니다.
 ko.AppStillRunning=Watched Kettle이 스스로 종료되지 않았습니다. 강제로 종료하고 계속할까요?
 ko.AppRunningAbort=Watched Kettle이 아직 실행 중입니다. 트레이 메뉴에서 종료한 뒤 다시 시도해 주세요.
 ko.UpdateEditionMismatch=이 업데이트 설치기는 같은 구성으로 설치된 Watched Kettle만 업데이트합니다. 배포 페이지에서 전체 설치 파일을 받아 주세요.
-ko.HookRemoveAbort=관리 중인 Codex·Claude Code hook을 해제하지 못해 제거를 중단했습니다.
-ko.HookRemainAbort=관리 중인 Codex·Claude Code hook이 남아 있어 제거를 중단했습니다.
+ko.HookRemoveAbort=관리 중인 Codex·Claude Code·Antigravity hook을 해제하지 못해 제거를 중단했습니다.
+ko.HookRemainAbort=관리 중인 Codex·Claude Code·Antigravity hook이 남아 있어 제거를 중단했습니다.
 ko.DataLinkedAbort=앱 데이터에 연결된 외부 폴더가 있어 전체 삭제를 중단했습니다: %1
 ko.DataInUseAbort=다른 프로그램이 앱 데이터를 사용 중이라 전체 삭제를 중단했습니다. 아무것도 지우지 않았습니다. 그 프로그램을 닫고 다시 시도해 주세요: %1
 ko.DataLeftover=앱 데이터 일부를 지우지 못했습니다. 이 폴더는 직접 지워도 됩니다: %1
@@ -343,12 +345,14 @@ var
   // config folder exists.
   InitialCodex: Boolean;
   InitialClaudeCode: Boolean;
+  InitialAntigravity: Boolean;
   InitialStartup: Boolean;
   // Current choices. The pages update them; silent setup keeps the detected
-  // state unless /EDITION, /CODEX or /CLAUDECODE says otherwise.
+  // state unless /EDITION, /CODEX, /CLAUDECODE or /ANTIGRAVITY says otherwise.
   ChooseAssistant: Boolean;
   ChooseCodex: Boolean;
   ChooseClaudeCode: Boolean;
+  ChooseAntigravity: Boolean;
   StartupTaskShown: Boolean;
   PageRedrawLocked: Boolean;
 
@@ -365,6 +369,8 @@ var
   CodexStateLabel: TNewStaticText;
   ClaudeCodeCheck: TNewCheckBox;
   ClaudeCodeStateLabel: TNewStaticText;
+  AntigravityCheck: TNewCheckBox;
+  AntigravityStateLabel: TNewStaticText;
   ToolsNoteLabel: TNewStaticText;
 
   UninstallDataChoice: Integer;
@@ -967,6 +973,29 @@ begin
     Result := AddBackslash(GetEnv('USERPROFILE')) + '.claude';
 end;
 
+// Antigravity keeps its hooks and its CLI settings under one config root.
+// Read like the app's gemini_config_dir(): trimmed, with a leading ~ expanded.
+function AntigravityHome(): String;
+begin
+  Result := Trim(GetEnv('GEMINI_CONFIG_DIR'));
+  if (Result = '~') or (Copy(Result, 1, 2) = '~\') or (Copy(Result, 1, 2) = '~/') then
+    Result := GetEnv('USERPROFILE') + Copy(Result, 2, Length(Result));
+  if Result = '' then
+    Result := AddBackslash(GetEnv('USERPROFILE')) + '.gemini';
+end;
+
+// Mirrors antigravity_detected(): any of Antigravity's own folders, or a
+// hooks file, means it has run on this PC.
+function AntigravityFound(): Boolean;
+var
+  Root: String;
+begin
+  Root := AddBackslash(AntigravityHome());
+  Result := DirExists(Root + 'antigravity-cli') or DirExists(Root + 'antigravity-ide') or
+    DirExists(Root + 'antigravity') or DirExists(Root + 'brain') or
+    FileExists(Root + 'config\hooks.json');
+end;
+
 function ManagedHookMarkerPresent(const Marker: String): Boolean;
 var
   HookPath: String;
@@ -981,6 +1010,17 @@ begin
   end;
 end;
 
+// A command whose path needs quoting is stored as a PowerShell
+// -EncodedCommand (UTF-16LE in base64), which hides the plain marker. The three
+// strings are the marker's base64 at each byte alignment.
+function HasManagedMarker(const Text: AnsiString): Boolean;
+begin
+  Result := (Pos('watched-kettle-managed-v1', Text) > 0) or
+    (Pos('dwBhAHQAYwBoAGUAZAAtAGsAZQB0AHQAbABlAC0AbQBhAG4AYQBnAGUAZAAtAHYA', Text) > 0) or
+    (Pos('YQB0AGMAaABlAGQALQBrAGUAdAB0AGwAZQAtAG0AYQBuAGEAZwBlAGQALQB2ADEA', Text) > 0) or
+    (Pos('AGEAdABjAGgAZQBkAC0AawBlAHQAdABsAGUALQBtAGEAbgBhAGcAZQBkAC0AdgAx', Text) > 0);
+end;
+
 function ClaudeCodeManagedHookPresent(): Boolean;
 var
   SettingsPath: String;
@@ -991,8 +1031,30 @@ begin
   if FileExists(SettingsPath) then begin
     if not LoadStringFromFile(SettingsPath, SettingsText) then
       RaiseException(FmtMessage(CustomMessage('ClaudeSettingsUnreadable'), [SettingsPath]));
-    Result := Pos('watched-kettle-managed-v1', SettingsText) > 0;
+    Result := HasManagedMarker(SettingsText);
   end;
+end;
+
+function AntigravityFileMarked(const Path: String): Boolean;
+var
+  Text: AnsiString;
+begin
+  Result := False;
+  if FileExists(Path) then begin
+    if not LoadStringFromFile(Path, Text) then
+      RaiseException(FmtMessage(CustomMessage('AntigravitySettingsUnreadable'), [Path]));
+    Result := HasManagedMarker(Text);
+  end;
+end;
+
+// The managed hooks or the managed statusLine; either one needs the helper.
+function AntigravityManagedHookPresent(): Boolean;
+var
+  Root: String;
+begin
+  Root := AddBackslash(AntigravityHome());
+  Result := AntigravityFileMarked(Root + 'config\hooks.json') or
+    AntigravityFileMarked(Root + 'antigravity-cli\settings.json');
 end;
 
 function CodexManagedHookPresent(): Boolean;
@@ -1003,7 +1065,8 @@ end;
 
 function AnyManagedHookPresent(): Boolean;
 begin
-  Result := CodexManagedHookPresent() or ClaudeCodeManagedHookPresent();
+  Result := CodexManagedHookPresent() or ClaudeCodeManagedHookPresent() or
+    AntigravityManagedHookPresent();
 end;
 
 // For wording only: an unreadable file still blocks the uninstall later.
@@ -1072,13 +1135,21 @@ begin
     except
       InitialClaudeCode := False;
     end;
+    try
+      InitialAntigravity := AntigravityManagedHookPresent();
+    except
+      InitialAntigravity := False;
+    end;
     InitialCodex := AppToolSwitch('enabled', InitialCodex);
     InitialClaudeCode := AppToolSwitch('claude_code_enabled', InitialClaudeCode);
+    InitialAntigravity := AppToolSwitch('antigravity_enabled', InitialAntigravity);
   end else begin
     InitialCodex := DirExists(CodexHome());
     // Claude Code is offered when found, but a silent install without
     // /CLAUDECODE=on leaves it off: nobody saw the choice.
     InitialClaudeCode := DirExists(ClaudeCodeHome()) and (not WizardSilent());
+    // Same for Antigravity without /ANTIGRAVITY=on.
+    InitialAntigravity := AntigravityFound() and (not WizardSilent());
   end;
   InitialStartup := OwnStartupValue('{#AppId}') or OwnStartupValue('{#LegacyAppId}');
   StartupTaskShown := False;
@@ -1095,6 +1166,7 @@ begin
 #endif
   ChooseCodex := SwitchParam('CODEX', InitialCodex);
   ChooseClaudeCode := SwitchParam('CLAUDECODE', InitialClaudeCode);
+  ChooseAntigravity := SwitchParam('ANTIGRAVITY', InitialAntigravity);
 end;
 
 // A new assistant applies every tool choice. An upgrade applies the tools that
@@ -1117,7 +1189,8 @@ end;
 function IntegrationArguments(): String;
 begin
   Result := ToolArgument('--codex', ChooseCodex, InitialCodex) +
-    ToolArgument('--claude-code', ChooseClaudeCode, InitialClaudeCode);
+    ToolArgument('--claude-code', ChooseClaudeCode, InitialClaudeCode) +
+    ToolArgument('--antigravity', ChooseAntigravity, InitialAntigravity);
 end;
 
 // ---- Wizard pages ----------------------------------------------------------
@@ -1183,11 +1256,17 @@ begin
     Width, 'Claude Code');
   ClaudeCodeStateLabel := CreateText(ToolsPage.Surface, Indent,
     Below(ClaudeCodeCheck, ScaleY(1)), Width - Indent, '');
+  AntigravityCheck := CreateCheck(ToolsPage.Surface, 0,
+    Below(ClaudeCodeStateLabel, ScaleY(14)), Width, 'Antigravity');
+  AntigravityStateLabel := CreateText(ToolsPage.Surface, Indent,
+    Below(AntigravityCheck, ScaleY(1)), Width - Indent, '');
   ToolsNoteLabel := CreateText(ToolsPage.Surface, 0, 0, Width, '');
   CodexStateLabel.FocusControl := CodexCheck;
   ClaudeCodeStateLabel.FocusControl := ClaudeCodeCheck;
+  AntigravityStateLabel.FocusControl := AntigravityCheck;
   CodexStateLabel.OnClick := @ToolStateClick;
   ClaudeCodeStateLabel.OnClick := @ToolStateClick;
+  AntigravityStateLabel.OnClick := @ToolStateClick;
 end;
 
 procedure InitializeWizard();
@@ -1247,20 +1326,23 @@ procedure ShowToolsPage();
 begin
   CodexCheck.Checked := ChooseCodex;
   ClaudeCodeCheck.Checked := ChooseClaudeCode;
+  AntigravityCheck.Checked := ChooseAntigravity;
   CodexStateLabel.Caption := ToolStateText(InitialCodex);
   ClaudeCodeStateLabel.Caption := ToolStateText(InitialClaudeCode);
+  AntigravityStateLabel.Caption := ToolStateText(InitialAntigravity);
   if HadAssistantRuntime then
     ToolsNoteLabel.Caption := CustomMessage('ToolsUpgradeNote')
   else
     ToolsNoteLabel.Caption := CustomMessage('ToolsNewNote');
   ToolsNoteLabel.AdjustHeight;
-  ToolsNoteLabel.Top := Below(ClaudeCodeStateLabel, ScaleY(22));
+  ToolsNoteLabel.Top := Below(AntigravityStateLabel, ScaleY(22));
 end;
 
 procedure ReadToolChoices();
 begin
   ChooseCodex := CodexCheck.Checked;
   ChooseClaudeCode := ClaudeCodeCheck.Checked;
+  ChooseAntigravity := AntigravityCheck.Checked;
 end;
 
 // Setup focuses the new page's first control before CurPageChanged, and the
@@ -1359,6 +1441,11 @@ begin
     if Result <> '' then
       Result := Result + ', ';
     Result := Result + 'Claude Code';
+  end;
+  if ChooseAntigravity then begin
+    if Result <> '' then
+      Result := Result + ', ';
+    Result := Result + 'Antigravity';
   end;
   if Result = '' then
     Result := CustomMessage('ReadyNoTools');
@@ -1594,15 +1681,17 @@ var
   Helper: String;
   ExitCode: Integer;
 begin
-  if not AnyManagedHookPresent() then
-    Exit;
   Helper := HookCleanupHelper();
   // Switching to pet only keeps the assistant runtime while its hooks remain,
   // so hooks with no helper here belong to another copy, such as a source run.
+  // Check this first: a tool file another program holds open must not stop an
+  // uninstall that could not clean it anyway.
   if Helper = '' then begin
-    Log('Leaving managed hooks that another copy of the app added.');
+    Log('No cleanup helper; leaving any managed hooks to the copy that added them.');
     Exit;
   end;
+  if not AnyManagedHookPresent() then
+    Exit;
   if (not Exec(Helper, '--remove-managed-hook', '', SW_HIDE,
                ewWaitUntilTerminated, ExitCode)) or (ExitCode <> 0) then
     RaiseException(CustomMessage('HookRemoveAbort'));

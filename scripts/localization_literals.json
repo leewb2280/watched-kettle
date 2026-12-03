@@ -73,7 +73,9 @@
     "Watched Kettle": "Product name",
     "Codex": "Product name",
     "Claude Code": "Product name",
+    "Antigravity": "Product name",
     "claude": "Command users type",
+    "agy": "Antigravity CLI command users type",
     "/context": "Claude Code command",
     "/usage": "Claude Code command",
     "/clear": "Claude Code command",
@@ -82,6 +84,13 @@
     "/rename": "Claude Code command",
     "%APPDATA%\\Code\\User\\keybindings.json": "File path users open",
     "Ctrl+Shift+&apos;": "Keyboard shortcut",
+    "Ctrl+Alt+&apos;": "Keyboard shortcut",
+    "agy -c": "Antigravity CLI command",
+    "agy conversations list": "Antigravity CLI command",
+    "agy -r ID": "Antigravity CLI command",
+    "agy models": "Antigravity CLI command",
+    "agy --model": "Antigravity CLI command",
+    "agy --effort": "Antigravity CLI command",
     "ID:": "Technical identifier label kept in every language",
     "MB": "Unit symbol"
   }

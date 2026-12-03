@@ -15,11 +15,13 @@ import { number, Segmented, shortDate } from "./presentation";
 export const TREND_SOURCES: [string, string][] = [
   ["codex", "Codex"],
   ["claude_code", "Claude Code"],
+  ["antigravity", "Antigravity"],
 ];
 
 export const TREND_COLORS: Record<string, string> = {
   codex: "var(--chart-codex)",
   claude_code: "var(--chart-claude-code)",
+  antigravity: "var(--chart-antigravity)",
 };
 
 export const versus = (value: number | null | undefined) =>
@@ -90,20 +92,33 @@ export function Trends({
   const chartDays = usage.controls.find(
     (control: Control) => control.key === "chart_days",
   );
-  // A switched-off tool is left out; with both off the page says so.
+  // A switched-off tool is left out; with all off the page says so.
   const sources = TREND_SOURCES.filter(([key]) =>
-    key === "codex" ? usage.enabled : usage.claude_code_enabled,
+    key === "codex"
+      ? usage.enabled
+      : key === "claude_code"
+        ? usage.claude_code_enabled
+        : usage.antigravity_enabled,
   );
   if (!sources.length) return null;
+  type TrendKey = "codex" | "claude_code" | "antigravity";
   // Start on a tool with data; the choice stays separate from the history tab.
   const source = sources.some(([key]) => key === provider)
     ? provider
-    : (sources.find(
-        ([key]) => trends[key as "codex" | "claude_code"]?.enabled,
-      ) || sources[0])[0];
-  const name = source === "codex" ? "Codex" : "Claude Code";
+    : (sources.find(([key]) => trends[key as TrendKey]?.enabled) ||
+        sources[0])[0];
+  const name =
+    source === "codex"
+      ? "Codex"
+      : source === "claude_code"
+        ? "Claude Code"
+        : "Antigravity";
   const color = TREND_COLORS[source];
-  const data = trends[source as "codex" | "claude_code"];
+  // The Codex limit line follows the widget's emphasized limit; name it.
+  const codexLimit =
+    usage.limits.find((limit) => limit.key === usage.data.selected_quota_key)
+      ?.name || "Codex";
+  const data = trends[source as TrendKey];
   const nowHour = Number(trends.now_hour ?? new Date().getHours());
   let stats: [string, string][] = [];
   const notes: string[] = [];
@@ -111,8 +126,8 @@ export function Trends({
   if (!data.enabled) {
     body = (
       <Empty>
-        {source === "claude_code" && usage.claude_code_enabled
-          ? t("message.0912")
+        {source !== "codex"
+          ? t("trend.not_read", { tool: name })
           : t("message.0913", { value0: name })}
       </Empty>
     );
@@ -166,12 +181,16 @@ export function Trends({
           ]}
         />
       );
+      // What is counted; the legend already names the usual-day shape.
       notes.push(
-        (average
-          ? t("message.0924", { value0: hours.average_days })
-          : t("message.0925", { value0: hours.average_days })) +
-          (source === "codex" ? t("message.0926") : t("message.0927")),
+        source === "codex"
+          ? t("message.0926")
+          : source === "claude_code"
+            ? t("message.0927")
+            : t("trend.antigravity_tokens_note"),
       );
+      if (!average)
+        notes.push(t("message.0925", { value0: hours.average_days }));
     }
   } else if (chart === "quota") {
     const series: QuotaTrend | undefined = data.quota?.[span];
@@ -214,8 +233,15 @@ export function Trends({
         />
       );
     }
-    notes.push(t("message.0935"));
-    notes.push(source === "codex" ? t("message.0936") : t("message.0937"));
+    notes.push(
+      source === "codex"
+        ? t("trend.codex_quota_note", { limit: codexLimit })
+        : source === "claude_code"
+          ? t("message.0937")
+          : series?.group
+            ? t("trend.antigravity_group_quota_note", { group: series.group })
+            : t("trend.antigravity_quota_note"),
+    );
   } else {
     const daily: DailyTrend = data.daily;
     const days: DailyPoint[] = daily.days || [];
@@ -260,8 +286,11 @@ export function Trends({
       );
     }
     notes.push(
-      (source === "codex" ? t("message.0947") : t("message.0948")) +
-        t("message.0949"),
+      source === "codex"
+        ? t("message.0947")
+        : source === "claude_code"
+          ? t("message.0948")
+          : t("trend.antigravity_daily_note"),
     );
   }
   return (

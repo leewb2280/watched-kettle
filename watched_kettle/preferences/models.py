@@ -36,6 +36,7 @@ USAGE_WIDGET_CONFIG_VERSION = 2
 USAGE_WIDGET_SHAPES = ("rings", "bars", "chips")
 DEFAULT_USAGE_WIDGET_SHAPE = "rings"
 USAGE_WIDGET_EMPHASES = ("auto", "five_hour", "seven_day")
+USAGE_WIDGET_PROVIDERS = ("codex", "claude_code", "antigravity")
 # How a limit's reset is worded: time left, or the local clock time.
 USAGE_WIDGET_RESET_DISPLAYS = ("remaining", "clock")
 USAGE_WIDGET_THEME_MODES = ("app", "custom")
@@ -50,10 +51,67 @@ USAGE_WIDGET_EMPHASIS_LIMIT_KEYS = {
 }
 
 
+# Local hour from which the daily usage summary may appear.
+DEFAULT_SUMMARY_HOUR = 18
+
+
+def normalize_summary_hour(value, fallback=DEFAULT_SUMMARY_HOUR):
+    try:
+        hour = int(value)
+    except TypeError, ValueError:
+        return fallback
+    return hour if 0 <= hour <= 23 else fallback
+
+
 def normalize_usage_widget_choice(value, choices):
     """Return a known choice, falling back to the first (default) one."""
     value = str(value or "").strip().casefold()
     return value if value in choices else choices[0]
+
+
+def normalize_usage_widget_provider_emphasis(value, fallback="auto"):
+    """Normalize one provider's emphasis to a preset or a ``limit_id|slot`` key."""
+    text = str(value or "").strip()
+    lowered = text.casefold()
+    if lowered in USAGE_WIDGET_EMPHASES:
+        return lowered
+    if "|" in text:
+        limit_id, slot = text.rsplit("|", 1)
+        limit_id = limit_id.strip()
+        slot = slot.strip().casefold()
+        if limit_id and slot in {"primary", "secondary"}:
+            return f"{limit_id}|{slot}"
+    fallback_text = str(fallback or "auto").strip().casefold()
+    return fallback_text if fallback_text in USAGE_WIDGET_EMPHASES else "auto"
+
+
+def normalize_usage_widget_auto_excluded(value):
+    """Return unique ``limit_id|slot`` keys excluded from a provider's auto pool."""
+    if value in (None, ""):
+        return ()
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except TypeError, ValueError, json.JSONDecodeError:
+            return ()
+    if not isinstance(value, (list, tuple, set)):
+        return ()
+    cleaned = []
+    seen = set()
+    for item in value:
+        text = str(item or "").strip()
+        if "|" not in text:
+            continue
+        limit_id, slot = text.rsplit("|", 1)
+        limit_id = limit_id.strip()
+        slot = slot.strip().casefold()
+        if not limit_id or slot not in {"primary", "secondary"}:
+            continue
+        key = f"{limit_id}|{slot}"
+        if key not in seen:
+            seen.add(key)
+            cleaned.append(key)
+    return tuple(cleaned)
 
 
 def normalize_usage_widget_color(value):

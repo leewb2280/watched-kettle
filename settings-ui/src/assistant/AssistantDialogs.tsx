@@ -2,7 +2,7 @@ import { t } from "../../localization.cjs";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { Confirm, Empty, Modal } from "../components";
 import { errorText } from "../errors";
-import { TerminalHelp } from "./Connections";
+import { AntigravityTerminalHelp, TerminalHelp } from "./Connections";
 import {
   Details,
   PAGE_SIZE,
@@ -176,7 +176,12 @@ export function AssistantDialogs({
           />
         </Modal>
       )}
-      {terminalHelp && <TerminalHelp close={() => setTerminalHelp(false)} />}
+      {terminalHelp === "claude_code" && (
+        <TerminalHelp close={() => setTerminalHelp("")} />
+      )}
+      {terminalHelp === "antigravity" && (
+        <AntigravityTerminalHelp close={() => setTerminalHelp("")} />
+      )}
       {notice && (
         <Modal title={t("message.0647")} close={() => setNotice(null)}>
           <p className="notice-text">{notice.message}</p>

@@ -129,10 +129,6 @@
     "sourceRevision": 1,
     "value": "Uncategorized"
   },
-  "message.0028": {
-    "sourceRevision": 1,
-    "value": "Original sprite cells are 192×208px. Sizes from 80–224px are standard; 256–352px are extended sizes for larger displays."
-  },
   "message.0029": {
     "sourceRevision": 1,
     "value": "Codex was not detected · Pet features are still available"
@@ -1488,17 +1484,13 @@
     "sourceRevision": 1,
     "value": "Checking current account"
   },
-  "message.0367": {
-    "sourceRevision": 1,
-    "value": "Today's account agent token activity: {value0}"
-  },
   "message.0368": {
     "sourceRevision": 1,
     "value": " · {value0}% {value1} than the 7-day average"
   },
   "message.0369": {
-    "sourceRevision": 1,
-    "value": "Codex remaining: {value0}"
+    "sourceRevision": 2,
+    "value": "{value0}: {value1}% left"
   },
   "message.0370": {
     "sourceRevision": 1,
@@ -1921,8 +1913,8 @@
     "value": "The change plan expired. Review it again."
   },
   "message.0482": {
-    "sourceRevision": 1,
-    "value": "Quiet usage summary"
+    "sourceRevision": 3,
+    "value": "Codex daily usage summary"
   },
   "message.0483": {
     "sourceRevision": 1,
@@ -1972,14 +1964,6 @@
     "sourceRevision": 1,
     "value": "Widget"
   },
-  "message.0495": {
-    "sourceRevision": 1,
-    "value": "Applies to both Codex and Claude Code."
-  },
-  "message.0496": {
-    "sourceRevision": 1,
-    "value": "Shows hourly tokens."
-  },
   "message.0497": {
     "sourceRevision": 1,
     "value": "Widget appearance"
@@ -1993,8 +1977,8 @@
     "value": "Changes were not applied because the tool is off."
   },
   "message.0500": {
-    "sourceRevision": 1,
-    "value": "Acrylic blurs the desktop behind the widget and follows the app theme. It uses a solid background when Windows transparency is off or high contrast is enabled. Solid mode uses background opacity to control transparency."
+    "sourceRevision": 2,
+    "value": "With Windows transparency effects off or high contrast on, it is drawn as solid."
   },
   "message.0501": {
     "sourceRevision": 1,
@@ -2180,10 +2164,6 @@
     "sourceRevision": 1,
     "value": "Could not access the pet files. Check disk space and folder permissions, then try again."
   },
-  "message.0548": {
-    "sourceRevision": 1,
-    "value": "Apply changes in the bubble editor to create your own design."
-  },
   "message.0549": {
     "sourceRevision": 1,
     "value": "Failure / interruption"
@@ -2215,10 +2195,6 @@
   "message.0556": {
     "sourceRevision": 1,
     "value": "Extended maximum"
-  },
-  "message.0557": {
-    "sourceRevision": 1,
-    "value": " Using the pet's default design for now."
   },
   "message.0558": {
     "sourceRevision": 1,
@@ -2444,10 +2420,6 @@
     "sourceRevision": 1,
     "value": "If a save error appears, check again. Usage and activity information depends on the installed edition and connection status."
   },
-  "message.0614": {
-    "sourceRevision": 2,
-    "value": "View notifications that need attention and task events from this app session."
-  },
   "message.0615": {
     "sourceRevision": 2,
     "value": "Loading notifications."
@@ -2640,10 +2612,6 @@
     "sourceRevision": 1,
     "value": "No tools are enabled. Enable Codex or Claude Code in Connections & diagnostics."
   },
-  "message.0666": {
-    "sourceRevision": 1,
-    "value": "Check connections that provide Codex and Claude Code task status."
-  },
   "message.0667": {
     "sourceRevision": 1,
     "value": "Refresh"
@@ -2672,10 +2640,6 @@
     "sourceRevision": 1,
     "value": "Export diagnostics"
   },
-  "message.0677": {
-    "sourceRevision": 1,
-    "value": "A ZIP file you can attach when reporting a problem."
-  },
   "message.0678": {
     "sourceRevision": 1,
     "value": "Diagnostics ZIP saved."
@@ -2683,10 +2647,6 @@
   "message.0679": {
     "sourceRevision": 1,
     "value": "View raw status"
-  },
-  "message.0680": {
-    "sourceRevision": 1,
-    "value": "Check remaining limits and tasks observed on this device."
   },
   "message.0681": {
     "sourceRevision": 1,
@@ -2720,29 +2680,21 @@
     "sourceRevision": 1,
     "value": " lets you enable Codex or Claude Code."
   },
-  "message.0689": {
-    "sourceRevision": 1,
-    "value": "Check {value0}"
-  },
   "message.0690": {
     "sourceRevision": 1,
     "value": "Today's device activity"
   },
   "message.0691": {
-    "sourceRevision": 1,
-    "value": "No Codex tasks have been observed on this device today. Tokens and limit decreases will appear here as you work."
+    "sourceRevision": 2,
+    "value": "No tasks have been observed on this device today. Tokens and limit decreases for each tool will appear here as you work."
   },
   "message.0692": {
     "sourceRevision": 1,
-    "value": "Observed tokens"
-  },
-  "message.0693": {
-    "sourceRevision": 1,
-    "value": "Uncategorized tokens"
+    "value": "Tokens"
   },
   "message.0694": {
     "sourceRevision": 1,
-    "value": "Observed limit decrease"
+    "value": "Limit decrease"
   },
   "message.0695": {
     "sourceRevision": 1,
@@ -2824,18 +2776,6 @@
     "sourceRevision": 1,
     "value": "Select a project to view conversations."
   },
-  "message.0720": {
-    "sourceRevision": 1,
-    "value": "Data management"
-  },
-  "message.0721": {
-    "sourceRevision": 1,
-    "value": "Codex device observations"
-  },
-  "message.0722": {
-    "sourceRevision": 1,
-    "value": "Token and limit changes observed in this Windows user's Codex logs."
-  },
   "message.0723": {
     "sourceRevision": 1,
     "value": "Clear device observations"
@@ -2851,10 +2791,6 @@
   "message.0728": {
     "sourceRevision": 1,
     "value": "Clears usage history for the current account. This cannot be undone."
-  },
-  "message.0729": {
-    "sourceRevision": 1,
-    "value": "Customize the layout, content, color, and size of the usage widget beside your pet."
   },
   "message.0730": {
     "sourceRevision": 1,
@@ -3031,10 +2967,6 @@
   "message.0773": {
     "sourceRevision": 1,
     "value": "Claude Code hooks are not connected"
-  },
-  "message.0774": {
-    "sourceRevision": 1,
-    "value": "Connect hooks to show Claude Code activity from the CLI and VS Code on your pet."
   },
   "message.0775": {
     "sourceRevision": 1,
@@ -3216,18 +3148,6 @@
     "sourceRevision": 1,
     "value": "{name} enabled"
   },
-  "message.0825": {
-    "sourceRevision": 1,
-    "value": "Disabling removes this app's hooks, stops reading {value0} files, and hides it from Home, Usage, History, the tray, and the widget. Saved history is kept."
-  },
-  "message.0826": {
-    "sourceRevision": 1,
-    "value": "Enabling adds only this app's hooks to {value0} user settings and shows task status and usage."
-  },
-  "message.0827": {
-    "sourceRevision": 1,
-    "value": "You can review the changes before applying them."
-  },
   "message.0828": {
     "sourceRevision": 1,
     "value": "Enable {value0}"
@@ -3247,18 +3167,6 @@
   "message.0834": {
     "sourceRevision": 1,
     "value": "Updates only in terminal modes (CLI and VS Code terminal), not in the VS Code graphical panel."
-  },
-  "message.0835": {
-    "sourceRevision": 1,
-    "value": "Your existing status line is preserved. If none exists, a short limits summary is shown."
-  },
-  "message.0836": {
-    "sourceRevision": 1,
-    "value": "Claude Code sends values only while in use. After 15 minutes without new data, the widget grays out and shows its age. Codex is checked every 5 minutes to keep its data fresh."
-  },
-  "message.0837": {
-    "sourceRevision": 1,
-    "value": "Collect 5-hour and 7-day limits through the Claude Code status line. ("
   },
   "message.0838": {
     "sourceRevision": 1,
@@ -3471,10 +3379,6 @@
     "sourceRevision": 1,
     "value": "Hours to display"
   },
-  "message.0893": {
-    "sourceRevision": 1,
-    "value": "The hours of the day shown in today's activity chart."
-  },
   "message.0894": {
     "sourceRevision": 1,
     "value": "Widget start hour"
@@ -3516,8 +3420,8 @@
     "value": " · Stale value"
   },
   "message.0906": {
-    "sourceRevision": 1,
-    "value": "Claude Code limits update only while using Claude Code in a terminal. Inactivity and usage in web or desktop apps are not reflected. After the reset time, remaining usage is estimated at 100% until you use it again."
+    "sourceRevision": 3,
+    "value": "Updates only while you use the CLI."
   },
   "message.0907": {
     "sourceRevision": 1,
@@ -3538,10 +3442,6 @@
   "message.0911": {
     "sourceRevision": 1,
     "value": "{value0}% {value1} than usual"
-  },
-  "message.0912": {
-    "sourceRevision": 1,
-    "value": "Claude Code history has not been read yet."
   },
   "message.0913": {
     "sourceRevision": 1,
@@ -3587,18 +3487,11 @@
     "sourceRevision": 1,
     "value": "Usual {value0}"
   },
-  "message.0924": {
-    "sourceRevision": 2,
-    "value": {
-      "one": "The gray area is the same-hour average across {value0} recorded day in the past week. Comparison is up to the current hour. ",
-      "other": "The gray area is the same-hour average across {value0} recorded days in the past week. Comparison is up to the current hour. "
-    }
-  },
   "message.0925": {
     "sourceRevision": 2,
     "value": {
-      "one": "Only {value0} day is available for the average. A usual pattern appears after 3 days. ",
-      "other": "Only {value0} days are available for the average. A usual pattern appears after 3 days. "
+      "one": "Only {value0} day is available for the average. A usual pattern appears after 3 days.",
+      "other": "Only {value0} days are available for the average. A usual pattern appears after 3 days."
     }
   },
   "message.0926": {
@@ -3631,14 +3524,6 @@
   "message.0934": {
     "sourceRevision": 1,
     "value": "Today's remaining percentage for {value0} {value1}. Now {value2}, decreased by {value3} today."
-  },
-  "message.0935": {
-    "sourceRevision": 1,
-    "value": "Vertical dotted lines mark resets. The faint line extends from the last observation to now."
-  },
-  "message.0936": {
-    "sourceRevision": 1,
-    "value": "Remaining percentage of the primary Codex limit. This selection is separate from the widget's main limit."
   },
   "message.0937": {
     "sourceRevision": 1,
@@ -3688,15 +3573,11 @@
   },
   "message.0947": {
     "sourceRevision": 1,
-    "value": "Daily tokens for the entire account, including other PCs, provided by the server. "
+    "value": "Daily tokens for the entire account, including other PCs, provided by the server."
   },
   "message.0948": {
     "sourceRevision": 1,
-    "value": "Based on Claude Code transcripts on this PC. Usage on other PCs is not included. "
-  },
-  "message.0949": {
-    "sourceRevision": 1,
-    "value": "The line shows a 7-day moving average when at least 4 of 7 days have data."
+    "value": "Based on Claude Code transcripts on this PC. Usage on other PCs is not included."
   },
   "message.0950": {
     "sourceRevision": 1,
@@ -3727,8 +3608,8 @@
     "value": "Limit window"
   },
   "usage.widget_color_description": {
-    "sourceRevision": 1,
-    "value": "Available when Background material is Solid and Color is Custom background color. In the color window, move up or down in the square for brightness, and left or right for intensity."
+    "sourceRevision": 2,
+    "value": "Available when the background material is solid and the color is set to a custom background color."
   },
   "usage.recent_span": {
     "sourceRevision": 1,
@@ -3774,13 +3655,9 @@
     "sourceRevision": 1,
     "value": "No limits received yet. Showing sample values."
   },
-  "message.0968": {
-    "sourceRevision": 1,
-    "value": "Rendered the same way as the widget beside your pet. Setting changes appear immediately."
-  },
   "message.0969": {
-    "sourceRevision": 1,
-    "value": " Acrylic blurs the desktop only in the live widget. The preview shows its color over a dark background."
+    "sourceRevision": 2,
+    "value": "The blur only shows on the real widget."
   },
   "message.0970": {
     "sourceRevision": 1,
@@ -4150,10 +4027,6 @@
     "sourceRevision": 1,
     "value": "Background image"
   },
-  "message.1076": {
-    "sourceRevision": 1,
-    "value": "Configure startup, appearance, and updates."
-  },
   "message.1077": {
     "sourceRevision": 1,
     "value": "Startup"
@@ -4162,13 +4035,9 @@
     "sourceRevision": 1,
     "value": "Start with Windows"
   },
-  "message.1079": {
-    "sourceRevision": 1,
-    "value": "Registered to the current executable."
-  },
   "message.1080": {
-    "sourceRevision": 1,
-    "value": "Changing this setting registers the current app path."
+    "sourceRevision": 2,
+    "value": "It is registered to the app in another folder. Turn it off and on to use this one."
   },
   "message.1081": {
     "sourceRevision": 1,
@@ -4211,8 +4080,8 @@
     "value": "Reduce motion"
   },
   "message.1091": {
-    "sourceRevision": 1,
-    "value": "Material and opacity apply to the title bar and sidebar. The content remains opaque. High contrast or disabled transparency uses solid colors. System reduced-motion settings are also respected."
+    "sourceRevision": 2,
+    "value": "Background material and opacity apply only to the top bar and sidebar. With high contrast or transparency effects off, they are drawn as solid."
   },
   "message.1092": {
     "sourceRevision": 1,
@@ -4223,12 +4092,8 @@
     "value": "Check for updates automatically"
   },
   "message.1094": {
-    "sourceRevision": 2,
-    "value": "Checks for a new version once a day. With automatic installs off, your pet only tells you about new versions."
-  },
-  "message.1095": {
-    "sourceRevision": 1,
-    "value": "Configure bubble designs, display options, and timing."
+    "sourceRevision": 3,
+    "value": "Checks for a new version once a day."
   },
   "message.1096": {
     "sourceRevision": 1,
@@ -4258,37 +4123,21 @@
     "sourceRevision": 1,
     "value": "Bubble notifications are off"
   },
-  "message.1103": {
-    "sourceRevision": 1,
-    "value": "Enable notifications to choose a snooze duration."
-  },
   "message.1104": {
     "sourceRevision": 1,
     "value": "Notifications snoozed"
   },
-  "message.1107": {
-    "sourceRevision": 1,
-    "value": "Quiet when you need it"
-  },
   "message.1108": {
-    "sourceRevision": 1,
-    "value": "Hides all bubbles for the selected duration. General notifications and reminders received during snooze are not replayed. Tasks still in progress reappear afterward."
+    "sourceRevision": 2,
+    "value": "Hides all bubbles for the selected duration."
   },
   "message.1109": {
     "sourceRevision": 1,
     "value": "Resume now"
   },
-  "message.1110": {
-    "sourceRevision": 1,
-    "value": "Pet-only mode provides designs and previews. It does not generate assistant notifications."
-  },
   "message.1111": {
     "sourceRevision": 1,
     "value": "Choose pet"
-  },
-  "message.1112": {
-    "sourceRevision": 1,
-    "value": "Choose a pet and configure its size and behavior."
   },
   "message.1113": {
     "sourceRevision": 1,
@@ -4310,14 +4159,6 @@
     "sourceRevision": 1,
     "value": "Choose another pet"
   },
-  "message.1118": {
-    "sourceRevision": 1,
-    "value": "Visible on screen"
-  },
-  "message.1119": {
-    "sourceRevision": 1,
-    "value": "Hidden"
-  },
   "message.1120": {
     "sourceRevision": 1,
     "value": "Show pet again"
@@ -4334,10 +4175,6 @@
     "sourceRevision": 1,
     "value": "Can't find your pet?"
   },
-  "message.1124": {
-    "sourceRevision": 1,
-    "value": "Bring it back if it is off-screen or hard to find."
-  },
   "message.1125": {
     "sourceRevision": 1,
     "value": "Bring to screen center"
@@ -4346,21 +4183,9 @@
     "sourceRevision": 1,
     "value": "Import pet"
   },
-  "message.1127": {
-    "sourceRevision": 1,
-    "value": "Add a downloaded pet sprite."
-  },
   "message.1128": {
     "sourceRevision": 1,
     "value": "Manage pets"
-  },
-  "message.1129": {
-    "sourceRevision": 1,
-    "value": "Add pets and manage visibility, order, and trash."
-  },
-  "message.1130": {
-    "sourceRevision": 1,
-    "value": "Change colors, shapes, and decorations."
   },
   "message.1131": {
     "sourceRevision": 1,
@@ -4374,10 +4199,6 @@
     "sourceRevision": 1,
     "value": "Preview animation"
   },
-  "message.1134": {
-    "sourceRevision": 1,
-    "value": "Preview directly on the on-screen pet."
-  },
   "message.1135": {
     "sourceRevision": 1,
     "value": "Current animation: "
@@ -4387,8 +4208,8 @@
     "value": "Walking test"
   },
   "message.1137": {
-    "sourceRevision": 1,
-    "value": "Walk briefly on the selected movement display. Runs once even when auto movement is off."
+    "sourceRevision": 2,
+    "value": "Walks once even when auto movement is off."
   },
   "message.1138": {
     "sourceRevision": 1,
@@ -4933,8 +4754,8 @@
     "value": "Codex is waiting for a set amount of time."
   },
   "message.1290": {
-    "sourceRevision": 1,
-    "value": "Codex usage limit reached"
+    "sourceRevision": 2,
+    "value": "{value0} usage limit reached"
   },
   "widget.empty": {
     "sourceRevision": 1,
@@ -5153,6 +4974,41 @@
       "other": "{count} usage reset credits"
     }
   },
+  "usage.updated_at": {
+    "sourceRevision": 1,
+    "value": "Updated {time}"
+  },
+  "usage.reset_credits_title": {
+    "sourceRevision": 1,
+    "value": "Usage reset credits"
+  },
+  "usage.reset_credit_expires": {
+    "sourceRevision": 1,
+    "value": {
+      "one": "Until {date} · {days} day left",
+      "other": "Until {date} · {days} days left"
+    }
+  },
+  "usage.reset_credit_no_expiry": {
+    "sourceRevision": 1,
+    "value": "No expiry"
+  },
+  "usage.reset_credit_granted": {
+    "sourceRevision": 1,
+    "value": "Granted {date}"
+  },
+  "usage.reset_credit_pending": {
+    "sourceRevision": 1,
+    "value": "Details appear after the next limit refresh."
+  },
+  "usage.reset_credit_redeeming": {
+    "sourceRevision": 1,
+    "value": "Redeeming"
+  },
+  "usage.reset_credit_redeemed": {
+    "sourceRevision": 1,
+    "value": "Redeemed"
+  },
   "usage.projects": {
     "value": "Projects · {count}",
     "sourceRevision": 1
@@ -5283,10 +5139,6 @@
     "value": "Repair {name} connection",
     "sourceRevision": 1
   },
-  "connection.repair_note": {
-    "value": "Repairs this app's hooks. To turn it off, use the {name} switch above.",
-    "sourceRevision": 1
-  },
   "usage.quota_missing": {
     "value": "No {window} limit values have been observed today.",
     "sourceRevision": 1
@@ -5347,6 +5199,10 @@
     "sourceRevision": 1,
     "value": " · Resets {date} {time}"
   },
+  "usage.notice_reset_days": {
+    "sourceRevision": 1,
+    "value": " · Resets in {value0}d {value1}h"
+  },
   "time.clock_am": {
     "sourceRevision": 1,
     "value": "{hour}:{minute} AM"
@@ -5400,8 +5256,8 @@
     "value": "Reset time"
   },
   "widget.reset_display_description": {
-    "sourceRevision": 1,
-    "value": "Shows the time left until a limit resets, or the time it resets. Limit alerts use the same style."
+    "sourceRevision": 2,
+    "value": "Limit notifications use the same format."
   },
   "widget.sample_age": {
     "sourceRevision": 1,
@@ -5443,14 +5299,6 @@
     "sourceRevision": 1,
     "value": "Wait for the current operation to finish before restarting the app."
   },
-  "home.subtitle": {
-    "sourceRevision": 1,
-    "value": "Customize your pet and check frequently used settings."
-  },
-  "home.subtitle_assistant": {
-    "sourceRevision": 1,
-    "value": "See your pet, notifications, ongoing conversations, usage, and connections at a glance."
-  },
   "home.my_pet": {
     "sourceRevision": 1,
     "value": "My pet"
@@ -5471,10 +5319,6 @@
     "sourceRevision": 1,
     "value": "Double-click action"
   },
-  "double_click.description": {
-    "sourceRevision": 1,
-    "value": "Choose what happens along with the wave."
-  },
   "double_click.settings_home": {
     "sourceRevision": 1,
     "value": "Settings home"
@@ -5484,8 +5328,8 @@
     "value": "Open Codex"
   },
   "double_click.claude": {
-    "sourceRevision": 1,
-    "value": "Open Claude Code (VS Code)"
+    "sourceRevision": 2,
+    "value": "Open VS Code"
   },
   "double_click.wave_only": {
     "sourceRevision": 1,
@@ -5524,12 +5368,12 @@
     "value": "Lock widget"
   },
   "click_through.pet_description": {
-    "sourceRevision": 1,
-    "value": "Clicks pass through the pet to the window behind it. Unlock it from the tray menu or with the shortcut."
+    "sourceRevision": 2,
+    "value": "Clicks pass through the pet to the window behind it."
   },
   "click_through.widget_description": {
-    "sourceRevision": 1,
-    "value": "Clicks pass through the widget to the window behind it. Unlock it from the tray menu, the pet menu, or with the shortcut."
+    "sourceRevision": 2,
+    "value": "Clicks pass through the widget to the window behind it."
   },
   "click_through.hotkey": {
     "sourceRevision": 1,
@@ -5539,17 +5383,9 @@
     "sourceRevision": 1,
     "value": "Widget lock shortcut"
   },
-  "click_through.hotkey_description": {
-    "sourceRevision": 1,
-    "value": "Press it in any app to lock or unlock. It must include Ctrl or Alt."
-  },
   "click_through.bubbles": {
     "sourceRevision": 1,
     "value": "Let clicks pass through bubbles with buttons too"
-  },
-  "click_through.bubbles_description": {
-    "sourceRevision": 1,
-    "value": "While the pet is locked, bubbles with buttons can't be clicked either."
   },
   "click_through.locked_notice": {
     "sourceRevision": 1,
@@ -5595,10 +5431,6 @@
     "sourceRevision": 1,
     "value": "About"
   },
-  "about.subtitle": {
-    "sourceRevision": 1,
-    "value": "Check the version, what's new, the repository and licenses."
-  },
   "about.app_section": {
     "sourceRevision": 1,
     "value": "App"
@@ -5608,8 +5440,8 @@
     "value": "© 2026 leewb2280 · MIT License"
   },
   "about.unofficial": {
-    "sourceRevision": 1,
-    "value": "This is an unofficial project. It is not made or endorsed by OpenAI or Anthropic and is not affiliated with either company."
+    "sourceRevision": 2,
+    "value": "This is an unofficial project. It is not made or endorsed by, or affiliated with, OpenAI, Anthropic, or Google."
   },
   "about.whats_new": {
     "sourceRevision": 1,
@@ -5818,10 +5650,6 @@
     "sourceRevision": 1,
     "value": "Connected through another Watched Kettle copy"
   },
-  "integration.other_copy_body": {
-    "sourceRevision": 1,
-    "value": "The installed app and source runs share one event folder, so task status still reaches this app. If you will remove or move that copy, switch the hooks to this one."
-  },
   "integration.other_copy_action": {
     "sourceRevision": 1,
     "value": "Switch to this copy"
@@ -5847,8 +5675,8 @@
     "value": "Install updates automatically"
   },
   "update.auto_install_description": {
-    "sourceRevision": 1,
-    "value": "When a new version is found, downloads the changed files and applies them the next time the app starts. If the full installer is needed, it only tells you."
+    "sourceRevision": 2,
+    "value": "Downloads it and applies it the next time the app starts. When off, you are only told about new versions."
   },
   "app.performance": {
     "sourceRevision": 1,
@@ -5859,8 +5687,8 @@
     "value": "Settings window hardware acceleration"
   },
   "app.settings_gpu_description": {
-    "sourceRevision": 1,
-    "value": "Turning it off saves about 120 MB while the settings window is open, but transitions and blur effects may be less smooth. Takes effect when you close and reopen the settings window."
+    "sourceRevision": 2,
+    "value": "Turning it off saves about 120 MB of memory, but transitions may be less smooth. Applies when the settings window reopens."
   },
   "pet.appearance.title": {
     "sourceRevision": 2,
@@ -5874,22 +5702,6 @@
     "sourceRevision": 1,
     "value": "Keep {name}"
   },
-  "pet.appearance.current": {
-    "sourceRevision": 1,
-    "value": "Current: {name}"
-  },
-  "pet.appearance.pending": {
-    "sourceRevision": 1,
-    "value": "Waiting to switch to {name}"
-  },
-  "pet.appearance.transitioning": {
-    "sourceRevision": 1,
-    "value": "Changing appearance"
-  },
-  "pet.appearance.description": {
-    "sourceRevision": 2,
-    "value": "{state} · Automatic mode switches to another look at the chosen interval while the pet is idle and facing forward. Choosing a look turns automatic changes off."
-  },
   "pet.appearance.invalid_package": {
     "sourceRevision": 1,
     "value": "The pet appearance assets or configuration are invalid."
@@ -5897,10 +5709,6 @@
   "pet.appearance.unavailable": {
     "sourceRevision": 1,
     "value": "This pet does not support appearance changes."
-  },
-  "pet.appearance.help": {
-    "sourceRevision": 2,
-    "value": "Appearance help"
   },
   "pet.import.file_heading": {
     "sourceRevision": 1,
@@ -6878,28 +6686,356 @@
     "sourceRevision": 1,
     "value": "Zoom with the wheel. Pan with Space+drag or the middle button."
   },
-  "whats_new.01512.reset_clock": {
+  "whats_new.01513.antigravity_activity": {
     "sourceRevision": 1,
-    "value": "The usage widget can show when a limit resets, such as \"Resets 12:39 PM\", instead of the time left."
+    "value": "Supports Antigravity CLI, IDE, and app task status, tool waits, completion notices, and project bubbles."
   },
-  "whats_new.01512.memory": {
+  "whats_new.01513.antigravity_limits": {
     "sourceRevision": 1,
-    "value": "Uses less memory day to day: pet frames stay compressed and Codex features share one connection."
+    "value": "Shows live remaining limits and reset times for Gemini, Argon, Carbon, Claude, and GPT from Antigravity CLI statusLine."
   },
-  "whats_new.01512.settings_gpu": {
+  "whats_new.01513.antigravity_usage": {
     "sourceRevision": 1,
-    "value": "Turn off settings window hardware acceleration in App settings to save about 120 MB while the window is open."
+    "value": "Collects Antigravity token usage by project and conversation from local transcripts and the summary DB."
   },
-  "whats_new.01512.settings_window": {
+  "whats_new.01513.antigravity_launcher": {
     "sourceRevision": 1,
-    "value": "A closed settings window frees its memory after a minute and reopens on the tab you were viewing."
+    "value": "Adds Open Antigravity as a pet double-click action and opens VS Code terminals or the Antigravity app from bubbles."
   },
-  "whats_new.01512.usage_refresh": {
-    "sourceRevision": 1,
-    "value": "When a Codex task ends, the widget and limit alerts catch up within seconds."
+  "whats_new.01513.limit_percent_format": {
+    "sourceRevision": 2,
+    "value": "Aligns whole-number limit percentages and cleaner limit-reached and reset notices across the widget, cards, and bubbles."
   },
-  "whats_new.01512.pet_on_top": {
+  "whats_new.01513.widget_emphasis": {
     "sourceRevision": 1,
-    "value": "If the pet or widget slips behind another window, it comes back on top within 5 seconds."
+    "value": "Lets you pick the widget's main limit separately for Codex, Claude Code, and Antigravity and choose what automatic mode compares."
+  },
+  "antigravity.default_title": {
+    "sourceRevision": 1,
+    "value": "Antigravity conversation"
+  },
+  "antigravity.default_project": {
+    "sourceRevision": 1,
+    "value": "Antigravity task"
+  },
+  "antigravity.limit_notice": {
+    "sourceRevision": 2,
+    "value": "Antigravity {value0}: {value1}% left"
+  },
+  "antigravity.limit_reached": {
+    "sourceRevision": 1,
+    "value": "Antigravity {value0} usage limit reached"
+  },
+  "claude_code.limit_reached": {
+    "sourceRevision": 1,
+    "value": "Claude Code {value0} usage limit reached"
+  },
+  "antigravity.usage_disabled": {
+    "sourceRevision": 1,
+    "value": "Antigravity usage tracking is turned off."
+  },
+  "antigravity.history_cleared": {
+    "sourceRevision": 1,
+    "value": "Cleared Antigravity usage history."
+  },
+  "antigravity.usage_ready": {
+    "sourceRevision": 1,
+    "value": "Tallied from local Antigravity transcripts"
+  },
+  "antigravity.usage_importing": {
+    "sourceRevision": 1,
+    "value": "Reading local Antigravity transcripts."
+  },
+  "antigravity.tray_unavailable": {
+    "sourceRevision": 1,
+    "value": "Antigravity usage: unavailable"
+  },
+  "antigravity.tray_usage": {
+    "sourceRevision": 1,
+    "value": "Antigravity usage: {value0}"
+  },
+  "antigravity.tray_tooltip": {
+    "sourceRevision": 1,
+    "value": "\nAntigravity usage: {value0}"
+  },
+  "double_click.antigravity": {
+    "sourceRevision": 1,
+    "value": "Open Antigravity"
+  },
+  "antigravity.quota_note": {
+    "sourceRevision": 4,
+    "value": "Updates only while you use the CLI."
+  },
+  "antigravity.quota_waiting": {
+    "sourceRevision": 2,
+    "value": "Real remaining limits will appear here once you start a conversation in Antigravity CLI."
+  },
+  "antigravity.quota_waiting_disconnected": {
+    "sourceRevision": 1,
+    "value": "Turn on Antigravity limit fetching under Connections & Diagnostics."
+  },
+  "antigravity.clear_title": {
+    "sourceRevision": 1,
+    "value": "Clear Antigravity usage history?"
+  },
+  "antigravity.clear_body": {
+    "sourceRevision": 1,
+    "value": "Deletes saved Antigravity token tallies and quota trends, then re-imports from local transcript files."
+  },
+  "antigravity.hero_installed_title": {
+    "sourceRevision": 1,
+    "value": "Connected to Antigravity"
+  },
+  "antigravity.hero_not_installed_title": {
+    "sourceRevision": 1,
+    "value": "Antigravity hooks aren't connected yet"
+  },
+  "antigravity.hero_partial_title": {
+    "sourceRevision": 1,
+    "value": "Antigravity hooks need to be repaired"
+  },
+  "antigravity.hero_invalid_title": {
+    "sourceRevision": 1,
+    "value": "Check your Antigravity hooks.json file"
+  },
+  "antigravity.status_line_installed": {
+    "sourceRevision": 1,
+    "value": "Antigravity statusLine is connected for live limits."
+  },
+  "antigravity.status_line_not_installed": {
+    "sourceRevision": 1,
+    "value": "Antigravity statusLine is not connected for live limits."
+  },
+  "antigravity.status_line_install_change": {
+    "sourceRevision": 1,
+    "value": "Receive live limits via Antigravity CLI statusLine"
+  },
+  "antigravity.status_line_keep_settings": {
+    "sourceRevision": 1,
+    "value": "Other Antigravity CLI settings are preserved."
+  },
+  "antigravity.status_line_stack_note": {
+    "sourceRevision": 1,
+    "value": "Configures statusLine to stack alongside Antigravity's default line."
+  },
+  "antigravity.status_line_switch_label": {
+    "sourceRevision": 1,
+    "value": "Fetch Antigravity limits"
+  },
+  "antigravity.status_line_waiting": {
+    "sourceRevision": 1,
+    "value": "Shown after an Antigravity CLI response"
+  },
+  "antigravity.hooks_disabled": {
+    "sourceRevision": 1,
+    "value": "All hooks are disabled in Antigravity settings."
+  },
+  "antigravity.hooks_keep_settings": {
+    "sourceRevision": 1,
+    "value": "Other Antigravity settings and hooks are preserved."
+  },
+  "antigravity.hooks_restart_note": {
+    "sourceRevision": 1,
+    "value": "Restart existing Antigravity sessions to apply this change."
+  },
+  "antigravity.hooks_stale": {
+    "sourceRevision": 1,
+    "value": "Antigravity hooks.json changed after the preview and must be reviewed again."
+  },
+  "antigravity.hooks_invalid": {
+    "sourceRevision": 1,
+    "value": "Unsupported Antigravity hooks.json format: {value0}"
+  },
+  "antigravity.status_line_stale": {
+    "sourceRevision": 1,
+    "value": "Antigravity CLI settings.json changed after the preview and must be reviewed again."
+  },
+  "antigravity.status_line_invalid": {
+    "sourceRevision": 1,
+    "value": "Unsupported Antigravity CLI settings.json format: {value0}"
+  },
+  "antigravity.status_line_enable_failed": {
+    "sourceRevision": 1,
+    "value": "Could not change the Antigravity statusLine. Limits cannot be collected."
+  },
+  "antigravity.status_line_disable_failed": {
+    "sourceRevision": 1,
+    "value": "Could not restore the Antigravity statusLine. Check its settings file."
+  },
+  "antigravity.work_minutes_description": {
+    "sourceRevision": 1,
+    "value": "Clears the working status after this long without an Antigravity signal. Tool execution uses the waiting timeout."
+  },
+  "antigravity.usage_offline": {
+    "sourceRevision": 1,
+    "value": "Antigravity history is not collected because the history store is unavailable."
+  },
+  "launcher.open_app_action": {
+    "sourceRevision": 1,
+    "value": "Open app"
+  },
+  "double_click.claude_desktop": {
+    "sourceRevision": 2,
+    "value": "Open Claude Code"
+  },
+  "widget.emphasis_detail_button": {
+    "sourceRevision": 1,
+    "value": "Details"
+  },
+  "widget.emphasis_custom": {
+    "sourceRevision": 1,
+    "value": "Custom"
+  },
+  "widget.emphasis_modal_title": {
+    "sourceRevision": 1,
+    "value": "Prominent widget limit details"
+  },
+  "widget.emphasis_provider_select": {
+    "sourceRevision": 1,
+    "value": "Highlighted limit"
+  },
+  "widget.emphasis_auto_pool": {
+    "sourceRevision": 1,
+    "value": "Auto targets"
+  },
+  "widget.emphasis_auto_pool_hint": {
+    "sourceRevision": 1,
+    "value": "Shows the limit with the lowest remaining percentage among checked targets."
+  },
+  "widget.emphasis_select_all": {
+    "sourceRevision": 1,
+    "value": "Select all"
+  },
+  "widget.emphasis_observed": {
+    "sourceRevision": 1,
+    "value": "Observed"
+  },
+  "widget.emphasis_unobserved": {
+    "sourceRevision": 1,
+    "value": "Not seen yet"
+  },
+  "widget.emphasis_provider_off": {
+    "sourceRevision": 1,
+    "value": "Off"
+  },
+  "widget.emphasis_option_label": {
+    "sourceRevision": 1,
+    "value": "{name} ({duration})"
+  },
+  "widget.emphasis_group_label": {
+    "sourceRevision": 1,
+    "value": "{group} · {label}"
+  },
+  "usage.daily_summary": {
+    "sourceRevision": 1,
+    "value": "{tool} today: {tokens} tokens"
+  },
+  "usage.daily_summary_claude_code": {
+    "sourceRevision": 1,
+    "value": "Claude Code daily usage summary (this PC)"
+  },
+  "usage.daily_summary_antigravity": {
+    "sourceRevision": 1,
+    "value": "Antigravity daily usage summary (this PC)"
+  },
+  "usage.daily_summary_hour": {
+    "sourceRevision": 1,
+    "value": "Summary time"
+  },
+  "usage.device_activity_total": {
+    "sourceRevision": 1,
+    "value": "Total"
+  },
+  "storage.newer_version": {
+    "sourceRevision": 1,
+    "value": "This history was created by a newer version of the app, so it was not opened. Update the app to the latest version. Until then, usage history is lost when the app closes."
+  },
+  "trend.not_read": {
+    "sourceRevision": 1,
+    "value": "{tool} history has not been read yet."
+  },
+  "trend.antigravity_tokens_note": {
+    "sourceRevision": 1,
+    "value": "Based on Antigravity conversation history on this PC; a finished turn's tokens count at the time it finished."
+  },
+  "trend.antigravity_quota_note": {
+    "sourceRevision": 1,
+    "value": "Based on the Gemini model group limit. It is observed only while you use the Antigravity CLI, so there may be gaps."
+  },
+  "trend.antigravity_group_quota_note": {
+    "sourceRevision": 1,
+    "value": "No Gemini model group samples yet, so this shows the {group} group limit. It is observed only while you use the Antigravity CLI, so there may be gaps."
+  },
+  "trend.antigravity_daily_note": {
+    "sourceRevision": 1,
+    "value": "Based on Antigravity conversation history on this PC; usage on other PCs is not included."
+  },
+  "trend.codex_quota_note": {
+    "sourceRevision": 1,
+    "value": "Based on the {limit} limit, following the widget's Codex emphasis."
+  },
+  "trend.legend_remaining": {
+    "sourceRevision": 1,
+    "value": "Remaining"
+  },
+  "trend.legend_held": {
+    "sourceRevision": 1,
+    "value": "Since last observed"
+  },
+  "trend.legend_reset": {
+    "sourceRevision": 1,
+    "value": "Reset"
+  },
+  "integration.limits_stale_note": {
+    "sourceRevision": 1,
+    "value": "After 15 minutes without new data, the widget grays out and shows its age."
+  },
+  "antigravity.status_line_cli_note": {
+    "sourceRevision": 1,
+    "value": "Updates only while you use the Antigravity CLI."
+  },
+  "antigravity.terminal_help_title": {
+    "sourceRevision": 1,
+    "value": "Using Antigravity in a terminal"
+  },
+  "antigravity.terminal_help": {
+    "sourceRevision": 1,
+    "value": "Antigravity limits update only while you use the Antigravity CLI ({command}) in a terminal. Usage in the Antigravity editor is reflected the next time you use the CLI."
+  },
+  "antigravity.keybinding_help": {
+    "sourceRevision": 1,
+    "value": "Add the entry below to {file}, and {shortcut} opens the Antigravity CLI in a new tab of the right editor group. The app does not change your VS Code settings."
+  },
+  "antigravity.keybinding_both_note": {
+    "sourceRevision": 1,
+    "value": "It uses a different key from the Claude Code shortcut, so both can go in the same file."
+  },
+  "antigravity.help_commands_title": {
+    "sourceRevision": 1,
+    "value": "Common Antigravity CLI commands"
+  },
+  "antigravity.help_continue": {
+    "sourceRevision": 1,
+    "value": "continue the latest conversation"
+  },
+  "antigravity.help_list": {
+    "sourceRevision": 1,
+    "value": "list saved conversations and their IDs,"
+  },
+  "antigravity.help_resume": {
+    "sourceRevision": 1,
+    "value": "reopen that conversation"
+  },
+  "antigravity.help_models": {
+    "sourceRevision": 1,
+    "value": "list available models,"
+  },
+  "antigravity.help_model": {
+    "sourceRevision": 1,
+    "value": "pick this session's model"
+  },
+  "antigravity.help_effort": {
+    "sourceRevision": 1,
+    "value": "pick this session's reasoning effort (low to max)"
   }
 }

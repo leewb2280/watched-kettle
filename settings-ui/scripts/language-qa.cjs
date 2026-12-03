@@ -1097,6 +1097,22 @@ async function until(fn, timeout = 15000) {
           await page.screenshot({
             path: path.join(out, "usage-codex-reset-credits.png"),
           });
+          // The badge opens a read-only list: pending text first, then rows.
+          const creditsDialog = page.locator("dialog.reset-credits-modal");
+          await credits.click();
+          await creditsDialog.waitFor();
+          await assertText(creditsDialog, "reset credits pending");
+          await setCredits({ count: 3, details: true });
+          await until(
+            async () =>
+              (await creditsDialog.locator(".reset-credit-row").count()) === 3,
+          );
+          await assertText(creditsDialog, "reset credit details");
+          await page.screenshot({
+            path: path.join(out, "usage-codex-reset-credits-dialog.png"),
+          });
+          await creditsDialog.locator(".modal-footer button").click();
+          await until(async () => (await creditsDialog.count()) === 0);
           await setCredits({ count: null });
           await until(async () => (await credits.count()) === 0);
           await setCredits({ count: 3, checking: true });

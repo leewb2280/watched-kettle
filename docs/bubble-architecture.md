@@ -198,19 +198,19 @@ Claude Code는 중단·권한 거절·패널 닫기 때 종료 이벤트를 보�
 | 작업 중 사용량 추가 조회의 활동 입력·일정·계정 경계 | `ApplicationRuntime._sync_usage_activity`가 기존 Codex 카드 `working` 여부만 `UsageWorkerService.set_codex_active`로 전달하고 `usage/service.py`가 조회 타이머·한 건의 보류 요청·응답을 소유 | 사용량 서비스에서 활동 상태 재해석·UI 참조, 위젯 표시 여부로 조회 정책 변경 |
 | 사용량 위젯의 상태 점·펼친 상세 | `ui/usage_widget/window.py`, `ui/usage_widget/qml` | 작업 생성·수집·설정 저장 |
 | 트레이 상태·프로젝트 메뉴·사용량 요약 | `ui/assistant_tray.py`, Codex 한도 요약은 `usage/presentation.py` | 활동 상태 생성·한도 데이터 수정 |
-| 훅·로그 해석, Codex 도구 대기 종류·현재 턴 모드·구조화된 한도 재개 시각 정규화, 현재 턴의 새 도구 호출 근거 생성·내부 전달, 비동기 질문과 후속 사용자 메시지의 요청 ID 연결, 전달 중복 판정 | `integrations/codex_hooks.py`, `claude_code_hooks.py`, `claude_code_transcript.py`, `log_lifecycle.py`, `codex_log.py`, `codex_ipc.py` | 실제 카드나 펫 상태 직접 변경 |
+| 훅·로그 해석, Codex 도구 대기 종류·현재 턴 모드·구조화된 한도 재개 시각 정규화, 현재 턴의 새 도구 호출 근거 생성·내부 전달, 비동기 질문과 후속 사용자 메시지의 요청 ID 연결, Antigravity 하위 에이전트·스웜 워커 식별(1차 hook stdin·읽기 전용 요약 DB 조회, 2차 `summary_scope` 감시 보정), 전달 중복 판정 | `integrations/codex_hooks.py`, `claude_code_hooks.py`, `claude_code_transcript.py`, `antigravity_hooks.py`, `antigravity_transcript.py`, `antigravity_launcher.py`(`summary_scope`), `log_lifecycle.py`, `codex_log.py`, `codex_ipc.py` | 실제 카드나 펫 상태 직접 변경 |
 | 복구할 미종료 턴의 근거 수집 | `integrations/activity_recovery.py`, `codex_log.py` | 복구를 현재 작업 중으로 확정하거나 완료 효과 재생 |
 | 복구 스냅샷 전달·감시 세대/계정 경계 | `integrations/codex_log_worker.py` | 복구 행의 표시·만료 결정 |
 | Codex 저장된 턴의 종료 근거·구조화된 한도 재개 시각 조회·본문 생략·조회 상한·계정/연결 세대 | `integrations/codex_turn_status.py`, 값 계약 `state/codex_activity.py` | 대화 재개·실행·구독, 미종료 상태를 현재 활동으로 추정 |
 | 확정 scope를 펫 입력에 전달·Codex 관측 상태를 기존 펫 세션에 투영 | `features/agent_activity/service.py`, `state/session_manager.py` | 복구 행을 새 펫 세션으로 생성, 다른 출처의 상태 규칙 변경 |
-| 대화 종류 확인·미확인 보관 상한, 턴 수명, 승인·질문 대기, Codex 도구 대기·턴 모드 부가 정보·중단/한도 종료 뒤 자식 턴 격리·한도 표시 기한·부모/자식 집계·완료 기록·출처별 대화 키·Claude Code 폴더 카드·무활동 해제 | `features/project_activity/service.py` | 글꼴·줄바꿈 |
+| 대화 종류 확인·미확인 보관 상한·비Codex(`antigravity`·`claude_code`) 확정 scope(`internal`·`subagent`) 및 `parent_thread_id` 고정, 턴 수명, 승인·질문 대기, Codex 도구 대기·턴 모드 부가 정보·중단/한도 종료 뒤 자식 턴 격리·한도 표시 기한·부모/자식 집계·완료 기록·출처별 대화 키·Claude Code·Antigravity 폴더 카드·무활동 해제 | `features/project_activity/service.py` | 글꼴·줄바꿈 |
 | Claude Code 프로젝트 이름·해시(git 주 저장소 기준, 워크트리·하위 폴더 통합) | `integrations/claude_code_hooks.py`의 `project_identity`·`project_root`(hook 브리지와 대화 기록 공통) | 카드 수명·정렬 |
 | 복구 근거 수용·저장 종료와 새 호출의 충돌 판정·현재 상태 전환·임시 행 만료 | `features/project_activity/service.py` | 원본 로그 스캔·과거 이벤트 재전송 |
 | 읽기 전용 대화 신원 근거·제목·프로젝트 관계 보강 | `features/project_activity/metadata.py` | 수신 지연을 근거로 작업 완료 추정 |
 | 사용량·대화 메타데이터·턴 상태가 함께 쓰는 Codex App Server 프로세스 하나, 요청한 쪽에만 응답·열린 쪽 모두에 알림, 쪽마다 따로 닫기, 사용량 쪽 재연결 시 프로세스 재시작 | `integrations/codex_app_server_hub.py` | 조회 대상 선정·응답 해석·계정 확인(`AccountMonitor`는 자기 프로세스를 따로 띄움) |
 | 사용량 기록의 제목·프로젝트 조회·갱신 일정 | `usage/conversation_catalog.py`, `application/settings_ui/assistant.py` | 활동 상태 변경·과거 이벤트 재전송·이름의 영구 저장 |
 | 사용량 기록의 해시 프로젝트 분류 보관·복원·정리 | `storage/usage_repository.py`, 값 계약 `usage/conversation_models.py` | 이름·제목·원본 ID·경로 저장, 말풍선 상태·수명 변경 |
-| Claude Code 작업 기록(대화 기록 파일의 턴별 토큰) | `usage/claude_code_transcripts.py`, `usage/claude_code_service.py`, `storage/claude_code_repository.py` | 말풍선 활동 상태 변경 |
+| Claude Code·Antigravity 작업 기록(대화 기록 파일의 턴별 토큰과 statusLine 실측 한도) | `usage/claude_code_transcripts.py`, `usage/claude_code_service.py`, `storage/claude_code_repository.py`, `usage/antigravity_transcripts.py`, `usage/antigravity_limits.py`, `usage/antigravity_service.py`, `storage/antigravity_repository.py` | 말풍선 활동 상태 변경 |
 | 사용량 프로젝트 집계·정렬·페이지 | `storage/usage_repository.py`, `usage/project_history.py` | Codex 또는 말풍선 프로젝트 순서 변경 |
 | 알림 중복 제거·교체·대기열·표시 기한 | `features/notifications/service.py` | 프로젝트 작업 상태 |
 | 도구 연결 감시(켜 둔 도구의 hook 풀림, 나중에 생긴 도구) | `features/integrations/watch.py`, 알림 제출은 `application/runtime.py` | 파일 복구·스위치 변경 |
@@ -223,9 +223,9 @@ Claude Code는 중단·권한 거절·패널 닫기 때 종료 이벤트를 보�
 | 펫 패키지의 바깥 장식 검증·등록과 그리기 | `pet/bubble_frame.py`(로더가 `pet:<id>`로 등록; repeatY 옵션 검증), `ui/speech_bubble_frame.py`(본문 높이 내 완전한 이미지 반복, 사용자 테마가 직접 정한 안쪽 선·후광·글 여백이 있으면 펫 장식 값 대신 사용) | 상태·표시 기한·창 배치 결정 |
 | 펫·위젯 고정(클릭 통과)과 전역 단축키 | 펫 창 플래그는 `pet/window.py`, 버튼 말풍선은 `ActionableBubbleController.sync_click_through`, 위젯은 `ui/usage_widget/window.py`, 단축키 등록은 `integrations/windows_hotkeys.py`, 조립은 두 runtime의 `application/click_through.py` | 말풍선 상태·표시 기한·클릭 대상 변경, 고정 여부로 활동 상태 추정 |
 | 펫 더블클릭의 설정 조회·명시적 이동 | `application/pet_actions.py`, 신호는 `pet/pointer_interaction.py`, 두 runtime이 생성·종료 | 활동·알림·애니메이션 상태 변경, 마지막 이벤트로 목적지 추정 |
-| Codex·VS Code 앱 자체 열기 | 공통 창 찾기·복원·활성화·시작은 `integrations/windows_apps.py`, 등록 GUI 경로 조회는 `codex_launcher.py`(패키지·`codex` 처리기)와 `vscode_launcher.py`(`vscode` 처리기) | URL 이동·새 대화·세션 재개·수집 서비스 활성화, Claude Code 확장 링크 호출 |
+| Codex·VS Code·Claude 데스크톱·Antigravity 앱 자체 열기 | 공통 창 찾기·복원·활성화(다른 앱 뒤에 있던 창은 맨 앞이 되기까지 실측 10~11ms 동안 맨 앞 창이 없다고 나오므로, 맨 앞 확인은 최대 250ms 동안 10ms 간격으로 다시 본다)·시작과 패키지 앱 조회(`PackagedAppLauncher`: 패키지 계열 → 처리기 선언 앱 → 등록 처리기)는 `integrations/windows_apps.py`, 앱별 등록 GUI 경로 조회는 `codex_launcher.py`(패키지·`codex` 처리기), `claude_desktop_launcher.py`(패키지·`claude` 처리기), `vscode_launcher.py`(`vscode` 처리기), `antigravity_launcher.py`(`antigravity` 실행기) | URL 이동·새 대화·세션 재개·수집 서비스 활성화, Claude Code 확장 링크 호출 |
 | 공통 설정 홈 | `settings-ui/src/core/CoreHomePage.tsx`, App의 공통 페이지 컨테이너와 비서 홈 영역 합성 | 비서 정보 로딩을 이유로 공통 영역 숨김, 상위 훅·큐 재생성 |
-| 클릭 대상 등록·검증·이동(출처별 대화 이동 방식 포함) | `features/notifications/actions.py`, Claude Code 실행 위치별 이동은 `integrations/claude_code_launcher.py` | 표시 문구에서 대상 추측 |
+| 클릭 대상 등록·검증·이동(출처별 대화 이동 방식 포함) | `features/notifications/actions.py`, Claude Code 실행 위치별 이동은 `integrations/claude_code_launcher.py`(데스크톱 앱 세션은 `claude_desktop_launcher.py`로 앱 열기), Antigravity 이동은 `integrations/antigravity_launcher.py` | 표시 문구에서 대상 추측 |
 | 도구별 사용 스위치(관리 hook·사용량·수신·파일 읽기를 함께 켜고 끔), 한 번의 스위치 이전 | `features/integrations/activation.py`, 적용·서비스 시작/중지는 `application/runtime.py`, 꺼진 출처 수신 차단은 `integrations/codex_ipc.py` | 화면 숨김을 근거로 활동 상태 추정 |
 | Electron 설정 명령·독립 미리보기·비서 응답 | `application/settings_ui/core.py`, `assistant.py`의 공통 진입점과 기능별 비공개 처리 메서드 | 상태 전이·표시 수명 재해석 |
 | 설정 wire DTO·명령별 요청/응답·노출 구분 | Qt 독립 `settings_protocol.py`, `scripts/generate_settings_protocol.py`, TS·Electron 생성물 | 명령 실행·저장·계정 상태 소유 |
@@ -303,10 +303,11 @@ reserve는 `base_model_inference` 또는 서버 한도 이름의 `reserve`로 �
 사용 스위치는 연결·진단 화면에만 있다. 켜기·끄기는 `integration.preview`의 `enable`·`disable`로 바뀌는 내용을
 먼저 보여 주고 `integration.apply`로 적용한다. 취소하면 파일과 스위치를 유지하며 다른 도구는 바꾸지 않는다.
 켜진 도구에서만 hook 복구(`repair`)와 Claude Code status line 연결·해제를 받는다. 꺼진 도구는 홈·사용량·기록·
-추세·트레이·위젯에서 숨긴다. Windows 설치기의 Codex·Claude Code 선택은 앱을 띄우지 않는
+추세·트레이·위젯에서 숨긴다. Windows 설치기의 Codex·Claude Code·Antigravity 선택은 앱을 띄우지 않는
 `--configure-integrations` 모드(`application/integration_setup.py`)로 같은 스위치를 적용한다. 지정하지 않은
 도구는 그대로 둔다. 업그레이드의 처음 선택은 앱의 스위치를, 이전이 없던 설정이면 관리 hook 표식을 따른다.
-무인 새 설치는 `/CLAUDECODE=on`이 없으면 Claude Code를 끈다(BA-01·BA-07·BA-10).
+무인 새 설치는 `/CLAUDECODE=on`·`/ANTIGRAVITY=on`이 없으면 Claude Code·Antigravity를 끈다(BA-01·BA-07·BA-10).
+제거와 펫만 전환은 세 도구의 관리 hook과 status line을 모두 해제한다(Antigravity는 `config/hooks.json`과 `antigravity-cli/settings.json`의 관리 표식으로 찾는다).
 Claude Code를 켜면 한도를 받는 관리 status line도 함께 연결한다. hook과 status line이 같은 `settings.json`을
 고치므로 앞 단계가 파일을 쓰면 다음 단계는 그 파일로 다시 계획한다(`ToolActivation.apply`).
 
@@ -335,8 +336,8 @@ Claude Code를 켜면 한도를 받는 관리 status line도 함께 연결한다
 선택·스크롤 유지 원칙을 따르며 조회·정렬 데이터 계약은 바꾸지 않는다.
 
 두 구성의 펫 더블클릭 기본값은 손 흔들기와 설정창 홈 열기다. 앱 공통 설정
-`pet/doubleClickAction`은 `settings_home`·`codex`·`claude`·`wave_only`를 허용한다. `claude`는
-Claude Code가 실행되는 VS Code의 가장 앞 창을 그대로 앞으로 가져오고, 창이 없으면 VS Code를
+`pet/doubleClickAction`은 `settings_home`·`codex`·`claude`(`VS Code 열기`)·`claude_desktop`(`Claude Code 열기`)·`antigravity`(`Antigravity 열기`)·`wave_only`를 허용한다. `claude`는
+VS Code의 가장 앞 창을 그대로 앞으로 가져오고, 창이 없으면 VS Code를
 인자 없이 시작한다. 확장의 `/open` 링크(세션 없이 호출하면 매번 새 대화 탭을 만든다)와
 마지막 hook 이벤트에 따른 세션·폴더 선택은 쓰지 않는다. 입력 제어기는 손 흔들기와 의미 신호만
 담당하고 두 runtime의 공통 `PetDoubleClickActions`가 클릭 시 설정을 조회한다. 앱 종료 시
@@ -409,6 +410,11 @@ API의 `subAgent`·`threadSpawn`과 로그의 `subagent`·`thread_spawn`을 모�
 로그 근거로 덮어쓰지 않는다. 이 값은 `internal`만 인정하며 주 대화나 하위 에이전트를 주장하는 데 쓰지 않는다.
 저장되는 세션은 로그가 hook보다 먼저 읽히면 잠깐 주 대화로 보였다가 숨겨질 수 있다. 그래서 이런 실행은
 `--ephemeral`과 함께 쓴다. 저장되지 않는 세션은 hook만 들어오므로 처음부터 내부 세션이고, 이름 조회도 하지 않는다.
+Antigravity CLI(`agy`)를 같은 목적으로 실행할 때도 같은 값을 붙인다. `antigravity_hooks.py`는 hook이 물려받은
+환경에서 이 값을 보면 하위 에이전트 판정보다 앞서 `internal`을 보낸다(부모 ID는 그대로 둔다). 확정된 `internal`은
+`ProjectActivityService.effective_scope`가 유지하고 `AntigravityTranscriptMonitor`도 제목 감시에서 뺀다.
+transcript 감시는 hook 이벤트로만 대화를 등록하므로 `--ephemeral` 같은 옵션 없이도 처음부터 숨겨진다.
+토큰은 실제 사용량이므로 사용량 집계에는 그대로 들어간다.
 필드 누락·새 출처·조회 실패(`-32600` 포함)는 미확인으로 남기고 기존 백오프로 재조회한다.
 목록에 없다는 사실이나 제목·프로젝트가 없다는 사실로 내부 세션을 확정하지 않는다.
 미확인 상태에서도 턴·도구·질문 관계는 수집하되 카드·설정창 알림 기록·펫 집계·일시/지속 알림과 효과에서
@@ -755,9 +761,20 @@ BA-01·BA-06·BA-10의 상태 의미와 UI 책임 경계를 바꾸지 않는다.
 `CLAUDE_CODE_ENTRYPOINT`·`TERM_PROGRAM`으로 정한 실행 위치(`client`)에 따라 연다(14단계). VS Code 패널 세션은
 Claude Code 확장의 `vscode://anthropic.claude-code/open?session=<ID>`(확장 2.1.288에서 확인, 공식 문서에 없음)로
 열고(`대화 열기`), VS Code 내장 터미널 CLI 세션은 대화 기록에서 읽은 작업 폴더의 VS Code 창을 앞으로 가져온다(`창 열기`).
+Claude 데스크톱 앱 세션(`claude-desktop`, `client=desktop-app`)은 앱 안의 대화로 가는 링크가 확인되지 않아 Claude 앱 창만
+앞으로 가져오거나 실행하고, 대화를 연다고 약속하지 않도록 `앱 열기`로 표시한다. 앱을 찾지 못하면 목록과 같고, 열기에 실패하면
+`launcher.*` 이유를 알린 뒤 목록으로 물러난다.
 일반 터미널이거나 실행 위치를 모르면 비서의 `알림·기록` 화면을 연다(`목록 보기`). 열린 CLI 세션을 패널에서 다시 열면
 두 프로세스가 같은 세션을 쓰게 되므로 CLI 세션은 패널로 열지 않는다. 세션 링크가 실패하면 폴더 창, 그것도 실패하면
 목록으로 물러나며 이유를 포인터 위치 툴팁으로 알린다(`show_action_failure`).
+Antigravity도 같은 원칙을 따른다. `PreInvocation`의 `invocationNum`은 한 턴 안의 모델 호출 순번이라 새 턴마다 0으로 돌아가므로 `turn_id`가 아니라 단계 `event_id`로만 정규화해 같은 세션의 다음 턴이 닫힌 턴으로 거부되지 않게 한다. `Stop`의 `terminationReason`은 사용자 취소(`USER_CANCELED`·`USER_CANCELLED`·`CANCELED`·`CANCELLED`)를 중단, `MAX_TOKEN_BUDGET_EXCEEDED`를 사용량 한도 실패, `ERROR` 계열과 `_ERROR`·`_FAILED`로 끝나는 값을 실패로 정규화하고, 그 밖의 값(처음 보는 이유 포함)은 완료로 본다. 제목은 `conversation_summaries.db`의 요약 제목(`title`, 없으면 `preview`)을 우선 사용하고,
+아직 없으면 `transcript.jsonl` 첫 사용자 요청으로 대체한다. VS Code 내장 터미널의 `antigravity-cli`(`TERM_PROGRAM=vscode`,
+`client=vscode-terminal`)는 대화 기록 또는 요약 DB에서 읽은 작업 폴더의 VS Code 창을 앞으로 가져오고(`창 열기`),
+`app`·`ide`는 Antigravity 앱 열기를 유지하며(`app`은 앱 안 특정 대화로 가는 외부 딥링크가 없어 `앱 열기`, `ide`는 `창 열기`로 표시), 일반 터미널(`cli`)은 활동 목록으로 이동한다.
+Antigravity의 서브에이전트·스웜 워커는 별도 말풍선 행이나 개별 완료 알림을 만들지 않고 부모 대화 행으로 합산·유지하도록 3중으로 격리한다.
+1차로 `integrations/antigravity_hooks.py`가 stdin의 부모·중첩 깊이·서브에이전트 필드(`parentConversationId`·`parent_conversation_id`·`parentSessionId`·`parent_session_id`·`nestingDepth`·`nesting_depth`·`isSubagent`·`is_subagent`)를 먼저 확인하고, 정보가 없으면 `transcriptPath`·`artifactDirectoryPath`·`ANTIGRAVITY_APP_DATA_DIR`·`GEMINI_CONFIG_DIR`·`~/.gemini` 아래 `conversation_summaries.db`를 표준 라이브러리 `sqlite3`만 사용해 읽기 전용(`?mode=ro`, `timeout=0.05`)으로 단건 조회해 `agent_scope="subagent"`와 유효한 `parent_session_id`(자기 자신 제외)를 붙인다. 파일 부재·잠금·구버전 스키마 등 모든 오류는 fail-open으로 `main`을 유지하며, 훅 브리지 경계(ADR 0004)상 Qt·`dataclasses`·`antigravity_launcher`를 import하지 않는다.
+2차로 펫 전용판 허용 모듈(`PET_ALLOWED`)인 `integrations/antigravity_launcher.py`는 `antigravity_hooks`나 `PET_FORBIDDEN` 모듈을 import하지 않고 `_summary_db_candidates()`와 읽기 전용 `sqlite3`(`?mode=ro`, `timeout=0.05`)를 공유하는 `summary_scope(session_id, config_dir, transcript_path)`를 제공한다. `integrations/antigravity_transcript.py`의 `AntigravityTranscriptMonitor`는 `observe()`에서 `subagent`·`internal` 입력을 주 대화 제목 감시에서 제외하고, `_poll_once()`에서 `summary_signature`가 바뀔 때마다 `summary_scope()`를 확인해 지연 기록된 서브에이전트(`parent_id` 존재 또는 `nesting_depth > 0`)를 감지하면 `agent_scope="subagent"`인 `heartbeat`(`payload_detected`, 유효한 `parent_session_id` 포함)를 한 번만 발행하고 해당 세션의 `title_detected`와 주 대화 도구 대기 이벤트를 억제한다.
+3차로 `features/project_activity/service.py`의 `ProjectActivityService.effective_scope`는 `antigravity`와 `claude_code`에서도 `_confirmed_scopes`의 `internal`·`subagent`와 `metadata.parent_thread_id`를 우선 유지한다. 한 번 `subagent`로 확정되거나 부모가 연결된 스레드는 후속 hook이 `main`·`unknown`으로 와도 `main`으로 되돌아가지 않으며, `_observe_heartbeat`가 `parent_session_id` 연결과 범위 재확정(`_revise`)을 반영해 기존 단독 말풍선 행과 완료 후보를 즉시 정리하고 부모 대화 행으로 합산한다(BA-01·BA-02·BA-03·BA-08·BA-09·BA-10).
 대화 이동 실패 후 앱 루트를 열었다고 해당 대화 이동 성공으로 처리하지 않는다.
 `navigation_requested`와 `navigation_result`는 같은 요청 번호와 대화 해시로 연결한다. 토큰 만료·
 식별자 형식 오류·핸들러 미확인·전달 거절·예외·대체 이동을 구분한다. `dispatch_accepted`는 OS가
@@ -957,6 +974,7 @@ ID·경로를 덮어쓰지 않습니다. 영구 삭제와 비우기는 사용자
 | BA-01·BA-02·BA-03·BA-04·BA-06·BA-07·BA-08·BA-09·BA-10 질문·중단 우선순위와 한도 재개·부모/자식 격리·실패 사유 문구·불확실 행 15분 상한 | `test_codex_attention_priority`, `test_codex_usage_limit`, `test_codex_bubble_wording`, `test_codex_state_projection`, `test_codex_turn_status`, `test_codex_activity_reliability`, `test_codex_live_recovery` |
 | BA-01·BA-02·BA-08·BA-09·BA-10 Codex 관리 hook의 Windows 실행·복구·수신 | `test_codex_hook_install`, `test_codex_windows_command`, `test_codex_hook_bridge` (실측 기록: `docs/windows-hook-command-verification.md`) |
 | BA-01·BA-08·BA-10 Claude Code 관리 hook·status line의 Windows 실행·복구 | `test_claude_code_hook_install`, `test_claude_code_status_line_install` (실측 기록: `docs/windows-hook-command-verification.md`) |
+| BA-01·BA-02·BA-03·BA-08·BA-09·BA-10 Antigravity 서브에이전트·스웜 워커 3중 격리(훅·요약 DB·트랜스크립트 모니터·확정 scope 고정) | `test_antigravity`, `test_bubble_architecture`, `test_edition_bundle_files`, `test_bubble_state_regressions`, `test_claude_code_activity` |
 | BA-01·BA-06·BA-07·BA-10 사용자 폴더의 펫 발견·로딩·전용 장식 | `test_pet_catalog`, `test_pet_loader`, `test_bubble_frame` |
 | BA-01·BA-06·BA-10 펫·말풍선·위젯 창의 항상 위 순서 유지·복구 진단 | `test_topmost_guard`, `test_pet_window` |
 | BA-01·BA-02·BA-04·BA-06·BA-08·BA-09 활동·조회·표시·이동 진단 | `test_bubble_diagnostics`, `test_activity_trace`, `test_diagnostics` |

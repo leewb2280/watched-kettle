@@ -58,8 +58,11 @@ ALLOWED_PET_EVENTS = frozenset(CODEX_HOOK_EVENTS.values()) | {
 ALLOWED_TOOL_STATUSES = frozenset({"started", "waiting", "succeeded", "failed"})
 _SAFE_ID_CHARACTER = re.compile(r"[^A-Za-z0-9._:-]")
 _PROJECT_REF = re.compile(r"[0-9a-f]{16}")
-# Where a Claude Code session runs; decides how its conversation opens.
-CLAUDE_CODE_CLIENTS = frozenset({"vscode-panel", "vscode-terminal", "terminal"})
+# Where a Claude Code or Antigravity session runs; decides how its conversation opens.
+CLAUDE_CODE_CLIENTS = frozenset(
+    {"vscode-panel", "vscode-terminal", "terminal", "desktop-app"}
+)
+ANTIGRAVITY_CLIENTS = frozenset({"cli", "vscode-terminal", "ide", "app"})
 
 
 def codex_tool_kind(name, arguments=None):
@@ -231,8 +234,8 @@ def sanitize_pet_event(payload):
         return None
 
     event = payload.get("event")
-    if source == "claude_code" and event == "rate_limits":
-        return _rate_limit_event(payload)
+    if source in {"claude_code", "antigravity"} and event == "rate_limits":
+        return _rate_limit_event(payload, source)
     if source == "claude_code" and event == "background_wait":
         # Hook bridges up to 0.15.8 name a Stop that leaves background work
         # this way. It completes the turn; the count rides along.
@@ -269,7 +272,7 @@ def sanitize_pet_event(payload):
         sanitized["agent_scope"] = normalize_agent_scope(payload["agent_scope"])
     if event == "turn_mode":
         sanitized["collaboration_mode"] = payload["collaboration_mode"]
-    if source == "codex" and event in {"ended", "failed", "cancelled"}:
+    if source in {"codex", "antigravity"} and event in {"ended", "failed", "cancelled"}:
         from watched_kettle.state.event_names import outcome_reason
 
         sanitized["outcome_reason"] = outcome_reason(payload.get("outcome_reason"))
@@ -278,7 +281,7 @@ def sanitize_pet_event(payload):
             if resumes:
                 sanitized["usage_resumes_at"] = resumes
     if (
-        source == "codex"
+        source in {"codex", "antigravity"}
         and event == "tool_start"
         and payload.get("event_id")
         and payload.get("tool_kind") in ("subagent_wait", "time_wait")
@@ -310,16 +313,19 @@ def sanitize_pet_event(payload):
     for key, fallback in (("turn_id", "turn"), ("event_id", "event")):
         if payload.get(key):
             sanitized[key] = _safe_id(payload[key], fallback=fallback)
-    # Claude Code has no project API; the bridge sends only the working
-    # folder's name and path hash (docs/support-claude-code.md).
-    if source == "claude_code":
+    # Claude Code and Antigravity have no project API; the bridge sends only
+    # the working folder's name and path hash (docs/support-claude-code.md).
+    if source in {"claude_code", "antigravity"}:
         reference = payload.get("project_ref")
         if isinstance(reference, str) and _PROJECT_REF.fullmatch(reference):
             sanitized["project_ref"] = reference
         label = safe_project_label(payload.get("project_label"))
         if label:
             sanitized["project_label"] = label
-        if payload.get("client") in CLAUDE_CODE_CLIENTS:
+        allowed_clients = (
+            CLAUDE_CODE_CLIENTS if source == "claude_code" else ANTIGRAVITY_CLIENTS
+        )
+        if payload.get("client") in allowed_clients:
             sanitized["client"] = payload["client"]
         count = payload.get("background_count")
         if (
@@ -333,25 +339,60 @@ def sanitize_pet_event(payload):
     return _bounded_event(sanitized)
 
 
-def _rate_limit_event(payload):
-    """Claude Code status line usage: window percentages and reset times only."""
+_ANTIGRAVITY_GROUP_KEY = re.compile(r"^[a-z0-9][a-z0-9_:-]{0,31}$")
+_MAX_ANTIGRAVITY_BUCKETS = 12
+
+
+def _sanitize_limit_windows(payload):
+    cleaned = {}
+    for window in ("five_hour", "seven_day"):
+        percent = payload.get(f"{window}_percent")
+        resets = payload.get(f"{window}_resets_at")
+        if not (_finite(percent) and 0 <= percent <= 1000):
+            continue
+        cleaned[f"{window}_percent"] = float(percent)
+        if _finite(resets) and 0 < resets < 2**40:
+            cleaned[f"{window}_resets_at"] = int(resets)
+    return cleaned
+
+
+def _sanitize_antigravity_buckets(raw_buckets):
+    buckets: dict[str, dict[str, int | float]] = {}
+    for group, entry in raw_buckets.items():
+        if len(buckets) >= _MAX_ANTIGRAVITY_BUCKETS:
+            break
+        if (
+            not isinstance(group, str)
+            or not _ANTIGRAVITY_GROUP_KEY.fullmatch(group)
+            or not isinstance(entry, dict)
+        ):
+            continue
+        cleaned_entry = _sanitize_limit_windows(entry)
+        if cleaned_entry:
+            buckets[group] = cleaned_entry
+    return buckets
+
+
+def _rate_limit_event(payload, source="claude_code"):
+    """Status line usage: window percentages and reset times only."""
     sanitized = {
-        "source": "claude_code",
+        "source": source,
         "event": "rate_limits",
         "session_id": _safe_id(payload.get("session_id"), fallback="default"),
     }
     collected_at = payload.get("collected_at")
     if _finite(collected_at) and collected_at > 0:
         sanitized["collected_at"] = collected_at
-    for window in ("five_hour", "seven_day"):
-        percent = payload.get(f"{window}_percent")
-        resets = payload.get(f"{window}_resets_at")
-        if not (_finite(percent) and 0 <= percent <= 1000):
-            continue
-        sanitized[f"{window}_percent"] = float(percent)
-        if _finite(resets) and 0 < resets < 2**40:
-            sanitized[f"{window}_resets_at"] = int(resets)
-    if "five_hour_percent" not in sanitized and "seven_day_percent" not in sanitized:
+    sanitized.update(_sanitize_limit_windows(payload))
+    if source == "antigravity" and isinstance(payload.get("buckets"), dict):
+        buckets = _sanitize_antigravity_buckets(payload["buckets"])
+        if buckets:
+            sanitized["buckets"] = buckets
+    if (
+        "five_hour_percent" not in sanitized
+        and "seven_day_percent" not in sanitized
+        and "buckets" not in sanitized
+    ):
         return None
     return _bounded_event(sanitized)
 

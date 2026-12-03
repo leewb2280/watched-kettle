@@ -165,10 +165,13 @@ class UsageCompanionController(QObject):
     def _widget_context(self):
         vm = self.usage_viewmodel
         claude = vm.claude_code_snapshot
+        antigravity = getattr(vm, "antigravity_snapshot", None)
         custom = vm.widget_theme_mode == "custom"
         return {
             "layout": vm.widget_shape,
             "emphasis": vm.widget_emphasis,
+            "provider_emphases": getattr(vm, "widget_emphasis_providers", None),
+            "provider_auto_excluded": getattr(vm, "widget_auto_excluded", None),
             "reset_display": getattr(vm, "widget_reset_display", "remaining"),
             "theme": self.app_theme(),
             "background": vm.widget_background_color if custom else None,
@@ -178,11 +181,16 @@ class UsageCompanionController(QObject):
             "claude_code_enabled": None
             if getattr(vm, "claude_code_enabled", False)
             else False,
+            "antigravity_observed_at": getattr(antigravity, "limits_observed_at", None),
+            "antigravity_enabled": None
+            if getattr(vm, "antigravity_enabled", False)
+            else False,
             "tasks_visible": vm.widget_tasks_visible,
             "activity": self.activity() if vm.widget_tasks_visible else None,
             "today": vm.widget_today_visible,
             "hour_range": vm.widget_hour_range,
             "claude_code_hourly": getattr(claude, "today_hourly_tokens", ()),
+            "antigravity_hourly": getattr(antigravity, "today_hourly_tokens", ()),
         }
 
     def _connect_pet_signal(self, name, callback):
