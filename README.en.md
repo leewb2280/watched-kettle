@@ -16,11 +16,11 @@ While Codex, Claude Code, and Antigravity work, a small pet on your desktop show
 See completed tasks and requests for your attention in speech bubbles, and check your remaining usage limits in a widget.
 You can also use the pet on its own, without connecting an agent.
 
-<img src="docs/public/images/pet-bubbles.en.png" alt="Project speech bubbles above the pet showing active tasks and requests for attention, with source dots on the Codex and Claude Code cards" width="280">
+<img src="docs/public/images/pet-bubbles.en.png" alt="Project speech bubbles above the pet showing active tasks and requests for attention, with source dots on the Codex, Claude Code and Antigravity cards" width="280">
 
 *See active conversations and requests for attention, grouped by project. When you use both tools, source dots tell them apart.*
 
-<img src="docs/public/images/usage-widget.en.png" alt="A widget beside the pet showing remaining Codex and Claude Code usage limits" width="400">
+<img src="docs/public/images/usage-widget.en.png" alt="A widget beside the pet showing remaining Codex, Claude Code and Antigravity usage limits" width="500">
 
 *Check remaining usage limits and reset times beside the pet. The large percentages show the remaining allowance.*
 
@@ -35,7 +35,8 @@ You can also use the pet on its own, without connecting an agent.
    `WatchedKettle-<version>-public-unsigned-setup.exe` and its matching `.exe.sha256` file.
    Verify the SHA-256 as described below, then run the installer.
 2. **Choose an edition:** Select **Pet only** (`펫만`) for a desktop companion, or **Pet + assistant** (`펫 + 비서`) for task status and usage information too.
-3. **Choose your tools:** For Pet + assistant, select the Codex and/or Claude Code tools you use on this PC (Antigravity is turned on under **Connections & diagnostics** after installation).
+3. **Choose your tools:** For Pet + assistant, select the Codex, Claude Code, and Antigravity tools you use on this PC.
+   Tools whose settings folder exists are preselected, and you can change the choice later under **Connections & diagnostics**.
    Install and sign in to those tools separately first.
 4. **Launch and check:** Start Watched Kettle, right-click the pet, and open **Settings** (`설정`).
    In the assistant edition, open **Connections & diagnostics** (`연결·진단`), check each selected tool, and click **Check connection** (`연결 점검`).
@@ -99,7 +100,7 @@ In Pet + assistant, the widget and **Usage** (`사용량`) page show remaining l
 Turn on a tool (**Claude Code enabled** or **Antigravity enabled**) and its limit-fetching switch under **Connections & diagnostics** (`연결·진단`) to receive limits through `statusLine`:
 Claude Code limits update from terminal sessions (using only the VS Code extension panel does not update them), and Antigravity limits update from Antigravity CLI sessions.
 
-<img src="docs/public/images/settings-usage.en.png" alt="The Usage overview in settings showing remaining Codex limits and reset times as cards" width="720">
+<img src="docs/public/images/settings-usage.en.png" alt="The Usage overview in settings showing remaining Codex, Claude Code and Antigravity limits and reset times as cards" width="720">
 
 *Open settings for more usage details and history. The widget supports ring, bar, and chip styles.*
 
@@ -111,7 +112,7 @@ The pet follows your pointer with its gaze, performs idle actions, and can optio
 Adjust its size, opacity, shadow, and always-on-top setting, or add your own pet.
 The app remembers your last pet and its position, restoring it to a safe location if your monitor arrangement changes.
 It also includes a tray menu, Windows startup, and duplicate-instance prevention.
-Double-clicking the pet opens the settings home; you can switch this to **Open VS Code**, **Open Codex**, **Open Claude Code**, or **Open Antigravity**.
+Double-clicking the pet opens the settings home; you can switch this to **Open VS Code**, **Open Codex**, **Open Claude Code**, **Open Antigravity**, or **Wave only**.
 When the pet or widget covers another window, **lock** it so clicks pass through to the window behind, and toggle the lock with a global shortcut of your choice.
 Besides PNG/WebP images, pets can be imported from a pet ZIP or folder, a CodexPetDB or Pets Codex install command, or pets installed in Codex.
 The **About** page shows the version, what's new in it, and open-source licenses.
@@ -164,6 +165,12 @@ Restart Claude Code sessions that were open before connecting. [First connection
 In **Connections & diagnostics** (`연결·진단`), turn on both **Claude Code enabled** (`Claude Code 사용`) and **Collect Claude Code limits** (`한도 가져오기`).
 Limits arrive after the first response in a terminal session with a supported claude.ai Pro or Max subscription.
 The VS Code extension panel alone does not update them. [Limit details](docs/support-claude-code.en.md#limits)
+
+### Why are Antigravity limits missing?
+
+In **Connections & diagnostics** (`연결·진단`), turn on both **Antigravity enabled** (`Antigravity 사용`) and its limit-fetching switch (`한도 가져오기`).
+Limits arrive through the status line of Antigravity CLI sessions; using only the app or IDE does not update them.
+Restart CLI sessions that were open before you turned it on. [Antigravity details](docs/support-scope.en.md#antigravity)
 
 ### Why does the pet stay when I close settings?
 

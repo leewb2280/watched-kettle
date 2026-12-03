@@ -16,11 +16,11 @@ Codex·Claude Code·Antigravity가 작업하는 동안 화면 위의 작은 펫�
 작업 완료나 확인 요청은 말풍선으로 확인하고, 남은 사용 한도는 위젯으로 살펴보세요.
 에이전트 연결 없이 펫만 사용할 수도 있습니다.
 
-<img src="docs/public/images/pet-bubbles.png" alt="펫 위에 프로젝트별 작업 상태 말풍선이 쌓인 모습. Codex와 Claude Code 카드에 출처 색 점이 붙어 있다" width="280">
+<img src="docs/public/images/pet-bubbles.png" alt="펫 위에 프로젝트별 작업 상태 말풍선이 쌓인 모습. Codex·Claude Code·Antigravity 카드에 출처 색 점이 붙어 있다" width="280">
 
 *프로젝트별로 작업 중인 대화와 확인 요청을 모아 보여 줍니다. 두 도구를 함께 쓰면 출처 색 점으로 구분합니다.*
 
-<img src="docs/public/images/usage-widget.png" alt="Codex와 Claude Code 남은 한도를 보여 주는 사용량 위젯" width="400">
+<img src="docs/public/images/usage-widget.png" alt="Codex·Claude Code·Antigravity 남은 한도를 보여 주는 사용량 위젯" width="500">
 
 *펫 옆에서 남은 사용 한도와 초기화 시각을 확인합니다. 위젯의 큰 백분율 숫자는 남은 한도입니다.*
 
@@ -35,7 +35,8 @@ Codex·Claude Code·Antigravity가 작업하는 동안 화면 위의 작은 펫�
    `WatchedKettle-<버전>-public-unsigned-setup.exe`와 같은 이름의 `.exe.sha256` 파일을 받습니다.
    아래 방법으로 SHA-256을 확인한 뒤 설치 파일을 실행하세요.
 2. **구성 선택:** 펫만 쓰려면 `펫만`, 작업 상태와 사용량도 보려면 `펫 + 비서`를 고릅니다.
-3. **도구 선택:** `펫 + 비서`라면 이 PC에서 사용하는 Codex·Claude Code를 선택합니다(Antigravity는 설치 후 설정창 `연결·진단`에서 켭니다).
+3. **도구 선택:** `펫 + 비서`라면 이 PC에서 사용하는 Codex·Claude Code·Antigravity를 고릅니다.
+   설정 폴더가 있는 도구는 미리 체크되어 있고, 설치 뒤에도 설정창 `연결·진단`에서 바꿀 수 있습니다.
    각 도구는 별도로 설치·로그인해 두어야 합니다.
 4. **실행과 확인:** 설치 후 Watched Kettle를 실행하고 펫을 우클릭해 `설정`을 엽니다.
    비서 구성에서는 `연결·진단`에서 선택한 도구의 상태를 보고 `연결 점검`을 누릅니다.
@@ -98,7 +99,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 `연결·진단`에서 각 도구(`Claude Code 사용`·`Antigravity 사용`)와 `한도 가져오기`를 켜면 status line을 통해 한도가 갱신됩니다.
 Claude Code는 터미널에서 쓸 때(VS Code 확장 패널만 사용하면 갱신되지 않음), Antigravity는 Antigravity CLI를 쓸 때 갱신됩니다.
 
-<img src="docs/public/images/settings-usage.png" alt="Codex 남은 한도와 초기화 시각을 카드로 보여 주는 설정창 사용량 현황 화면" width="720">
+<img src="docs/public/images/settings-usage.png" alt="Codex·Claude Code·Antigravity의 남은 한도와 초기화 시각을 카드로 보여 주는 설정창 사용량 현황 화면" width="720">
 
 *더 자세한 사용량과 기록은 설정창에서 확인합니다. 위젯은 링·막대·칩 모양으로 바꿀 수 있습니다.*
 
@@ -110,7 +111,7 @@ Claude Code는 터미널에서 쓸 때(VS Code 확장 패널만 사용하면 갱
 크기·불투명도·그림자·항상 위를 조절하고 직접 만든 펫을 추가할 수 있습니다.
 마지막 펫과 위치를 기억하며, 모니터 구성이 바뀌면 안전한 위치로 복원합니다.
 트레이 메뉴, Windows 자동 시작, 중복 실행 방지도 제공합니다.
-펫을 더블클릭하면 설정창 홈을 엽니다. `VS Code 열기`, `Codex 열기`, `Claude Code 열기`, `Antigravity 열기`로 바꿀 수 있습니다.
+펫을 더블클릭하면 설정창 홈을 엽니다. `VS Code 열기`, `Codex 열기`, `Claude Code 열기`, `Antigravity 열기`, `손 흔들기만`으로 바꿀 수 있습니다.
 펫이나 위젯이 다른 창을 가리면 **고정**해서 클릭이 뒤의 창으로 지나가게 하고, 원하는 전역 단축키로 켜고 끕니다.
 펫은 PNG/WebP 이미지 외에 펫 ZIP·폴더, CodexPetDB·Pets Codex의 설치 명령어, Codex에 설치된 펫에서 가져올 수 있습니다.
 설정창 `정보`에서 버전, 이번 버전의 새로운 기능, 오픈소스 라이선스를 확인합니다.
@@ -163,6 +164,12 @@ Claude 데스크톱 앱은 hook 실행만 확인했고, 다른 IDE·`claude -p`�
 `연결·진단`에서 `Claude Code 사용`과 `한도 가져오기`를 켰는지 확인하세요.
 한도는 지원되는 claude.ai Pro·Max 구독의 터미널 세션에서 첫 응답 이후에 들어옵니다.
 VS Code 확장 패널만으로는 갱신되지 않습니다. [한도 안내](docs/support-claude-code.md#한도)
+
+### Antigravity 한도가 표시되지 않아요
+
+`연결·진단`에서 `Antigravity 사용`과 `한도 가져오기`를 켰는지 확인하세요.
+한도는 Antigravity CLI 세션의 status line으로 들어오며, 앱·IDE만 사용하면 갱신되지 않습니다.
+켜기 전에 열려 있던 CLI 세션은 다시 시작하세요. [Antigravity 안내](docs/support-scope.md#antigravity)
 
 ### 설정창을 닫아도 펫이 남아 있어요
 
