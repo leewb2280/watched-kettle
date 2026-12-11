@@ -62,6 +62,8 @@ ANTIGRAVITY_TIMEOUT_FIELDS = (
     ("antigravity/work_timeout_minutes", 10, 1, 120),
     ("antigravity/waiting_timeout_minutes", 30, 1, 240),
 )
+DEFAULT_ANTIGRAVITY_QUOTA_POLL_MINUTES = 5
+ANTIGRAVITY_QUOTA_POLL_RANGE = (0, 60)
 
 
 def _bounded_int(value, default, low, high):
@@ -229,6 +231,24 @@ class ApplicationPreferences:
             ANTIGRAVITY_TIMEOUT_FIELDS, (work_minutes, waiting_minutes)
         ):
             self.settings.setValue(key, max(low, min(high, int(value))))
+
+    def load_antigravity_quota_poll_minutes(self):
+        """Return Antigravity CLI quota poll interval in minutes (0 disables)."""
+        low, high = ANTIGRAVITY_QUOTA_POLL_RANGE
+        return _bounded_int(
+            self.settings.value(
+                "usage/antigravity_quota_poll_minutes",
+                DEFAULT_ANTIGRAVITY_QUOTA_POLL_MINUTES,
+            ),
+            DEFAULT_ANTIGRAVITY_QUOTA_POLL_MINUTES,
+            low,
+            high,
+        )
+
+    def save_antigravity_quota_poll_minutes(self, minutes):
+        low, high = ANTIGRAVITY_QUOTA_POLL_RANGE
+        clamped = max(low, min(high, int(minutes)))
+        self.settings.setValue("usage/antigravity_quota_poll_minutes", clamped)
 
     def load_usage_project_order(self, account):
         value = self.settings.value(f"usage/projects/{account}", "") if account else ""

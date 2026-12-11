@@ -2042,6 +2042,31 @@ class SettingsBridgeTests(unittest.TestCase):
                 {"epoch": 0, "key": "status_line_layout", "value": "model"},
             )
 
+    def test_antigravity_quota_poll_minutes_reach_the_running_worker(self):
+        core = self.assistant()
+        service = self.runtime.usage_vm.service
+        with patch.object(
+            service, "set_antigravity_quota_poll_minutes", create=True
+        ) as setter:
+            result = core.execute(
+                "integration.set",
+                {"epoch": 0, "key": "antigravity_quota_poll_minutes", "value": 0},
+            )
+            self.assertTrue(result["saved"])
+            # Off must stop the worker's agy runs now, not after a restart.
+            setter.assert_called_once_with(0)
+            for value in (-1, 61):
+                with self.assertRaises(CommandError):
+                    core.execute(
+                        "integration.set",
+                        {
+                            "epoch": 0,
+                            "key": "antigravity_quota_poll_minutes",
+                            "value": value,
+                        },
+                    )
+            setter.assert_called_once()
+
     def test_usage_sort_commands_keep_each_domain_order_contract(self):
         core = self.assistant()
         vm = self.runtime.usage_vm

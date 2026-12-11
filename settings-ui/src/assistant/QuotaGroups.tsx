@@ -173,7 +173,13 @@ export function QuotaGroups({
                       {row.limits.map(renderCard)}
                     </div>
                   ))}
-                  <p className="quota-note">{t("antigravity.quota_note")}</p>
+                  <p className="quota-note">
+                    {!usage.antigravity?.cli_detected
+                      ? t("antigravity.quota_note_cli_missing")
+                      : (usage.antigravity?.quota_poll_minutes ?? 5) === 0
+                        ? t("antigravity.quota_note_poll_off")
+                        : t("antigravity.quota_note")}
+                  </p>
                 </div>
               ) : (
                 <div className="quota-grid">
@@ -190,9 +196,13 @@ export function QuotaGroups({
                     ? t("message.0907")
                     : t("message.0908")
                   : group.key === "antigravity"
-                    ? usage.antigravity?.status_line === "installed"
-                      ? t("antigravity.quota_waiting")
-                      : t("antigravity.quota_waiting_disconnected")
+                    ? !usage.antigravity?.cli_detected
+                      ? t("antigravity.quota_note_cli_missing")
+                      : (usage.antigravity?.quota_poll_minutes ?? 5) > 0
+                        ? t("antigravity.quota_waiting")
+                        : usage.antigravity?.status_line === "installed"
+                          ? t("antigravity.quota_note_poll_off")
+                          : t("antigravity.quota_waiting_disconnected")
                     : t("message.0909")}
               </p>
             )}

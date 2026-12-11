@@ -59,7 +59,7 @@ Antigravity CLI·IDE·앱의 작업 상태, 대화 제목, 프로젝트별 사�
 | 작업 상태·도구 대기 | `~/.gemini/config/hooks.json`의 관리 hook(5종)과 진행 중 대화 `transcript.jsonl` 감시로 작업 중·완료·실패·대기(`ask_question`, 서브에이전트·시간 대기) 표시. `ask_question` 실제 대화 기록 재현은 미확인(자동 검사로 검증) |
 | 대화 제목·프로젝트 분류 | `conversation_summaries.db` 요약 제목(`title`·`preview`) 우선 사용 후 첫 사용자 요청 대체, `workspace_uris` 기반 프로젝트 분류. CLI·로컬 DB 구조와 자동 검사로 확인 |
 | 제목 클릭 열기 | VS Code 내장 터미널(`vscode-terminal`)은 작업 폴더의 VS Code 창 열기(`창 열기`), 앱·IDE(`app`·`ide`)는 Antigravity 앱 열기(`앱 열기`/`창 열기` 라벨, Antigravity 2.0 데스크톱 앱은 특정 대화 세션으로 이동하는 외부 딥링크를 제공하지 않아 앱 창만 앞으로 가져오거나 실행함), 일반 터미널(`cli`)은 활동 목록 열기. Antigravity IDE 안 터미널에서 `TERM_PROGRAM=vscode`가 설정되면 `vscode-terminal`로 판별해 VS Code가 열릴 수 있음(실환경 미확인) |
-| 남은 한도·초기화 시각 | Antigravity CLI `statusLine`에서 실측한 모델 묶음별(Gemini Model · Gemini 4 Argon · Gemini 4 Carbon · Claude · GPT) 한도 수집·표시. CLI 환경의 실제 payload 구조 반영 후 자동 검사로 검증 |
+| 남은 한도·초기화 시각 | Antigravity CLI `statusLine`에서 실측한 모델 묶음별(Gemini Model · Gemini 4 Argon · Gemini 4 Carbon · Claude · GPT) 한도 수집·표시. CLI 환경의 실제 payload 구조 반영 후 자동 검사로 검증. 0.15.14부터 `agy`가 설치돼 있으면 앱·편집기만 쓸 때도 `agy usage --json`으로 정한 주기(기본 5분)·작업 종료 뒤에 갱신. 이 PC의 실제 `agy` 출력으로 변환을 확인했고 주기·백오프는 자동 검사로 검증 |
 
 ## 여러 도구를 함께 쓸 때
 

@@ -14,6 +14,9 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from watched_kettle.application.logging import log_event
 from watched_kettle.features.notifications.models import NoticeRequest
+from watched_kettle.integrations.antigravity_cli_usage import (
+    AntigravityCliUsageClient,
+)
 from watched_kettle.integrations.antigravity_transcript import (
     gemini_config_dir,
     summary_metadata,
@@ -67,6 +70,14 @@ ACCOUNT_KEY = "antigravity"
 ACTIVE_BUCKET_LOAD_WINDOW = timedelta(minutes=30)
 STALE_BUCKET_AGE = timedelta(minutes=5)
 STALE_BUCKET_MISS_COUNT = 3
+DEFAULT_QUOTA_POLL_MINUTES = 5
+QUOTA_POLL_MIN_MINUTES = 0
+QUOTA_POLL_MAX_MINUTES = 60
+COMPLETION_POLL_DELAY_MS = 5_000
+RECENT_LIMITS_SKIP_SECONDS = 30.0
+NOT_FOUND_BACKOFF_SECONDS = 30 * 60.0
+ERROR_BACKOFF_SECONDS = 15 * 60.0
+_COMPLETION_EVENTS = frozenset({"done", "cancelled", "failed"})
 
 
 @dataclass(frozen=True)
@@ -114,11 +125,19 @@ class AntigravityUsageService(QObject):
         config_dir=None,
         enabled=True,
         parent=None,
+        quota_poll_minutes=DEFAULT_QUOTA_POLL_MINUTES,
+        cli_client=None,
+        now_monotonic=monotonic,
     ):
         super().__init__(parent)
         self.repository = repository
         self.config_dir = Path(config_dir) if config_dir else gemini_config_dir()
         self.enabled = bool(enabled)
+        self.quota_poll_minutes = max(
+            QUOTA_POLL_MIN_MINUTES,
+            min(QUOTA_POLL_MAX_MINUTES, int(quota_poll_minutes)),
+        )
+        self._now_monotonic = now_monotonic
         self.reset_display = REMAINING
         self.snapshot = AntigravityUsageSnapshot()
         self.titles: dict[str, str] = {}
@@ -133,9 +152,25 @@ class AntigravityUsageService(QObject):
         self._history: list[QuotaSample] = []
         self._stored: dict[str, QuotaSample] = {}
         self._group_miss_counts: dict[str, int] = {}
+        self._last_limits_observed_monotonic: float | None = None
+        self._backoff_until = 0.0
+        self._last_poll_error = ""
+        self.cli_client = (
+            cli_client
+            if cli_client is not None
+            else AntigravityCliUsageClient(parent=self)
+        )
+        self.cli_client.limits_fetched.connect(self._on_cli_limits_fetched)
+        self.cli_client.fetch_failed.connect(self._on_cli_fetch_failed)
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.tick)
+        self.quota_poll_timer = QTimer(self)
+        self.quota_poll_timer.timeout.connect(self._on_quota_poll_timer)
+        self.completion_poll_timer = QTimer(self)
+        self.completion_poll_timer.setSingleShot(True)
+        self.completion_poll_timer.setInterval(COMPLETION_POLL_DELAY_MS)
+        self.completion_poll_timer.timeout.connect(self._on_completion_poll_timer)
 
     def start(self):
         if self.repository is None:
@@ -150,18 +185,36 @@ class AntigravityUsageService(QObject):
             return
         self._load_limits(self._account)
         self._schedule(0)
+        self._sync_quota_poll_timer()
+        if self.quota_poll_minutes > 0:
+            self._poll_limits(force=False)
 
     def close(self):
         self._closed = True
         self.timer.stop()
+        self.quota_poll_timer.stop()
+        self.completion_poll_timer.stop()
+        if self.cli_client is not None:
+            self.cli_client.close()
 
     def set_reset_display(self, display):
         self.reset_display = normalize_reset_display(display)
+
+    def set_quota_poll_minutes(self, minutes):
+        clamped = max(QUOTA_POLL_MIN_MINUTES, min(QUOTA_POLL_MAX_MINUTES, int(minutes)))
+        previous = self.quota_poll_minutes
+        self.quota_poll_minutes = clamped
+        self._backoff_until = 0.0
+        self._sync_quota_poll_timer()
+        if clamped > 0 and previous == 0 and self.enabled and not self._closed:
+            self._poll_limits(force=False)
 
     def set_enabled(self, enabled):
         self.enabled = bool(enabled)
         if not self.enabled:
             self.timer.stop()
+            self.quota_poll_timer.stop()
+            self.completion_poll_timer.stop()
             self._pass = None
             self._queue.clear()
             self._publish(
@@ -170,8 +223,12 @@ class AntigravityUsageService(QObject):
                 )
             )
         else:
+            self._backoff_until = 0.0
             self._load_limits(self._account)
             self._schedule(0)
+            self._sync_quota_poll_timer()
+            if self.quota_poll_minutes > 0:
+                self._poll_limits(force=False)
 
     def observe_agent_payload(self, payload):
         if not self.enabled or not isinstance(payload, dict):
@@ -181,6 +238,12 @@ class AntigravityUsageService(QObject):
         if payload.get("event") == "rate_limits":
             self._observe_limits(payload)
             return
+        if (
+            self.quota_poll_minutes > 0
+            and payload.get("event") in _COMPLETION_EVENTS
+            and not self._closed
+        ):
+            self.completion_poll_timer.start(COMPLETION_POLL_DELAY_MS)
         if not self._queue and self._pass is None:
             self._schedule(HOOK_DELAY_MS)
 
@@ -188,7 +251,69 @@ class AntigravityUsageService(QObject):
         if not self.enabled or self._closed:
             return False
         self._schedule(0)
+        self.refresh_limits()
         return True
+
+    def refresh_limits(self):
+        if not self.enabled or self._closed:
+            return False
+        return self._poll_limits(force=True)
+
+    def _sync_quota_poll_timer(self):
+        if self._closed or not self.enabled or self.quota_poll_minutes <= 0:
+            self.quota_poll_timer.stop()
+            self.completion_poll_timer.stop()
+            return
+        interval_ms = self.quota_poll_minutes * 60_000
+        if (
+            not self.quota_poll_timer.isActive()
+            or self.quota_poll_timer.interval() != interval_ms
+        ):
+            self.quota_poll_timer.start(interval_ms)
+
+    def _on_quota_poll_timer(self):
+        self._poll_limits(force=False)
+
+    def _on_completion_poll_timer(self):
+        self._poll_limits(force=False)
+
+    def _poll_limits(self, *, force=False):
+        if self._closed or not self.enabled or self.cli_client is None:
+            return False
+        now = self._now_monotonic()
+        if not force:
+            if self.quota_poll_minutes <= 0:
+                return False
+            if now < self._backoff_until:
+                return False
+            if (
+                self._last_limits_observed_monotonic is not None
+                and now - self._last_limits_observed_monotonic
+                < RECENT_LIMITS_SKIP_SECONDS
+            ):
+                return False
+        else:
+            self._backoff_until = 0.0
+        return bool(self.cli_client.fetch())
+
+    def _on_cli_limits_fetched(self, payload):
+        if self._closed or not self.enabled:
+            return
+        self._backoff_until = 0.0
+        self._last_poll_error = ""
+        self._observe_limits(payload)
+
+    def _on_cli_fetch_failed(self, error_code):
+        if self._closed:
+            return
+        code = str(error_code or "unknown")
+        self._last_poll_error = code
+        delay = (
+            NOT_FOUND_BACKOFF_SECONDS
+            if code == "executable_not_found"
+            else ERROR_BACKOFF_SECONDS
+        )
+        self._backoff_until = self._now_monotonic() + delay
 
     def _load_limits(self, account):
         self._latest = {}
@@ -262,6 +387,7 @@ class AntigravityUsageService(QObject):
         samples = samples_from_payload(payload)
         if not samples:
             return
+        self._last_limits_observed_monotonic = self._now_monotonic()
         seen_groups = {split_sample_window(sample.window)[0] for sample in samples}
         observed = max(sample.observed_at for sample in samples)
         for group in seen_groups:

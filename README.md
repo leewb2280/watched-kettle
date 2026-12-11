@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[로드맵](ROADMAP.md) · [0.15.13 패치노트](docs/release-notes/v0.15.13.md) · [배포 준비 상태](RELEASE_READINESS.md)
+[로드맵](ROADMAP.md) · [0.15.14 패치노트](docs/release-notes/v0.15.14.md) · [배포 준비 상태](RELEASE_READINESS.md)
 
 **코딩 에이전트의 작업 상태를 알려 주는 데스크톱 펫**
 
@@ -98,6 +98,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 펫 옆 위젯과 설정창의 `사용량`에서 남은 한도·초기화 시각·오늘 시간대별 활동을 확인합니다(펫+비서).
 `연결·진단`에서 각 도구(`Claude Code 사용`·`Antigravity 사용`)와 `한도 가져오기`를 켜면 status line을 통해 한도가 갱신됩니다.
 Claude Code는 터미널에서 쓸 때(VS Code 확장 패널만 사용하면 갱신되지 않음), Antigravity는 Antigravity CLI를 쓸 때 갱신됩니다.
+Antigravity CLI(`agy`)가 설치돼 있으면 Antigravity 앱·편집기만 쓸 때도 정한 주기(기본 5분)로 한도를 가져옵니다.
 
 <img src="docs/public/images/settings-usage.png" alt="Codex·Claude Code·Antigravity의 남은 한도와 초기화 시각을 카드로 보여 주는 설정창 사용량 현황 화면" width="720">
 
@@ -168,7 +169,8 @@ VS Code 확장 패널만으로는 갱신되지 않습니다. [한도 안내](doc
 ### Antigravity 한도가 표시되지 않아요
 
 `연결·진단`에서 `Antigravity 사용`과 `한도 가져오기`를 켰는지 확인하세요.
-한도는 Antigravity CLI 세션의 status line으로 들어오며, 앱·IDE만 사용하면 갱신되지 않습니다.
+한도는 Antigravity CLI 세션의 status line으로 들어오고, 앱·IDE만 쓸 때는 설치된 Antigravity CLI(`agy`)로 가져옵니다.
+`agy`를 찾지 못하면 앱·IDE만 쓸 때는 갱신되지 않으니, 진단 목록의 `Antigravity CLI (agy)` 항목과 `세부 설정`의 `한도 자동 갱신 주기`를 확인하세요.
 켜기 전에 열려 있던 CLI 세션은 다시 시작하세요. [Antigravity 안내](docs/support-scope.md#antigravity)
 
 ### 설정창을 닫아도 펫이 남아 있어요

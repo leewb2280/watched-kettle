@@ -3181,16 +3181,16 @@
     "value": "Working status timeout"
   },
   "message.0841": {
-    "sourceRevision": 1,
-    "value": "Clears the working status after this long without a Claude Code signal. Tool execution uses the waiting timeout."
+    "sourceRevision": 2,
+    "value": "Clears the working status after this long without a Claude Code signal."
   },
   "message.0842": {
     "sourceRevision": 1,
     "value": "Waiting status timeout"
   },
   "message.0843": {
-    "sourceRevision": 1,
-    "value": "Clears permission requests, background waits, and tool execution status after this long without a signal. Rejections and interruptions are detected immediately."
+    "sourceRevision": 2,
+    "value": "Clears permission request and tool run status after this long without a signal."
   },
   "message.0844": {
     "sourceRevision": 1,
@@ -6686,29 +6686,13 @@
     "sourceRevision": 1,
     "value": "Zoom with the wheel. Pan with Space+drag or the middle button."
   },
-  "whats_new.01513.antigravity_activity": {
+  "whats_new.01514.antigravity_auto_refresh": {
     "sourceRevision": 1,
-    "value": "Supports Antigravity CLI, IDE, and app task status, tool waits, completion notices, and project bubbles."
+    "value": "Antigravity limits now refresh automatically through the installed Antigravity CLI (agy), on your chosen interval and right after a task ends, even while you work in the Antigravity app."
   },
-  "whats_new.01513.antigravity_limits": {
+  "whats_new.01514.antigravity_poll_setting": {
     "sourceRevision": 1,
-    "value": "Shows live remaining limits and reset times for Gemini, Argon, Carbon, Claude, and GPT from Antigravity CLI statusLine."
-  },
-  "whats_new.01513.antigravity_usage": {
-    "sourceRevision": 1,
-    "value": "Collects Antigravity token usage by project and conversation from local transcripts and the summary DB."
-  },
-  "whats_new.01513.antigravity_launcher": {
-    "sourceRevision": 1,
-    "value": "Adds Open Antigravity as a pet double-click action and opens VS Code terminals or the Antigravity app from bubbles."
-  },
-  "whats_new.01513.limit_percent_format": {
-    "sourceRevision": 2,
-    "value": "Aligns whole-number limit percentages and cleaner limit-reached and reset notices across the widget, cards, and bubbles."
-  },
-  "whats_new.01513.widget_emphasis": {
-    "sourceRevision": 1,
-    "value": "Lets you pick the widget's main limit separately for Codex, Claude Code, and Antigravity and choose what automatic mode compares."
+    "value": "Choose the automatic limit refresh interval (Off to 30 min) in Antigravity's detailed settings under Connections & Diagnostics, and see whether the agy CLI was found in the checklist."
   },
   "antigravity.default_title": {
     "sourceRevision": 1,
@@ -6763,12 +6747,12 @@
     "value": "Open Antigravity"
   },
   "antigravity.quota_note": {
-    "sourceRevision": 4,
-    "value": "Updates only while you use the CLI."
+    "sourceRevision": 5,
+    "value": "Updates automatically at your chosen interval even while using the app when Antigravity CLI (agy) is installed."
   },
   "antigravity.quota_waiting": {
-    "sourceRevision": 2,
-    "value": "Real remaining limits will appear here once you start a conversation in Antigravity CLI."
+    "sourceRevision": 3,
+    "value": "Limits will be fetched automatically through Antigravity CLI (agy) shortly."
   },
   "antigravity.quota_waiting_disconnected": {
     "sourceRevision": 1,
@@ -6863,8 +6847,8 @@
     "value": "Could not restore the Antigravity statusLine. Check its settings file."
   },
   "antigravity.work_minutes_description": {
-    "sourceRevision": 1,
-    "value": "Clears the working status after this long without an Antigravity signal. Tool execution uses the waiting timeout."
+    "sourceRevision": 2,
+    "value": "Clears the working status after this long without an Antigravity signal."
   },
   "antigravity.usage_offline": {
     "sourceRevision": 1,
@@ -6991,16 +6975,16 @@
     "value": "After 15 minutes without new data, the widget grays out and shows its age."
   },
   "antigravity.status_line_cli_note": {
-    "sourceRevision": 1,
-    "value": "Updates only while you use the Antigravity CLI."
+    "sourceRevision": 2,
+    "value": "Updates immediately via statusLine while using the terminal CLI, and automatically at your chosen interval via the installed agy CLI while using the app."
   },
   "antigravity.terminal_help_title": {
     "sourceRevision": 1,
     "value": "Using Antigravity in a terminal"
   },
   "antigravity.terminal_help": {
-    "sourceRevision": 1,
-    "value": "Antigravity limits update only while you use the Antigravity CLI ({command}) in a terminal. Usage in the Antigravity editor is reflected the next time you use the CLI."
+    "sourceRevision": 2,
+    "value": "Antigravity limits update automatically at your chosen interval even while using the app when Antigravity CLI ({command}) is installed. Using the CLI directly in a terminal also updates immediately via statusLine."
   },
   "antigravity.keybinding_help": {
     "sourceRevision": 1,
@@ -7037,5 +7021,57 @@
   "antigravity.help_effort": {
     "sourceRevision": 1,
     "value": "pick this session's reasoning effort (low to max)"
+  },
+  "antigravity.quota_poll_label": {
+    "sourceRevision": 1,
+    "value": "Automatic limit refresh interval"
+  },
+  "antigravity.quota_poll_description": {
+    "sourceRevision": 3,
+    "value": "Fetches limits through agy even while you use the app. When off, limits update only from the terminal CLI."
+  },
+  "antigravity.quota_poll_off": {
+    "sourceRevision": 2,
+    "value": "Off"
+  },
+  "antigravity.cli_check_label": {
+    "sourceRevision": 1,
+    "value": "Antigravity CLI (agy)"
+  },
+  "antigravity.cli_detected": {
+    "sourceRevision": 1,
+    "value": "Detected"
+  },
+  "antigravity.cli_missing_value": {
+    "sourceRevision": 1,
+    "value": "Not found (agy required for auto limit refresh)"
+  },
+  "antigravity.cli_missing_note": {
+    "sourceRevision": 1,
+    "value": "Antigravity CLI (agy) was not found on this PC. Install agy to automatically refresh pet limits while using the Antigravity app."
+  },
+  "antigravity.quota_note_cli_missing": {
+    "sourceRevision": 1,
+    "value": "Antigravity CLI (agy) is not installed on this PC, so limits cannot auto-refresh while using the app. Install agy to enable it."
+  },
+  "antigravity.quota_note_poll_off": {
+    "sourceRevision": 1,
+    "value": "Automatic refresh is off. Enable a refresh interval under Connections & Diagnostics, or use the CLI to update."
+  },
+  "integration.setting_tip_label": {
+    "sourceRevision": 1,
+    "value": "About {name}"
+  },
+  "integration.work_minutes_tip": {
+    "sourceRevision": 1,
+    "value": "While a tool runs, the waiting timeout applies instead."
+  },
+  "integration.waiting_minutes_tip": {
+    "sourceRevision": 1,
+    "value": "Background waits use the same timeout. Rejections and interruptions are detected right away."
+  },
+  "antigravity.quota_poll_tip": {
+    "sourceRevision": 1,
+    "value": "Requires Antigravity CLI (agy) signed in with a Google account."
   }
 }

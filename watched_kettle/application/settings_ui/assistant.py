@@ -465,6 +465,8 @@ class AssistantSettingsAdapter:
                 )
                 if getattr(vm, "antigravity_enabled", False)
                 else None,
+                cli_detected=self._antigravity_cli_detected(),
+                quota_poll_minutes=self._antigravity_quota_poll_minutes(),
             )
             if antigravity is not None
             else None,
@@ -584,6 +586,7 @@ class AssistantSettingsAdapter:
                     "claude_code_waiting_minutes",
                     "antigravity_work_minutes",
                     "antigravity_waiting_minutes",
+                    "antigravity_quota_poll_minutes",
                 ),
             )
             if key in ("claude_code_work_minutes", "claude_code_waiting_minutes"):
@@ -593,6 +596,12 @@ class AssistantSettingsAdapter:
                 else:
                     waiting = integer(args.get("value"), 1, 240)
                 self.runtime.set_claude_code_timeouts(work, waiting)
+            elif key == "antigravity_quota_poll_minutes":
+                # The usage view model saves it and retimes the running worker,
+                # so switching to Off stops agy runs without a restart.
+                self.usage.set_antigravity_quota_poll_minutes(
+                    integer(args.get("value"), 0, 60)
+                )
             else:
                 work, waiting = self.runtime.preferences.load_antigravity_timeouts()
                 if key == "antigravity_work_minutes":
@@ -908,11 +917,30 @@ class AssistantSettingsAdapter:
         )
         return choice(args.get("provider", "codex"), providers)
 
+    def _antigravity_cli_detected(self):
+        detector = getattr(self.runtime, "antigravity_cli_detected", None)
+        if callable(detector):
+            try:
+                return bool(detector())
+            except OSError, RuntimeError:
+                return False
+        return False
+
+    def _antigravity_quota_poll_minutes(self):
+        loader = getattr(
+            self.runtime.preferences, "load_antigravity_quota_poll_minutes", None
+        )
+        if callable(loader):
+            return int(loader())
+        return int(getattr(self.usage, "antigravity_quota_poll_minutes", 5))
+
     def _antigravity_snapshot(self):
         vm = self.runtime.integrations_vm
         if "antigravity" not in vm.providers:
             return None
         work, waiting = self.runtime.preferences.load_antigravity_timeouts()
+        poll_minutes = self._antigravity_quota_poll_minutes()
+        cli_detected = self._antigravity_cli_detected()
         if not getattr(self.usage, "antigravity_enabled", False):
             return dict(
                 active=False,
@@ -925,6 +953,8 @@ class AssistantSettingsAdapter:
                 ),
                 work_minutes=work,
                 waiting_minutes=waiting,
+                quota_poll_minutes=poll_minutes,
+                cli_detected=cli_detected,
                 status_line=None,
             )
         install = vm.install_status("antigravity")
@@ -939,6 +969,8 @@ class AssistantSettingsAdapter:
             ),
             work_minutes=work,
             waiting_minutes=waiting,
+            quota_poll_minutes=poll_minutes,
+            cli_detected=cli_detected,
             status_line=self._antigravity_status_line_snapshot(),
         )
 

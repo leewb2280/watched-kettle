@@ -49,6 +49,7 @@ class WorkerPreferences:
     selected_limit_key: str = ""
     claude_code_enabled: bool = True
     antigravity_enabled: bool = False
+    antigravity_quota_poll_minutes: int = 5
     reset_display: str = "remaining"
     claude_code_summary: bool = True
     antigravity_summary: bool = True
@@ -247,6 +248,7 @@ class _UsageWorker(QObject):
             config_dir=self.gemini_config_dir,
             enabled=self.preferences.antigravity_enabled,
             parent=self,
+            quota_poll_minutes=self.preferences.antigravity_quota_poll_minutes,
         )
         self.antigravity.set_reset_display(self.preferences.reset_display)
         self.antigravity.snapshot_changed.connect(self.antigravity_result)
@@ -390,6 +392,9 @@ class UsageWorkerService(QObject):
             if hasattr(preferences, "load_antigravity_usage_enabled")
             else False
         )
+        self.antigravity_quota_poll_minutes = int(
+            _load(preferences, "load_antigravity_quota_poll_minutes", 5)
+        )
         self.quiet_summary_enabled = preferences.load_usage_quiet_summary_enabled()
         self.claude_code_summary_enabled = _load(
             preferences,
@@ -432,6 +437,7 @@ class UsageWorkerService(QObject):
                 preferences.load_usage_widget_limit_key(),
                 self.claude_code_enabled,
                 self.antigravity_enabled,
+                self.antigravity_quota_poll_minutes,
                 preferences.load_usage_widget_reset_display(),
                 self.claude_code_summary_enabled,
                 self.antigravity_summary_enabled,
@@ -590,6 +596,8 @@ class UsageWorkerService(QObject):
         return format_tray_summary(self.snapshot.for_display())
 
     def refresh(self, force=False):
+        # Antigravity has its own refresh command (UsageViewModel.refresh_requested
+        # sends it), which also fetches limits through agy; this one is Codex's.
         if not self.enabled or self._closed:
             return False
         if self.snapshot.refresh.busy:
@@ -773,6 +781,12 @@ class UsageWorkerService(QObject):
         if hasattr(self.preferences, "save_antigravity_usage_enabled"):
             self.preferences.save_antigravity_usage_enabled(self.antigravity_enabled)
         return self.antigravity("set_enabled", self.antigravity_enabled)
+
+    def set_antigravity_quota_poll_minutes(self, minutes):
+        clamped = max(0, min(60, int(minutes)))
+        self.antigravity_quota_poll_minutes = clamped
+        _save(self.preferences, "save_antigravity_quota_poll_minutes", clamped)
+        return self.antigravity("set_quota_poll_minutes", clamped)
 
     def set_quiet_summary_enabled(self, enabled):
         self.quiet_summary_enabled = bool(enabled)

@@ -153,7 +153,7 @@
 4. 이미 열려 있던 Claude Code·Antigravity 세션을 다시 시작하고 새 작업을 실행합니다.
    `연결 점검`에서 최근 이벤트 수신을 확인하세요. Codex는 점검 결과에 신뢰 승인 안내가 있으면 따릅니다.
 5. `Claude Code 사용`이나 `Antigravity 사용`을 켜면 같은 곳의 `한도 가져오기`도 함께 켜집니다. 한도만 끄려면 이 스위치를 끕니다.
-   Claude Code 한도는 지원되는 claude.ai Pro·Max 구독의 터미널 세션에서 첫 응답 이후에 들어오고(VS Code 확장 패널만 사용하면 갱신되지 않음), Antigravity 한도는 Antigravity CLI 응답의 `statusLine`으로 들어옵니다.
+   Claude Code 한도는 지원되는 claude.ai Pro·Max 구독의 터미널 세션에서 첫 응답 이후에 들어오고(VS Code 확장 패널만 사용하면 갱신되지 않음), Antigravity 한도는 Antigravity CLI 응답의 `statusLine`으로 들어오고, `agy`가 설치돼 있으면 앱 사용 중에도 정한 주기로 갱신됩니다.
 
 펫만 구성에는 연결 메뉴가 없습니다. 연결이 실패해도 펫은 계속 동작합니다.
 
@@ -514,7 +514,7 @@ Claude Code의 `한도 가져오기`(`Claude Code 사용`을 켜면 함께 켜�
 VS Code에서 쓰는 방법은 같은 곳의 `터미널에서 쓰는 방법`을 참고합니다. 도구·실행 위치별로 지원하는 범위는
 [Claude Code 지원 범위](support-claude-code.md)에 있습니다.
 
-`Antigravity 한도 가져오기`는 Antigravity CLI(`agy`)의 `statusLine`으로 모델 묶음별 한도를 받으므로, 터미널에서 CLI를 쓰는 동안에만 갱신됩니다. Antigravity 편집기에서 쓴 양은 다음에 CLI를 쓸 때 함께 반영됩니다. 같은 곳의 `터미널에서 쓰는 방법`에 VS Code에서 단축키(`Ctrl+Alt+'`)로 CLI를 여는 방법과 이어 하기·대화 목록·모델·추론 강도 같은 `agy` 명령을 정리했습니다.
+`Antigravity 한도 가져오기`는 Antigravity CLI(`agy`)의 `statusLine`으로 모델 묶음별 한도를 받으므로, 터미널에서 CLI를 쓰는 동안 바로 갱신됩니다. 0.15.14부터는 이 PC에 `agy`가 설치돼 있으면 Antigravity 앱·편집기만 쓸 때도 앱이 `agy usage --json`(한도 조회만 하며 대화를 만들거나 한도를 쓰지 않음)으로 남은 한도를 가져옵니다. `세부 설정`의 `한도 자동 갱신 주기`(기본 5분, `끄기`·1~30분)마다, Antigravity 작업이 끝나고 5초 뒤, 사용량 화면에서 새로 고칠 때 가져오며, 끄면 터미널에서 CLI를 쓸 때만 갱신됩니다. `agy`는 PATH와 공식 설치 위치(`%LOCALAPPDATA%\agy\bin`)에서 찾고 Google 계정으로 로그인돼 있어야 합니다. 찾았는지는 진단 목록의 `Antigravity CLI (agy)`에서 확인합니다. 같은 곳의 `터미널에서 쓰는 방법`에 VS Code에서 단축키(`Ctrl+Alt+'`)로 CLI를 여는 방법과 이어 하기·대화 목록·모델·추론 강도 같은 `agy` 명령을 정리했습니다.
 
 알림 잠시 쉬기는 `꾸미기 → 말풍선`에 있습니다. 일정 알림은 수신·표시 준비만 되어 있고 외부 일정 시스템과는 아직 연결하지 않았습니다.
 

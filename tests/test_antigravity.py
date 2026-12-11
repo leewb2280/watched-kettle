@@ -2169,5 +2169,281 @@ class AntigravityStatusLineTests(unittest.TestCase):
                 self.assertEqual(overlay_buckets[1].primary.remaining_percent, 90.0)
 
 
+class AntigravityCliUsageTests(unittest.TestCase):
+    def test_parse_antigravity_usage_json_converts_real_cli_payload(self):
+        from watched_kettle.integrations.antigravity_cli_usage import (
+            parse_antigravity_usage_json,
+        )
+
+        now = datetime(2026, 12, 11, 14, 0, tzinfo=timezone.utc)
+        raw = json.dumps(
+            {
+                "conversation_id": "",
+                "status": "SUCCESS",
+                "duration_seconds": 0,
+                "num_turns": 0,
+                "command": {
+                    "name": "usage",
+                    "data": {
+                        "groups": [
+                            {
+                                "name": "Gemini Models",
+                                "buckets": [
+                                    {
+                                        "id": "gemini-weekly",
+                                        "window": "weekly",
+                                        "remaining_fraction": 0.89,
+                                        "reset_time": "2026-12-15T03:00:00Z",
+                                    },
+                                    {
+                                        "id": "gemini-5h",
+                                        "window": "5h",
+                                        "remaining_fraction": 0.88,
+                                        "reset_time": "2026-12-11T17:00:00Z",
+                                    },
+                                ],
+                            },
+                            {
+                                "name": "Claude and GPT models",
+                                "buckets": [
+                                    {
+                                        "id": "3p-weekly",
+                                        "window": "weekly",
+                                        "remaining_fraction": 1.0,
+                                    },
+                                    {
+                                        "id": "3p-5h",
+                                        "window": "5h",
+                                        "remaining_fraction": 1.0,
+                                    },
+                                ],
+                            },
+                        ]
+                    },
+                },
+            }
+        ).encode("utf-8")
+
+        event, error = parse_antigravity_usage_json(raw, collected_at=now.timestamp())
+        self.assertEqual(error, "")
+        self.assertIsNotNone(event)
+        assert event is not None
+        self.assertEqual(event["source"], "antigravity")
+        self.assertEqual(event["event"], "rate_limits")
+        self.assertIn("gemini", event["buckets"])
+        self.assertIn("claude_gpt", event["buckets"])
+        self.assertEqual(event["buckets"]["gemini"]["five_hour_percent"], 12.0)
+        self.assertEqual(event["buckets"]["gemini"]["seven_day_percent"], 11.0)
+        self.assertEqual(event["buckets"]["claude_gpt"]["five_hour_percent"], 0.0)
+        self.assertEqual(event["buckets"]["claude_gpt"]["seven_day_percent"], 0.0)
+
+        bad_event, bad_err = parse_antigravity_usage_json(
+            b'{"status": "ERROR"}', collected_at=now.timestamp()
+        )
+        self.assertIsNone(bad_event)
+        self.assertEqual(bad_err, "cli_status_error")
+
+        empty_event, empty_err = parse_antigravity_usage_json(b"")
+        self.assertIsNone(empty_event)
+        self.assertEqual(empty_err, "empty_output")
+
+        invalid_event, invalid_err = parse_antigravity_usage_json(b"{not-json")
+        self.assertIsNone(invalid_event)
+        self.assertEqual(invalid_err, "invalid_json")
+
+    def test_find_antigravity_cli_program_honors_explicit_env(self):
+        from watched_kettle.integrations.antigravity_cli_usage import (
+            find_antigravity_cli_program,
+        )
+
+        with tempfile.TemporaryDirectory() as folder:
+            fake_cli = Path(folder) / "agy.exe"
+            fake_cli.write_bytes(b"")
+            self.assertEqual(
+                find_antigravity_cli_program(
+                    {"ANTIGRAVITY_CLI_EXECUTABLE": str(fake_cli)}
+                ),
+                str(fake_cli),
+            )
+            self.assertEqual(
+                find_antigravity_cli_program({"ANTIGRAVITY_CLI_EXECUTABLE": ""}),
+                "",
+            )
+
+    def test_find_antigravity_cli_program_falls_back_to_installer_folder(self):
+        from watched_kettle.integrations.antigravity_cli_usage import (
+            find_antigravity_cli_program,
+        )
+
+        # The official installer puts agy in %LOCALAPPDATA%\agy\bin; an app
+        # started before PATH picked it up must still find it there.
+        with tempfile.TemporaryDirectory() as folder:
+            cli = Path(folder) / "agy" / "bin" / "agy.exe"
+            cli.parent.mkdir(parents=True)
+            cli.write_bytes(b"")
+            self.assertEqual(
+                find_antigravity_cli_program({"LOCALAPPDATA": folder}), str(cli)
+            )
+
+    def test_find_antigravity_cli_program_skips_a_cmd_shim_on_path(self):
+        from watched_kettle.integrations.antigravity_cli_usage import (
+            find_antigravity_cli_program,
+        )
+
+        # QProcess cannot start a .cmd directly, so a shim on PATH must not
+        # be reported as agy or hide the installer's agy.exe.
+        with tempfile.TemporaryDirectory() as folder:
+            shims = Path(folder) / "shims"
+            shims.mkdir()
+            (shims / "agy.cmd").write_text("@echo off", encoding="ascii")
+            local = Path(folder) / "local"
+            environment = {
+                "PATH": str(shims),
+                "PATHEXT": ".CMD;.EXE",
+                "LOCALAPPDATA": str(local),
+            }
+            with (
+                patch.dict(os.environ, environment),
+                patch.object(Path, "home", return_value=Path(folder) / "home"),
+            ):
+                os.environ.pop("ANTIGRAVITY_CLI_EXECUTABLE", None)
+                self.assertEqual(find_antigravity_cli_program(), "")
+                cli = local / "agy" / "bin" / "agy.exe"
+                cli.parent.mkdir(parents=True)
+                cli.write_bytes(b"")
+                self.assertEqual(find_antigravity_cli_program(), str(cli))
+
+    def test_antigravity_service_polls_on_schedule_completion_and_backoff(self):
+        from PySide6.QtCore import QObject, Signal
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.instance() or QApplication([])
+
+        class FakeCliClient(QObject):
+            limits_fetched = Signal(dict)
+            fetch_failed = Signal(str)
+
+            def __init__(self):
+                super().__init__()
+                self.fetch_count = 0
+                self.closed = False
+
+            def fetch(self):
+                self.fetch_count += 1
+                return True
+
+            def close(self):
+                self.closed = True
+
+        clock = [1000.0]
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            db = DatabaseManager(root / "state.sqlite3")
+            self.assertTrue(db.start().available)
+            try:
+                repo = AntigravityRepository(db)
+                cli = FakeCliClient()
+                service = AntigravityUsageService(
+                    repo,
+                    config_dir=root / "gemini",
+                    enabled=True,
+                    quota_poll_minutes=5,
+                    cli_client=cli,
+                    now_monotonic=lambda: clock[0],
+                )
+                try:
+                    service.start()
+                    self.assertTrue(service.quota_poll_timer.isActive())
+                    self.assertEqual(service.quota_poll_timer.interval(), 5 * 60_000)
+                    # Startup triggers an initial poll when enabled and > 0.
+                    self.assertEqual(cli.fetch_count, 1)
+
+                    now = datetime.now(timezone.utc)
+                    cli.limits_fetched.emit(
+                        {
+                            "source": "antigravity",
+                            "event": "rate_limits",
+                            "collected_at": now.timestamp(),
+                            "buckets": {
+                                "gemini": {
+                                    "five_hour_percent": 15.0,
+                                    "five_hour_resets_at": int(
+                                        (now + timedelta(hours=4)).timestamp()
+                                    ),
+                                }
+                            },
+                        }
+                    )
+                    self.assertEqual(
+                        service.snapshot.buckets[0].primary.remaining_percent, 85.0
+                    )
+
+                    # Within 30s of fresh limits, automatic poll is skipped.
+                    clock[0] += 10.0
+                    service._on_quota_poll_timer()
+                    self.assertEqual(cli.fetch_count, 1)
+
+                    # After 30s, completion hook schedules completion timer and polls.
+                    clock[0] += 30.0
+                    service.observe_agent_payload(
+                        {"source": "antigravity", "event": "done", "session_id": "s1"}
+                    )
+                    self.assertTrue(service.completion_poll_timer.isActive())
+                    service._on_completion_poll_timer()
+                    self.assertEqual(cli.fetch_count, 2)
+
+                    # Failure triggers backoff; automatic poll skips during backoff.
+                    cli.fetch_failed.emit("executable_not_found")
+                    clock[0] += 60.0
+                    service._on_quota_poll_timer()
+                    self.assertEqual(cli.fetch_count, 2)
+
+                    # Manual refresh resets backoff and fetches immediately.
+                    service.refresh_limits()
+                    self.assertEqual(cli.fetch_count, 3)
+
+                    # Setting poll minutes to 0 stops timers and skips completion poll.
+                    service.set_quota_poll_minutes(0)
+                    self.assertFalse(service.quota_poll_timer.isActive())
+                    self.assertFalse(service.completion_poll_timer.isActive())
+                    service.observe_agent_payload(
+                        {"source": "antigravity", "event": "done", "session_id": "s2"}
+                    )
+                    self.assertFalse(service.completion_poll_timer.isActive())
+
+                    # Re-enabling from 0 restarts timer and polls once (past 30s).
+                    clock[0] += 60.0
+                    service.set_quota_poll_minutes(10)
+                    self.assertTrue(service.quota_poll_timer.isActive())
+                    self.assertEqual(service.quota_poll_timer.interval(), 10 * 60_000)
+                    self.assertEqual(cli.fetch_count, 4)
+                finally:
+                    service.close()
+                self.assertTrue(cli.closed)
+            finally:
+                db.close()
+
+    def test_preferences_store_and_clamp_antigravity_quota_poll_minutes(self):
+        from PySide6.QtCore import QSettings
+
+        from watched_kettle.app_preferences import ApplicationPreferences
+
+        with tempfile.TemporaryDirectory() as folder:
+            ini = Path(folder) / "prefs.ini"
+            prefs = ApplicationPreferences(
+                QSettings(str(ini), QSettings.Format.IniFormat)
+            )
+            self.assertEqual(prefs.load_antigravity_quota_poll_minutes(), 5)
+            prefs.save_antigravity_quota_poll_minutes(15)
+            self.assertEqual(prefs.load_antigravity_quota_poll_minutes(), 15)
+            prefs.save_antigravity_quota_poll_minutes(0)
+            self.assertEqual(prefs.load_antigravity_quota_poll_minutes(), 0)
+            prefs.save_antigravity_quota_poll_minutes(999)
+            self.assertEqual(prefs.load_antigravity_quota_poll_minutes(), 60)
+            prefs.save_antigravity_quota_poll_minutes(-5)
+            self.assertEqual(prefs.load_antigravity_quota_poll_minutes(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

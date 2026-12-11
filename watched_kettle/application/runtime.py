@@ -39,6 +39,9 @@ from watched_kettle.ui.actionable_bubbles import (
 from watched_kettle.features.pet.viewmodel import PetViewModel
 from watched_kettle.features.settings.viewmodel import SettingsViewModel
 from watched_kettle.features.usage.viewmodel import UsageViewModel
+from watched_kettle.integrations.antigravity_cli_usage import (
+    find_antigravity_cli_program,
+)
 from watched_kettle.integrations.antigravity_install import AntigravityHookInstaller
 from watched_kettle.integrations.antigravity_status_line_install import (
     AntigravityStatusLineInstaller,
@@ -549,6 +552,9 @@ class ApplicationRuntime(QObject):
         except OSError, KeyError, AttributeError:
             pass
         return antigravity_detected()
+
+    def antigravity_cli_detected(self):
+        return bool(find_antigravity_cli_program())
 
     def tool_detected(self, tool):
         if tool == "codex":

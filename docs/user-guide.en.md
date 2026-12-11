@@ -156,7 +156,7 @@ If bubbles are off or snoozed at that time, the message is not shown and is not 
 4. Restart any Claude Code or Antigravity sessions that were already open and run a new task.
    In `Connection checks`, confirm that a recent event was received. For Codex, follow any hook trust guidance in the check results.
 5. Turning on `Claude Code enabled` or `Antigravity enabled` also turns on its limit-fetching switch (`Collect Claude Code limits` / `Fetch Antigravity limits`) in the same place. To turn off only the limits, turn off that switch.
-   Claude Code limits arrive after the first response in a terminal session with a supported claude.ai Pro or Max subscription (using only the VS Code extension panel does not update them); Antigravity limits arrive from `statusLine` in Antigravity CLI sessions.
+   Claude Code limits arrive after the first response in a terminal session with a supported claude.ai Pro or Max subscription (using only the VS Code extension panel does not update them); Antigravity limits arrive from `statusLine` in Antigravity CLI sessions, and when `agy` is installed they also refresh on a set interval while you use the app.
 
 The Pet only edition has no connection page. The pet keeps running if a connection fails.
 
@@ -517,7 +517,7 @@ their lines and order, color emphasis and the 5-hour reset time. Limits update o
 for using it from VS Code, see `How to use it in a terminal` in the same place. Support by tool and launch environment is described in
 [Claude Code support](support-claude-code.en.md).
 
-`Fetch Antigravity limits` receives per-model-group limits through the `statusLine` of the Antigravity CLI (`agy`), so they update only while you use the CLI in a terminal. Usage in the Antigravity editor is reflected the next time you use the CLI. `How to use it in a terminal` in the same place explains opening the CLI from VS Code with a shortcut (`Ctrl+Alt+'`) and `agy` commands such as continuing, listing conversations, and choosing the model and effort.
+`Fetch Antigravity limits` receives per-model-group limits through the `statusLine` of the Antigravity CLI (`agy`), so they update right away while you use the CLI in a terminal. From 0.15.14, when `agy` is installed on this PC, the app also fetches your remaining limits with `agy usage --json` (it only reads limits; it does not start a conversation or use quota) while you work only in the Antigravity app or editor. It fetches on the `Automatic limit refresh interval` in `Details` (5 minutes by default, `Off` or 1–30 minutes), 5 seconds after an Antigravity task ends, and when you refresh the Usage page; when off, limits update only while you use the CLI in a terminal. The app looks for `agy` on PATH and in the official install folder (`%LOCALAPPDATA%\agy\bin`), and it must be signed in with a Google account. The `Antigravity CLI (agy)` item in the checklist shows whether it was found. `How to use it in a terminal` in the same place explains opening the CLI from VS Code with a shortcut (`Ctrl+Alt+'`) and `agy` commands such as continuing, listing conversations, and choosing the model and effort.
 
 Snooze notifications is in `Customize → Bubbles`. Reminders are only ready to be received and displayed and are not yet connected to an external calendar system.
 

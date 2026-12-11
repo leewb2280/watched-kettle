@@ -33,6 +33,8 @@ import {
 
 export type CheckState = "ok" | "warn" | "off" | "error";
 
+const ANTIGRAVITY_QUOTA_POLL_MINUTES = [0, 1, 3, 5, 10, 15, 30];
+
 export type Check = { label: string; state: CheckState; value: string };
 
 export function CheckList({ checks }: { checks: Check[] }) {
@@ -317,6 +319,13 @@ export function antigravityChecks(
       label: t("message.0737"),
       state: install.detected ? "ok" : "warn",
       value: install.detected ? t("message.0738") : t("message.0739"),
+    },
+    {
+      label: t("antigravity.cli_check_label"),
+      state: antigravity.cli_detected ? "ok" : "warn",
+      value: antigravity.cli_detected
+        ? t("antigravity.cli_detected")
+        : t("antigravity.cli_missing_value"),
     },
     {
       label: t("message.0740"),
@@ -892,13 +901,21 @@ export function ClaudeCodeSection({
     choices: number[],
     current: number,
     description: string,
+    tip: string,
   ) => (
     <div className="setting-row">
       <div className="field-label">
-        <label>{label}</label>
+        <div className="heading-title">
+          <label>{label}</label>
+          <InfoTip
+            label={t("integration.setting_tip_label", { name: label })}
+            text={tip}
+          />
+        </div>
         <p className="field-description">{description}</p>
       </div>
       <select
+        className="minute-select"
         aria-label={label}
         value={String(current)}
         onChange={(event) => setMinutes(key, Number(event.target.value))}
@@ -965,6 +982,7 @@ export function ClaudeCodeSection({
           WORK_MINUTES,
           claude.work_minutes,
           t("message.0841"),
+          t("integration.work_minutes_tip"),
         )}
         {minutes(
           "claude_code_waiting_minutes",
@@ -972,6 +990,7 @@ export function ClaudeCodeSection({
           WAITING_MINUTES,
           claude.waiting_minutes,
           t("message.0843"),
+          t("integration.waiting_minutes_tip"),
         )}
         {statusLine && statusLineOn && statusLine.layout && (
           <div className="status-line-block">
@@ -1015,13 +1034,21 @@ export function AntigravitySection({
     current: number,
     unit: string,
     description: string,
+    tip: string,
   ) => (
     <div className="setting-row">
       <div className="field-label">
-        <label>{label}</label>
+        <div className="heading-title">
+          <label>{label}</label>
+          <InfoTip
+            label={t("integration.setting_tip_label", { name: label })}
+            text={tip}
+          />
+        </div>
         <p className="field-description">{description}</p>
       </div>
       <select
+        className="minute-select"
         aria-label={label}
         value={String(current)}
         onChange={(event) => setSetting(key, Number(event.target.value))}
@@ -1079,8 +1106,49 @@ export function AntigravitySection({
           />
         </div>
       )}
+      {!antigravity.cli_detected && (
+        <p className="footnote">{t("antigravity.cli_missing_note")}</p>
+      )}
       <details className="status-line-details">
         <summary>{t("message.0839")}</summary>
+        <div className="setting-row">
+          <div className="field-label">
+            <div className="heading-title">
+              <label>{t("antigravity.quota_poll_label")}</label>
+              <InfoTip
+                label={t("integration.setting_tip_label", {
+                  name: t("antigravity.quota_poll_label"),
+                })}
+                text={t("antigravity.quota_poll_tip")}
+              />
+            </div>
+            <p className="field-description">
+              {t("antigravity.quota_poll_description")}
+            </p>
+          </div>
+          <select
+            className="minute-select"
+            aria-label={t("antigravity.quota_poll_label")}
+            value={String(antigravity.quota_poll_minutes)}
+            onChange={(event) =>
+              setSetting(
+                "antigravity_quota_poll_minutes",
+                Number(event.target.value),
+              )
+            }
+          >
+            {minuteOptions(
+              ANTIGRAVITY_QUOTA_POLL_MINUTES,
+              antigravity.quota_poll_minutes,
+            ).map((value) => (
+              <option key={value} value={String(value)}>
+                {value === 0
+                  ? t("antigravity.quota_poll_off")
+                  : `${value.toLocaleString()}${t("message.0831")}`}
+              </option>
+            ))}
+          </select>
+        </div>
         {selectRow(
           "antigravity_work_minutes",
           t("message.0840"),
@@ -1088,6 +1156,7 @@ export function AntigravitySection({
           antigravity.work_minutes,
           t("message.0831"),
           t("antigravity.work_minutes_description"),
+          t("integration.work_minutes_tip"),
         )}
         {selectRow(
           "antigravity_waiting_minutes",
@@ -1096,6 +1165,7 @@ export function AntigravitySection({
           antigravity.waiting_minutes,
           t("message.0831"),
           t("message.0843"),
+          t("integration.waiting_minutes_tip"),
         )}
       </details>
     </ProviderBlock>

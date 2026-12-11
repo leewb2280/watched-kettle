@@ -116,6 +116,13 @@ Automatic execution uses a separate shared Desktop connection. Nothing runs unti
 This app has no server of its own and never sends usage data out. Codex usage and account checks are requested from the local Codex App Server process
 over standard input and output. How far that process communicates externally with your Codex sign-in is up to Codex.
 
+From 0.15.14, when Antigravity usage collection is on and the `Automatic limit refresh interval` (`usage/antigravity_quota_poll_minutes`, 5 minutes by default, 0 turns it off)
+is above 0, the app runs the Antigravity CLI installed on this PC (`agy`, on PATH or in `%LOCALAPPDATA%\agy\bin`) as `agy usage --json` to get your remaining limits.
+It runs once per interval, 5 seconds after an Antigravity task ends, and when you refresh the Usage page; only one run happens at a time, and a run is stopped after 15 seconds.
+The command does not start a conversation or trigger hooks. From its output (at most 256 KiB) the app reads only each model group's remaining share and reset time
+and stores them with the existing Antigravity quota samples; it never stores or logs the raw output, the executable path, or account details (a failure logs only its error kind).
+How far `agy` communicates externally with your Google sign-in is up to the Antigravity CLI.
+
 The app itself connects to the internet in two cases only: update checks and install commands in Import pet. Updates are checked when you click
 `Check for updates` in `App settings → Version & updates` in the settings window,
 and, in an installed copy with `Check for updates automatically` (on by default), once a day (starting 1 minute after the app starts, when 24 hours have passed

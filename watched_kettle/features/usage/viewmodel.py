@@ -300,6 +300,13 @@ class UsageViewModel(QObject):
             setter(enabled)
         self.snapshot_changed.emit(self.snapshot)
 
+    def set_antigravity_quota_poll_minutes(self, minutes):
+        """Save the agy poll interval and retime the running worker now."""
+        setter = getattr(self.service, "set_antigravity_quota_poll_minutes", None)
+        if setter is not None:
+            setter(minutes)
+        self.snapshot_changed.emit(self.snapshot)
+
     def set_quiet_summary_enabled(self, enabled):
         self.service.set_quiet_summary_enabled(enabled)
         self.snapshot_changed.emit(self.snapshot)

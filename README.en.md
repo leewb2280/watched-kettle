@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[Roadmap (Korean)](ROADMAP.md) · [0.15.13 release notes](docs/release-notes/v0.15.13.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
+[Roadmap (Korean)](ROADMAP.md) · [0.15.14 release notes](docs/release-notes/v0.15.14.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
 
 **A desktop pet that keeps you posted on your coding agents**
 
@@ -99,6 +99,7 @@ Display timing and controls are covered in [project bubbles](docs/user-guide.en.
 In Pet + assistant, the widget and **Usage** (`사용량`) page show remaining limits, reset times, and today's hourly activity.
 Turn on a tool (**Claude Code enabled** or **Antigravity enabled**) and its limit-fetching switch under **Connections & diagnostics** (`연결·진단`) to receive limits through `statusLine`:
 Claude Code limits update from terminal sessions (using only the VS Code extension panel does not update them), and Antigravity limits update from Antigravity CLI sessions.
+When Antigravity CLI (`agy`) is installed, Antigravity limits are also fetched on a set interval (5 minutes by default) while you use only the Antigravity app or editor.
 
 <img src="docs/public/images/settings-usage.en.png" alt="The Usage overview in settings showing remaining Codex, Claude Code and Antigravity limits and reset times as cards" width="720">
 
@@ -169,7 +170,8 @@ The VS Code extension panel alone does not update them. [Limit details](docs/sup
 ### Why are Antigravity limits missing?
 
 In **Connections & diagnostics** (`연결·진단`), turn on both **Antigravity enabled** (`Antigravity 사용`) and its limit-fetching switch (`한도 가져오기`).
-Limits arrive through the status line of Antigravity CLI sessions; using only the app or IDE does not update them.
+Limits arrive through the status line of Antigravity CLI sessions, and while you use only the app or IDE they are fetched with the installed Antigravity CLI (`agy`).
+If `agy` is not found, using only the app or IDE does not update them; check the `Antigravity CLI (agy)` item in the checklist and the `Automatic limit refresh interval` under `Details`.
 Restart CLI sessions that were open before you turned it on. [Antigravity details](docs/support-scope.en.md#antigravity)
 
 ### Why does the pet stay when I close settings?

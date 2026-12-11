@@ -1494,6 +1494,8 @@ class ClaudeUsage(TypedDict):
 class AntigravityUsage(TypedDict):
     data: ClaudeCodeUsageSnapshot
     status_line: str | None
+    cli_detected: bool
+    quota_poll_minutes: int
 
 
 class UsageResponse(TypedDict):
@@ -1578,6 +1580,8 @@ class AntigravityIntegration(TypedDict):
     install: InstallStatus
     work_minutes: int
     waiting_minutes: int
+    quota_poll_minutes: int
+    cli_detected: bool
     status_line: AntigravityStatusLine | None
 
 
@@ -1786,6 +1790,7 @@ class TimeoutSetting(Context):
         "claude_code_waiting_minutes",
         "antigravity_work_minutes",
         "antigravity_waiting_minutes",
+        "antigravity_quota_poll_minutes",
     ]
     value: int
 

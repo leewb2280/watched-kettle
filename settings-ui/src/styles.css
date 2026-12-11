@@ -715,6 +715,10 @@ input[type="number"] {
 select {
   max-width: 200px;
 }
+/* Minute pickers share one width whatever their longest choice is. */
+.minute-select {
+  min-width: 82px;
+}
 .range-control {
   display: flex;
   align-items: center;

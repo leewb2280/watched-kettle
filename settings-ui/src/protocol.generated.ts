@@ -1282,6 +1282,8 @@ export type ClaudeUsage = {
 export type AntigravityUsage = {
   data: ClaudeCodeUsageSnapshot;
   status_line: string | null;
+  cli_detected: boolean;
+  quota_poll_minutes: number;
 };
 
 export type UsageResponse = {
@@ -1366,6 +1368,8 @@ export type AntigravityIntegration = {
   install: InstallStatus;
   work_minutes: number;
   waiting_minutes: number;
+  quota_poll_minutes: number;
+  cli_detected: boolean;
   status_line: AntigravityStatusLine | null;
 };
 
@@ -1530,7 +1534,7 @@ export type Plan = {
 };
 
 export type TimeoutSetting = Context & {
-  key: "claude_code_work_minutes" | "claude_code_waiting_minutes" | "antigravity_work_minutes" | "antigravity_waiting_minutes";
+  key: "claude_code_work_minutes" | "claude_code_waiting_minutes" | "antigravity_work_minutes" | "antigravity_waiting_minutes" | "antigravity_quota_poll_minutes";
   value: number;
 };
 
