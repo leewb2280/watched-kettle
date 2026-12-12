@@ -334,7 +334,7 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(set(service._requested), {"active", "ended"})
         service.close()
 
-    def test_claude_code_conversations_are_never_looked_up_in_codex(self):
+    def test_only_codex_is_queried_when_all_sources_share_a_session_id(self):
         # Codex App Server rejects their IDs and the worker retried each minute.
         activity = ProjectActivityService()
         service = ConversationMetadataService(activity)
@@ -344,6 +344,35 @@ class MetadataTests(unittest.TestCase):
         service.targets_changed.connect(
             lambda targets, generation: policies.append(set(targets))
         )
+        service.targets_changed.connect(self.worker.sync_targets)
+        activity.set_antigravity_title("codex", "Local title")
+        local = dict(
+            source="antigravity",
+            session_id="codex",
+            turn_id="1",
+            agent_scope="main",
+            project_ref="a" * 16,
+            project_label="Local project",
+        )
+        activity.observe(dict(local, event="prompt"))
+        activity.observe(
+            dict(
+                local,
+                event="prompt",
+                session_id="child",
+                agent_scope="subagent",
+                parent_session_id="codex",
+            )
+        )
+        service.refresh_active()
+        self.assertEqual(calls, [])
+        self.assertEqual(policies, [])
+        self.assertEqual(len(activity.bubble_cards), 1)
+        card = activity.bubble_cards[0]
+        self.assertEqual(card.label, "Local project")
+        self.assertEqual([row.title for row in card.rows], ["Local title"])
+        activity.observe(dict(local, event="done"))
+        self.assertEqual(activity.visible_completions[0].thread_id, "antigravity:codex")
         activity.observe(
             dict(source="codex", event="prompt", session_id="codex", turn_id="1")
         )
@@ -351,7 +380,7 @@ class MetadataTests(unittest.TestCase):
             dict(
                 source="claude_code",
                 event="prompt",
-                session_id="8d4f034a-0000-4000-8000-000000000001",
+                session_id="codex",
                 turn_id="1",
                 agent_scope="main",
             )
@@ -360,7 +389,24 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(calls, ["codex"])
         self.assertEqual(set(service._requested), {"codex"})
         self.assertEqual(policies[-1], {"codex"})
+        self.assertEqual(
+            [
+                params["threadId"]
+                for method, params in self.worker.client.calls
+                if method == "thread/read"
+            ],
+            ["codex"],
+        )
         service.close()
+
+    def test_worker_rejects_foreign_targets_on_both_registration_paths(self):
+        for key in ("antigravity:a", "claude_code:b"):
+            self.worker.request(key, 0)
+            self.assertNotIn(key, self.worker.targets)
+            self.worker.sync_targets({key: (1, 0, 3)}, 0)
+            self.assertNotIn(key, self.worker.targets)
+        self.assertFalse(self.worker.pending)
+        self.assertFalse(self.worker.queue)
 
     def test_project_pages_follow_cursor_and_stop_repeated_cursor(self):
         self.worker.control_request("project/list", {})

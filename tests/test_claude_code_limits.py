@@ -116,7 +116,7 @@ class StatusLineBridgeTests(unittest.TestCase):
         )
         self.assertIn("컨텍스트 10%", text)
         self.assertIn("5시간 25%", text)
-        self.assertIn("7일 50%", text)
+        self.assertIn("주간 50%", text)
 
     def test_deeply_nested_status_line_snapshot_recovers_without_exception(self):
         with TemporaryDirectory() as directory:
@@ -351,7 +351,7 @@ class LimitPolicyTests(unittest.TestCase):
             datetime.fromtimestamp(past - 8 * 86400, timezone.utc) + timedelta(days=14),
         )
         self.assertEqual(
-            tray_summary((item,)), "5시간 잔여 100%(추정) · 7일 잔여 100%(추정)"
+            tray_summary((item,)), "5시간 잔여 100%(추정) · 주간 잔여 100%(추정)"
         )
 
     def test_a_new_sample_replaces_the_estimate(self):

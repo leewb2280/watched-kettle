@@ -20,6 +20,11 @@ from PIL import Image
 from scripts import serve_update_test
 
 from watched_kettle.app_preferences import ApplicationPreferences
+from watched_kettle.application.logging import (
+    close_logging,
+    configure_logging,
+    log_event,
+)
 from watched_kettle.application.paths import AppPaths
 from watched_kettle.application.pet_runtime import PetRuntime
 from watched_kettle.application.runtime import ApplicationRuntime
@@ -641,11 +646,27 @@ def main():
         timer = QTimer()
         timer.timeout.connect(tick)
         timer.start(30)
+        configure_logging(AppPaths(root).logs)
         try:
+            if args.edition == "pet-assistant":
+                log_event(
+                    "features.project_metadata",
+                    "metadata_failed",
+                    source="codex",
+                    thread_ref="a" * 10,
+                    error_code="timeout",
+                )
+                log_event(
+                    "features.project_metadata",
+                    "metadata_recovered",
+                    source="codex",
+                    thread_ref="a" * 10,
+                )
             app.exec()
         finally:
             runtime.close()
             pet.close()
+            close_logging()
 
 
 if __name__ == "__main__":

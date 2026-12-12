@@ -1,5 +1,7 @@
 import { t } from "../../localization.cjs";
-import { Download, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { LogManagement } from "./LogManagement";
+import { RotateCcw } from "lucide-react";
 import { Empty, Heading, Section } from "../components";
 import type { IntegrationSetting } from "../types";
 import {
@@ -22,8 +24,7 @@ export function AssistantIntegrationPage({
   antigravityActive,
   call,
   setTerminalHelp,
-  busy,
-  setBusy,
+  shell,
   notify,
 }: Pick<
   AssistantSettingsState,
@@ -37,21 +38,22 @@ export function AssistantIntegrationPage({
   | "antigravityActive"
   | "call"
   | "setTerminalHelp"
-  | "busy"
-  | "setBusy"
+  | "shell"
   | "notify"
 >) {
+  const [refresh, setRefresh] = useState(0);
   return (
     <div className="page">
       <Heading title={t("message.0594")}>
         <button
           className="button compact"
-          onClick={() =>
+          onClick={() => {
+            setRefresh((value) => value + 1);
             window
               .settings!.request("integration.snapshot")
               .then(setIntegration)
-              .catch(reportError)
-          }
+              .catch(reportError);
+          }}
         >
           <RotateCcw size={14} />
           {t("message.0667")}
@@ -130,15 +132,23 @@ export function AssistantIntegrationPage({
               )}
             />
           </Section>
+          <LogManagement
+            visible={shell.visible}
+            refresh={refresh}
+            notify={notify}
+          >
+            <details className="diagnostics">
+              <summary>{t("message.0679")}</summary>
+              <pre>{JSON.stringify(integration.diagnostics, null, 2)}</pre>
+            </details>
+          </LogManagement>
           <details className="advanced card">
             <summary>{t("message.0670")}</summary>
             {(
               [
                 ...(codexActive ? [["Codex", "codex"]] : []),
                 ...(claudeActive ? [["Claude Code", "claude_code"]] : []),
-                ...(antigravityActive
-                  ? [["Antigravity", "antigravity"]]
-                  : []),
+                ...(antigravityActive ? [["Antigravity", "antigravity"]] : []),
               ] as [string, string][]
             ).map(([name, provider]) => (
               <div className="setting-row" key={provider}>
@@ -154,33 +164,6 @@ export function AssistantIntegrationPage({
                 </button>
               </div>
             ))}
-            <div className="setting-row">
-              <div className="field-label">
-                <label>{t("message.0676")}</label>
-              </div>
-              <button
-                className="button"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const result = await window.settings!.file("export");
-                    if (!("cancelled" in result)) notify(t("message.0678"));
-                  } catch (e) {
-                    reportError(e);
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <Download size={14} />
-                {t("message.0676")}
-              </button>
-            </div>
-            <details className="diagnostics">
-              <summary>{t("message.0679")}</summary>
-              <pre>{JSON.stringify(integration.diagnostics, null, 2)}</pre>
-            </details>
           </details>
         </>
       )}

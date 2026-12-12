@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import logging
+import math
+import time
 import os
+from functools import partial
+from threading import Event
 
 from watched_kettle.application.click_through import ClickThroughHotkeys
 from watched_kettle.application.pet_actions import PetDoubleClickActions
@@ -100,7 +104,13 @@ class ApplicationRuntime(QObject):
         self.preferences = preferences
         self.paths = paths or AppPaths.default()
         self._started = False
+        self.trace_timer = QTimer(self)
+        self.trace_timer.setInterval(1000)
+        self.trace_timer.timeout.connect(self.trace_state)
+        self.trace_deadline: tuple[float, float] | None = None
+        self.developer_trace = os.environ.get("WATCHED_KETTLE_TRACE_ACTIVITY") == "1"
         self._closed = False
+        self._shutdown_event = Event()
         self.lifecycle_errors: dict = {}
         try:
             self.ui_font_family = configure_application_font(app)
@@ -126,7 +136,9 @@ class ApplicationRuntime(QObject):
                 )
             # One App Server process shared by the usage, metadata and turn
             # readers; account checks still start their own.
-            app_server_client = usage_client_factory or CodexAppServerClient
+            app_server_client = usage_client_factory or partial(
+                CodexAppServerClient, shutdown_event=self._shutdown_event
+            )
             self.app_server_hub = AppServerHub(
                 parent=self, client_factory=app_server_client
             )
@@ -345,7 +357,7 @@ class ApplicationRuntime(QObject):
                 self._apply_tool_state(tool, self.tool_enabled(tool), initial=True)
             self._update_source_marks()
             self._enable_activity_diagnostics()
-            if os.environ.get("WATCHED_KETTLE_TRACE_ACTIVITY") == "1":
+            if self.developer_trace:
                 self._enable_activity_trace()
             app.aboutToQuit.connect(self.close)
         except Exception:
@@ -356,7 +368,14 @@ class ApplicationRuntime(QObject):
         if self._started:
             return
         self._started = True
-        log_event("application.runtime", "started")
+        log_event(
+            "application.runtime",
+            "started",
+            **{
+                tool: bool(self.tool_enabled(tool))
+                for tool in ("codex", "claude_code", "antigravity")
+            },
+        )
         # Codex logs are not read while Codex is switched off.
         codex_logs = self.codex_log_monitor if self.tool_enabled("codex") else None
         for name, component in (
@@ -450,6 +469,32 @@ class ApplicationRuntime(QObject):
         )
         return fields
 
+    def set_trace(self, enabled):
+        if self.developer_trace:
+            return
+        if enabled:
+            self.trace_deadline = (time.monotonic() + 600, time.time() + 600)
+            self._enable_activity_trace()
+            self.trace_timer.start()
+        elif self.trace_deadline:
+            self.trace_timer.stop()
+            self.trace_deadline = None
+            self.projects.trace = None
+            self.codex_server.trace = None
+            self.metadata_service.trace_changed.emit(False)
+            log_event("application.runtime", "activity_trace_enabled", enabled=False)
+
+    def trace_state(self):
+        seconds = 0
+        if self.trace_deadline:
+            mono, wall = self.trace_deadline
+            seconds = max(
+                0, math.ceil(min(mono - time.monotonic(), wall - time.time()))
+            )
+            if seconds == 0:
+                self.set_trace(False)
+        return dict(developer=self.developer_trace, remaining=seconds)
+
     @diagnostic_guard
     def _enable_activity_trace(self):
         """Log hashed per-event decisions to diagnose stuck activity rows."""
@@ -465,7 +510,7 @@ class ApplicationRuntime(QObject):
         self.projects.trace = trace("features.project_activity", "event_observed")
         self.codex_server.trace = trace("integrations.codex_ipc")
         if hasattr(self, "metadata_service"):
-            self.metadata_service.worker.activity_diagnostics.detailed = True
+            self.metadata_service.trace_changed.emit(True)
         log_event("application.runtime", "activity_trace_enabled", enabled=True)
 
     def set_claude_code_timeouts(self, work_minutes, waiting_minutes):
@@ -664,6 +709,8 @@ class ApplicationRuntime(QObject):
     def close(self):
         if self._closed:
             return
+        self._shutdown_event.set()
+        self.trace_timer.stop()
         self._closed = True
         timer = getattr(self, "turn_status_timer", None)
         if timer is not None:

@@ -16,6 +16,7 @@ from watched_kettle.application.runtime import ApplicationRuntime
 from watched_kettle.app_preferences import ApplicationPreferences
 from watched_kettle.pet.window import DesktopPet
 from tests.runtime_support import isolated_codex_server
+from tests.test_codex_app_server import FakeProcess
 from tests.test_pet_preferences import FakeSettings
 
 
@@ -82,6 +83,35 @@ class ApplicationRuntimeTests(unittest.TestCase):
         self.runtime.codex_log_monitor.start.assert_called_once_with()
         self.runtime.codex_server.start.assert_called_once_with()
         self.runtime.usage_service.start.assert_called_once_with()
+
+    def test_both_app_servers_see_shutdown_before_component_cleanup(self):
+        factories = (
+            self.runtime.app_server_hub.worker.client_factory,
+            self.runtime.usage_service._worker.account_client_factory,
+        )
+        clients = [
+            factory(program="codex", process_factory=FakeProcess)
+            for factory in factories
+        ]
+        for client in clients:
+            self.addCleanup(client.close)
+            client.start()
+
+        def finish_servers():
+            for client in clients:
+                client.process.running = False
+                client.process.finished.emit(1, None)
+
+        with patch.object(
+            self.runtime.click_through, "close", side_effect=finish_servers
+        ):
+            self.runtime.close()
+        self.assertNotIn("close:click_through", self.runtime.lifecycle_errors)
+        for client in clients:
+            self.assertIsNone(client.process)
+            self.assertFalse(client._restart_timer.isActive())
+            client.start()
+            self.assertIsNone(client.process)
 
     def test_runtime_isolates_component_start_failure(self):
         self.runtime.codex_log_monitor.start = Mock(

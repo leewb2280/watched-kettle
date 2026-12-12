@@ -85,6 +85,10 @@ class SettingsWindowHost(QObject):
         self.closed = False
         self.subscriptions = set()
         self.invalidated = set()
+        self.diagnostic_pending = None
+        self.diagnostic_timer = QTimer(self)
+        self.diagnostic_timer.setInterval(30)
+        self.diagnostic_timer.timeout.connect(self._finish_diagnostic)
         self.responses = OrderedDict()
         self.response_bytes = 0
         self.route = {"page": "pet", "section": "", "navigationId": ""}
@@ -284,7 +288,41 @@ class SettingsWindowHost(QObject):
             require(prior == fingerprint, code="duplicate_id")
             self._send(payload)
             return
+        if self.diagnostic_pending and self.diagnostic_pending[0] == request_id:
+            require(self.diagnostic_pending[1] == fingerprint, code="duplicate_id")
+            return
         try:
+            if (
+                method in ("file.export", "diagnostics.refresh", "diagnostics.clear")
+                and self.adapter.assistant
+            ):
+                require(not self.diagnostic_pending, code="operation_busy")
+                runtime = self.adapter.assistant.runtime
+                exporter = runtime.diagnostics_exporter
+                if method == "diagnostics.clear":
+                    require(args.get("confirmed") is True)
+                    runtime.set_trace(False)
+                    future = exporter.submit(exporter.clear)
+                elif method == "diagnostics.refresh":
+                    future = exporter.submit(exporter.refresh)
+                else:
+                    future = exporter.begin_export(
+                        Path(text(args.get("path"), 32768)),
+                        runtime.integrations_vm.refresh_requested(),
+                        detailed=bool(
+                            runtime.developer_trace
+                            or runtime.trace_state()["remaining"] > 0
+                        ),
+                    )
+                self.diagnostic_pending = (
+                    request_id,
+                    fingerprint,
+                    self.socket,
+                    future,
+                    method,
+                )
+                self.diagnostic_timer.start()
+                return
             data = self._execute(method, args)
             payload = dict(
                 id=request_id,
@@ -305,6 +343,42 @@ class SettingsWindowHost(QObject):
                     message=t("message.0578"),
                 ),
             )
+        self._reply(request_id, fingerprint, payload)
+
+    def _finish_diagnostic(self):
+        if not self.diagnostic_pending:
+            return
+        request_id, fingerprint, socket, future, method = self.diagnostic_pending
+        if not future.done():
+            return
+        self.diagnostic_timer.stop()
+        self.diagnostic_pending = None
+        if not self.visible and not self.closed:
+            self._schedule_retire()
+        if self.closed or socket is not self.socket:
+            return
+        try:
+            result = future.result()
+            if method == "file.export":
+                data = dict(saved=True)
+            else:
+                data = self._execute("diagnostics.snapshot", {})
+                data["partial"] = method == "diagnostics.clear" and result
+            payload = dict(
+                id=request_id,
+                ok=True,
+                result=wire(data),
+                epoch=self.adapter.account_epoch,
+            )
+        except Exception:
+            payload = dict(
+                id=request_id,
+                ok=False,
+                error=dict(code="operation_failed", message=t("message.0578")),
+            )
+        self._reply(request_id, fingerprint, payload)
+
+    def _reply(self, request_id, fingerprint, payload):
         length = len(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
         if length > MAX_FRAME_BYTES - 1:
             payload = dict(
@@ -408,13 +482,6 @@ class SettingsWindowHost(QObject):
         if method == "file.pet.cancel":
             self.adapter.cancel_pet_import()
             return dict(cancelled=True)
-        if method == "file.export" and self.adapter.assistant:
-            runtime = self.adapter.assistant.runtime
-            runtime.diagnostics_exporter.export(
-                Path(text(args.get("path"), 32768)),
-                runtime.integrations_vm.refresh_requested(),
-            )
-            return dict(saved=True)
         if method == "app.restart":
             restart = self.restart
             if restart is None:
@@ -557,6 +624,7 @@ class SettingsWindowHost(QObject):
             self.visible
             or self.closed
             or self.retiring
+            or self.diagnostic_pending is not None
             or self.process.state() == QProcess.ProcessState.NotRunning
         ):
             return
@@ -598,6 +666,14 @@ class SettingsWindowHost(QObject):
     def shutdown(self):
         self.adapter.pet_batch.shutdown()
         self.closed = True
+        self.diagnostic_timer.stop()
+        if self.adapter.assistant:
+            exporter = getattr(
+                self.adapter.assistant.runtime, "diagnostics_exporter", None
+            )
+            if exporter:
+                exporter.shutdown()
+        self.diagnostic_pending = None
         self.flush_timer.stop()
         self.retire_timer.stop()
         self.pending_open = False

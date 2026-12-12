@@ -8,11 +8,16 @@ import json
 import logging
 import os
 import re
+import sys
+import stat
+from contextlib import contextmanager
 import uuid
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+
+from watched_kettle.branding import APPLICATION_VERSION
 
 LOGGER_NAME = "watched_kettle"
 LOG_FILE_NAME = "app.log"
@@ -23,6 +28,18 @@ _LOG_FAILURES = 0
 _RUN_ID = uuid.uuid4().hex
 _EVENT_FIELDS = frozenset(
     {
+        "execution",
+        "edition",
+        "build_profile",
+        "python_version",
+        "log_schema",
+        "mode",
+        "antigravity",
+        "omitted",
+        "failure_ms",
+        "recovery_ms",
+        "trace_id",
+        "client_role",
         "operation",
         "phase",
         "state",
@@ -108,6 +125,9 @@ _EVENT_FIELDS = frozenset(
 # Durations and counts; a string here is never a measurement.
 _NUMERIC_EVENT_FIELDS = frozenset(
     {
+        "omitted",
+        "failure_ms",
+        "recovery_ms",
         "duration_ms",
         "delay_ms",
         "attempt",
@@ -136,6 +156,34 @@ _SENSITIVE_FIELD = re.compile(
     r"(?i)\b(prompt|command|transcript|tool_output|email|file_path|working_directory)\b"
     r"\s*[=:]\s*([^,;\r\n]+)"
 )
+
+
+def execution_environment(pet_only=False):
+    packaged = bool(getattr(sys, "frozen", False))
+    profile = "unknown"
+    if packaged:
+        try:
+            with (
+                Path(sys.executable)
+                .with_name("BUILD_PROFILE.txt")
+                .open(encoding="utf-8-sig") as stream
+            ):
+                for line in stream.read(1024).splitlines():
+                    if line in ("profile=public", "profile=private-beta"):
+                        profile = line.split("=")[1]
+        except OSError, UnicodeError:
+            pass
+    return dict(
+        version=APPLICATION_VERSION,
+        execution="packaged" if packaged else "source",
+        edition="pet-only" if pet_only else "pet-assistant",
+        build_profile=profile,
+        python_version=".".join(map(str, sys.version_info[:3])),
+        log_schema=LOG_SCHEMA_VERSION,
+        mode="detailed"
+        if not pet_only and os.getenv("WATCHED_KETTLE_TRACE_ACTIVITY") == "1"
+        else "minimal",
+    )
 
 
 def redact_diagnostic_text(value: object) -> str:
@@ -230,19 +278,72 @@ class PrivacyFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
+def regular_log(path):
+    parent = path.parent.lstat()
+    if (
+        not stat.S_ISDIR(parent.st_mode)
+        or getattr(parent, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise OSError("unsafe_log_directory")
+    info = path.lstat()
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_nlink != 1
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise OSError("unsafe_log")
+    return info
+
+
+def _check_log_target(path):
+    try:
+        regular_log(path)
+    except FileNotFoundError:
+        pass
+
+
 class SafeRotatingFileHandler(RotatingFileHandler):
-    def shouldRollover(self, record):
-        # TextIO.tell() is a byte offset; len(text) undercounts UTF-8 and CRLF.
-        if self.maxBytes <= 0:
-            return False
-        if self.stream is None:
-            self.stream = self._open()
-        self.stream.seek(0, 2)
-        message = (self.format(record) + self.terminator).replace("\n", os.linesep)
-        encoded = message.encode(
-            self.encoding or "utf-8", errors=self.errors or "strict"
-        )
-        return self.stream.tell() + len(encoded) >= self.maxBytes
+    def _open(self):
+        path = Path(self.baseFilename)
+        _check_log_target(path)
+        stream = super()._open()
+        try:
+            if not os.path.samestat(regular_log(path), os.fstat(stream.fileno())):
+                raise OSError("log_changed")
+        except Exception:
+            stream.close()
+            raise
+        return stream
+
+    def doRollover(self):
+        for index in range(1, self.backupCount + 1):
+            _check_log_target(Path(f"{self.baseFilename}.{index}"))
+        _check_log_target(Path(self.baseFilename))
+        super().doRollover()
+
+    def emit(self, record):
+        # BaseRotatingHandler formats once for rollover and again for writing.
+        try:
+            line = self.format(record) + self.terminator
+            size = len(
+                line.replace("\n", os.linesep).encode(
+                    self.encoding or "utf-8", errors=self.errors or "strict"
+                )
+            )
+            if self.maxBytes > 0 and size > self.maxBytes:
+                self.handleError(record)
+                return
+            if self.stream is None or self.stream.closed:
+                self.stream = self._open()
+            self.stream.seek(0, 2)
+            if self.maxBytes > 0 and self.stream.tell() + size >= self.maxBytes:
+                self.doRollover()
+                if self.stream is None:
+                    self.stream = self._open()
+            self.stream.write(line)
+            self.flush()
+        except Exception:
+            self.handleError(record)
 
     def handleError(self, record):
         global _LOG_FAILURES
@@ -263,11 +364,10 @@ def _archive_legacy_log(log_path: Path):
     if not log_path.is_file() or log_path.stat().st_size == 0:
         return
     try:
-        first = (
-            log_path.read_text(encoding="utf-8", errors="replace")
-            .lstrip()
-            .splitlines()[0]
-        )
+        with log_path.open("rb") as stream:
+            first = stream.readline(16384)
+        if len(first) == 16384 and not first.endswith(b"\n"):
+            return
         parsed = json.loads(first)
         if isinstance(parsed, dict) and parsed.get("schema") == LOG_SCHEMA_VERSION:
             return
@@ -293,6 +393,7 @@ def configure_logging(log_directory: Path) -> Path | None:
         directory = Path(log_directory)
         directory.mkdir(parents=True, exist_ok=True)
         log_path = directory / LOG_FILE_NAME
+        _check_log_target(log_path)
         _archive_legacy_log(log_path)
         handler: logging.Handler = SafeRotatingFileHandler(
             log_path,
@@ -314,6 +415,32 @@ def configure_logging(log_directory: Path) -> Path | None:
     logger.addHandler(handler)
     log_event("application.logging", "configured")
     return log_path
+
+
+@contextmanager
+def pause_log_writes(path):
+    handler = next(
+        (
+            h
+            for h in logging.getLogger(LOGGER_NAME).handlers
+            if isinstance(h, SafeRotatingFileHandler)
+            and Path(h.baseFilename) == path.absolute()
+        ),
+        None,
+    )
+    if handler is None:
+        yield
+        return
+    handler.acquire()
+    try:
+        if handler.stream is not None and not handler.stream.closed:
+            handler.stream.close()
+        try:
+            yield
+        finally:
+            handler.stream = handler._open()
+    finally:
+        handler.release()
 
 
 def close_logging() -> None:

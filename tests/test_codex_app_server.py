@@ -3,6 +3,8 @@ import os
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -85,8 +87,10 @@ class CodexAppServerClientTests(unittest.TestCase):
             client.close()
         self.app.processEvents()
 
-    def make_client(self):
-        client = CodexAppServerClient(program="codex", process_factory=FakeProcess)
+    def make_client(self, **kwargs):
+        client = CodexAppServerClient(
+            program="codex", process_factory=FakeProcess, **kwargs
+        )
         self.clients.append(client)
         return client
 
@@ -165,6 +169,62 @@ class CodexAppServerClientTests(unittest.TestCase):
         self.assertTrue(client._restart_timer.isActive())
         self.assertEqual(client._restart_timer.interval(), 5000)
         client.close()
+
+    def test_child_exit_just_before_runtime_shutdown_never_schedules_restart(self):
+        closing = Event()
+        client = self.make_client(shutdown_event=closing)
+        replies = []
+        client.response_received.connect(lambda *args: replies.append(args))
+        with patch("watched_kettle.integrations.codex_app_server.log_event") as log:
+            client.start()
+            rid = client.request("account/read")
+            client.process.running = False
+            client.process.errorOccurred.emit(QProcess.ProcessError.Crashed)
+            client.process.finished.emit(-1073741510, QProcess.ExitStatus.CrashExit)
+            self.assertIsNone(client.process)
+            self.assertIn((rid, "closed"), [(r[0], r[-1]["code"]) for r in replies])
+            self.assertFalse(client._restart_timer.isActive())
+            closing.set()
+            QTest.qWait(150)
+            self.assertFalse(client._restart_timer.isActive())
+            self.assertEqual(client._restart_attempt, 0)
+            self.assertNotIn(
+                "restart_scheduled", [c.args[1] for c in log.call_args_list]
+            )
+            self.assertFalse(client.error)
+
+    def test_live_runtime_recovers_from_same_exit_at_original_deadline(self):
+        closing = Event()
+        client = self.make_client(shutdown_event=closing)
+        client.start()
+        client.process.running = False
+        client.process.errorOccurred.emit(QProcess.ProcessError.Crashed)
+        client.process.finished.emit(-1073741510, QProcess.ExitStatus.CrashExit)
+        self.assertFalse(client._restart_timer.isActive())
+        QTest.qWait(180)
+        self.assertTrue(client.error)
+        self.assertTrue(client._restart_timer.isActive())
+        self.assertLess(client._restart_timer.interval(), 5000)
+        self.assertEqual(client._restart_attempt, 1)
+        closing.set()
+        client._restart_timer.timeout.emit()
+        self.assertIsNone(client.process)
+
+    def test_explicit_reopen_cancels_both_phases_of_recovery(self):
+        client = self.make_client(shutdown_event=Event())
+        client.start()
+        for wait in (0, 180):
+            client.process.running = False
+            client.process.finished.emit(1, None)
+            QTest.qWait(wait)
+            client.close()
+            client.close()
+            client.start()
+            reopened = client.process
+            QTest.qWait(150)
+            self.assertIsNotNone(reopened)
+            self.assertIs(client.process, reopened)
+            self.assertFalse(client._restart_timer.isActive())
 
     def test_connection_failures_emit_safe_structured_events(self):
         with TemporaryDirectory() as directory:

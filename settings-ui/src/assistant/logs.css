@@ -1,0 +1,62 @@
+.log-panel {
+  padding: 16px 18px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.log-line,
+.log-actions,
+.log-panel dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.log-line + .log-line {
+  margin-top: 8px;
+}
+.log-panel progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+  margin: 9px 0 12px;
+  display: block;
+}
+.log-panel p,
+.log-panel dt {
+  color: var(--muted);
+}
+.log-panel p {
+  margin: 6px 0;
+  line-height: 1.55;
+}
+.log-heading,
+.log-panel .setting-row {
+  border-top: 1px solid var(--line);
+  margin-top: 15px;
+  padding: 14px 0 0;
+}
+.log-panel dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px 24px;
+  margin: 16px 0;
+}
+.log-panel dd {
+  margin: 0;
+  font-weight: 600;
+}
+.log-actions {
+  justify-content: flex-start;
+  margin: 14px 0 4px;
+}
+.log-actions button {
+  white-space: normal;
+}
+.log-panel .segmented {
+  flex-wrap: wrap;
+}
+.log-panel .diagnostics {
+  margin-top: 16px;
+}

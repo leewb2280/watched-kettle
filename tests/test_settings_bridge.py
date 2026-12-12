@@ -2242,3 +2242,187 @@ class SettingsBridgeTests(unittest.TestCase):
         self.assertFalse(self.host.authenticated)
         self.assertIsNone(self.host.socket)
         client.abort()
+
+    def test_diagnostics_commands_are_assistant_only_and_respect_trace_and_revision(
+        self,
+    ):
+        for method, args in (
+            ("diagnostics.snapshot", {}),
+            ("diagnostics.refresh", {}),
+            ("diagnostics.trace", {"enabled": True}),
+            ("diagnostics.open_folder", {}),
+            ("diagnostics.clear", {"confirmed": True}),
+            ("file.export", {"path": str(self.root / "out.zip")}),
+        ):
+            with self.subTest(method=method), self.assertRaises(CommandError):
+                self.host._execute(method, args)
+
+        core = self.assistant()
+        runtime = self.runtime
+        before_revision = core.revision
+
+        initial = core.execute("diagnostics.snapshot", {})
+        self.assertEqual(initial["remaining"], 0)
+        self.assertFalse(initial["developer"])
+
+        enabled = core.execute("diagnostics.trace", {"enabled": True})
+        self.assertGreater(enabled["remaining"], 0)
+        self.assertIsNotNone(runtime.projects.trace)
+        self.assertEqual(core.revision, before_revision)
+
+        # Simulate wake from sleep where wall clock elapsed 10 minutes while monotonic paused.
+        mono, wall = runtime.trace_deadline
+        runtime.trace_deadline = (mono, wall - 601)
+        expired = core.execute("diagnostics.snapshot", {})
+        self.assertEqual(expired["remaining"], 0)
+        self.assertIsNone(runtime.projects.trace)
+
+        core.execute("diagnostics.trace", {"enabled": True})
+        disabled = core.execute("diagnostics.trace", {"enabled": False})
+        self.assertEqual(disabled["remaining"], 0)
+        self.assertIsNone(runtime.projects.trace)
+
+        # Developer env trace locks the UI switch.
+        runtime.developer_trace = True
+        try:
+            locked = core.execute("diagnostics.snapshot", {})
+            self.assertTrue(locked["developer"])
+            with self.assertRaises(CommandError):
+                core.execute("diagnostics.trace", {"enabled": False})
+        finally:
+            runtime.developer_trace = False
+
+        # Folder open never leaks paths and validates directory existence.
+        if runtime.paths.logs.exists():
+            runtime.paths.logs.rmdir()
+        with self.assertRaises(CommandError):
+            core.execute("diagnostics.open_folder", {})
+        runtime.paths.logs.mkdir(parents=True, exist_ok=True)
+        target = "PySide6.QtGui.QDesktopServices.openUrl"
+        with patch(target, return_value=True) as opener:
+            self.assertEqual(
+                core.execute("diagnostics.open_folder", {}), {"opened": True}
+            )
+            opener.assert_called_once()
+        self.assertEqual(core.revision, before_revision)
+
+    def test_async_diagnostics_export_and_clear_guard_busy_hide_retire_and_late_replies(
+        self,
+    ):
+        from threading import Event
+        import zipfile
+        from watched_kettle.application.logging import (
+            close_logging,
+            configure_logging,
+            log_event,
+        )
+
+        self.assistant()
+        runtime = self.runtime
+        host = runtime.center
+        configure_logging(runtime.paths.logs)
+        try:
+            log_event("application.runtime", "started", codex=True)
+
+            child = FakeChild()
+            sent = []
+            host.process = child
+            host._send = sent.append
+            host.socket = Mock()
+            host.visible = True
+
+            # Unconfirmed clear is rejected before touching logs.
+            host._request(
+                {"id": "unconfirmed", "method": "diagnostics.clear", "args": {}}
+            )
+            self.assertFalse(sent[-1]["ok"])
+            self.assertTrue((runtime.paths.logs / "app.log").is_file())
+
+            # Late reply after socket replacement is never delivered to the new connection,
+            # while clear resets temporary trace and completes on disk.
+            runtime.set_trace(True)
+            sent.clear()
+            clear_gate = Event()
+            clear_entered = Event()
+            original_clear = runtime.diagnostics_exporter.clear
+
+            def slow_clear():
+                clear_entered.set()
+                clear_gate.wait(5)
+                return original_clear()
+
+            with patch.object(
+                runtime.diagnostics_exporter, "clear", side_effect=slow_clear
+            ):
+                host._request(
+                    {
+                        "id": "clr-1",
+                        "method": "diagnostics.clear",
+                        "args": {"confirmed": True},
+                    }
+                )
+                self.assertEqual(runtime.trace_state()["remaining"], 0)
+                self.assertTrue(clear_entered.wait(2))
+                host.socket = Mock()
+                clear_gate.set()
+                self.assertTrue(wait_until(lambda: host.diagnostic_pending is None))
+
+            self.assertEqual([m for m in sent if m.get("id") == "clr-1"], [])
+            self.assertEqual(runtime.diagnostics_exporter.snapshot()["bytes"], 0)
+
+            # Start trace again, write a fresh event, and verify async export,
+            # busy rejection, and hide/retire deferral until export completes.
+            log_event("application.runtime", "started", codex=True)
+            runtime.set_trace(True)
+            sent.clear()
+            gate = Event()
+            entered = Event()
+            original_write = runtime.diagnostics_exporter._write_zip
+
+            def slow_write(*args, **kwargs):
+                entered.set()
+                gate.wait(5)
+                return original_write(*args, **kwargs)
+
+            export_path = self.root / "exported-diagnostics.zip"
+            with patch.object(
+                runtime.diagnostics_exporter, "_write_zip", side_effect=slow_write
+            ):
+                host._request(
+                    {
+                        "id": "exp-1",
+                        "method": "file.export",
+                        "args": {"path": str(export_path)},
+                    }
+                )
+                self.assertTrue(entered.wait(2))
+                host._request(
+                    {"id": "busy-1", "method": "diagnostics.refresh", "args": {}}
+                )
+                self.assertEqual(sent[-1]["error"]["code"], "operation_busy")
+
+                # Even with GPU mismatch (immediate retire scheduled), hiding defers retire until export finishes.
+                host.launched_gpu = False
+                host._execute("window.visibility", {"visible": False})
+                host._retire()
+                self.assertFalse(host.retiring)
+
+                gate.set()
+                self.assertTrue(
+                    wait_until(
+                        lambda: any(m.get("id") == "exp-1" for m in sent if "id" in m)
+                    )
+                )
+
+            reply = next(m for m in sent if m.get("id") == "exp-1")
+            self.assertTrue(reply["ok"])
+            self.assertTrue(reply["result"]["saved"])
+            self.assertTrue(
+                wait_until(lambda: host.retiring or host.retire_timer.isActive())
+            )
+            with zipfile.ZipFile(export_path) as archive:
+                summary = json.loads(archive.read("summary.json"))
+                self.assertEqual(summary["environment"]["mode"], "detailed")
+        finally:
+            runtime.diagnostics_exporter.shutdown()
+            close_logging()

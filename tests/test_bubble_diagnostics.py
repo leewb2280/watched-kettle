@@ -56,7 +56,7 @@ def broken(*args, **kwargs):
 
 
 class RecorderTests(unittest.TestCase):
-    def test_refs_preserve_codex_and_namespace_claude_consistently(self):
+    def test_refs_preserve_codex_and_namespace_local_sources_consistently(self):
         self.assertEqual(diagnostic_thread_ref("codex", "t"), trace_ref("t"))
         self.assertEqual(
             diagnostic_thread_ref("claude_code", "t"), trace_ref("claude_code:t")
@@ -66,6 +66,11 @@ class RecorderTests(unittest.TestCase):
             trace_ref("claude_code:t"),
         )
         self.assertEqual(diagnostic_thread_ref("claude_code", ""), "")
+        for key in ("t", "antigravity:t"):
+            self.assertEqual(
+                diagnostic_thread_ref("antigravity", key), trace_ref("antigravity:t")
+            )
+        self.assertEqual(diagnostic_thread_ref("antigravity", ""), "")
 
     def test_repeats_counts_changed_failures_and_capacity(self):
         recorder = DiagnosticRecorder()
@@ -272,6 +277,16 @@ class MetadataTests(unittest.TestCase):
         )
         self.assertNotIn("private", json.dumps(self.records))
 
+    def test_closed_does_not_create_a_failure_or_recovery(self):
+        self.reply(error={"code": "closed"})
+        self.assertEqual(self.worker.due["t"], 103)
+        self.reply()
+        self.assertFalse(entries(self.records, "metadata_failed"))
+        self.assertFalse(entries(self.records, "metadata_recovered"))
+        self.assertEqual(
+            entries(self.records, "metadata_discarded")[0]["reason"], "closed"
+        )
+
     def test_invalid_id_numeric_rpc_and_old_stamps(self):
         self.reply(data={"id": "other"})
         self.reply(error={"code": -32600, "message": "private message"})
@@ -353,18 +368,24 @@ class MetadataTests(unittest.TestCase):
         self.worker.response(rid, "thread/read", {}, {"thread": {"id": "t"}}, None)
         self.assertEqual(len(self.results), 1)
 
-    def test_broken_sink_preserves_response_and_registration_source(self):
+    def test_broken_sink_preserves_response(self):
         self.worker.activity_diagnostics.callback = broken
         self.reply(data={"name": "private title"})
         self.assertEqual(len(self.results), 1)
-        self.worker.activity_diagnostics.callback = lambda event, **fields: (
-            self.records.append(("metadata", event, fields))
-        )
-        self.worker.sync_targets({"claude_code:t": (1, 1, 3)}, 0)
-        self.assertEqual(
-            entries(self.records, "metadata_target_registered")[-1]["source"],
-            "claude_code",
-        )
+
+    def test_metadata_diagnostics_preserve_source_even_for_discarded_requests(self):
+        for source, key in (
+            ("claude_code", "claude_code:t"),
+            ("antigravity", "antigravity:t"),
+            ("codex", "t"),
+        ):
+            self.worker._diagnose("metadata_target_registered", key)
+            self.worker._remember_diagnostic_request(1, key)
+            self.worker._finish_diagnostic_request(1, True)
+            for event in ("metadata_target_registered", "metadata_discarded"):
+                fields = entries(self.records, event)[-1]
+                self.assertEqual(fields["source"], source)
+                self.assertEqual(fields["thread_ref"], trace_ref(key))
 
     def test_recovery_with_unchanged_metadata_refreshes_failure_snapshot(self):
         service = ConversationMetadataService(ProjectActivityService())
@@ -764,3 +785,41 @@ class DisplayTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TransportSummaryTests(unittest.TestCase):
+    def test_alternating_transport(self):
+        from watched_kettle.activity_diagnostics import DiagnosticRecorder
+        from watched_kettle.integrations.codex_ipc import CodexHookServer
+        from types import SimpleNamespace
+
+        rows = []
+        recorder = DiagnosticRecorder()
+        recorder.callback = lambda event, **kw: rows.append(event)
+        server = SimpleNamespace(activity_diagnostics=recorder, trace=None)
+        payload = dict(
+            event="tool_start",
+            session_id="test",
+            source="codex",
+            turn_id="turn",
+            agent_scope="main",
+        )
+        for i in range(1000):
+            CodexHookServer._trace_delivery(
+                server,
+                payload,
+                "named_pipe" if i % 2 else "codex_jsonl",
+                False,
+                "main" if i % 2 else "unknown",
+                "main",
+            )
+        self.assertEqual(rows.count("activity_input"), 2)
+        CodexHookServer._trace_delivery(
+            server,
+            dict(payload, agent_scope="subagent"),
+            "named_pipe",
+            False,
+            "subagent",
+            "subagent",
+        )
+        self.assertEqual(rows.count("activity_input"), 3)

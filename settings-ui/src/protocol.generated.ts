@@ -1425,6 +1425,43 @@ export type ConnectionAlert = {
   kind: "broken" | "found";
 };
 
+export type LogGroup = {
+  source: string;
+  reason: string;
+  count: number;
+};
+
+export type LogPeriod = {
+  errors: number;
+  warnings: number;
+  recoveries: number;
+  lastError: string;
+  short: boolean;
+  restores: number;
+  refusals: number;
+  groups: Array<LogGroup>;
+};
+
+export type LogReport = {
+  bytes: number;
+  limit: number;
+  oldest: string;
+  latest: string;
+  excluded: number;
+  unavailable: boolean;
+  day: LogPeriod;
+  week: LogPeriod;
+  busy: boolean;
+  writeFailed: boolean;
+  partial: boolean;
+  remaining: number;
+  developer: boolean;
+};
+
+export type LogTrace = {
+  enabled: boolean;
+};
+
 export type IntegrationResponse = {
   diagnostics: Diagnostics;
   codex_active: boolean;
@@ -1707,6 +1744,16 @@ export interface CommandMap {
 
   "activity.open": { args: Token; result: Opened };
 
+  "diagnostics.snapshot": { args: Empty; result: LogReport };
+
+  "diagnostics.refresh": { args: Empty; result: LogReport };
+
+  "diagnostics.trace": { args: LogTrace; result: LogReport };
+
+  "diagnostics.open_folder": { args: Empty; result: Opened };
+
+  "diagnostics.clear": { args: Confirmed; result: LogReport };
+
   "integration.snapshot": { args: Empty; result: IntegrationResponse };
 
   "integration.preview": { args: IntegrationPreview; result: Plan };
@@ -1717,7 +1764,7 @@ export interface CommandMap {
 
 }
 
-export type RendererCommand = "language.list" | "language.refresh" | "language.copy" | "settings.snapshot" | "settings.set" | "pet.catalog" | "pet.preview" | "pet.select" | "pet.import.commit" | "pet.import.cancel" | "pet.import.start" | "pet.import.status" | "pet.import.stop" | "pet.import.installed" | "pet.import.installed.thumbnail" | "pet.import.installed.start" | "pet.import.preview" | "pet.link.sources" | "pet.link.load" | "pet.link.preview" | "pet.link.transition.clear" | "pet.link.reset" | "pet.link.create" | "pet.catalog.save" | "pet.trash.list" | "pet.trash.move" | "pet.trash.restore" | "pet.trash.delete" | "pet.trash.empty" | "pet.trash.batch.start" | "pet.trash.batch.status" | "pet.trash.batch.cancel" | "pet.action" | "bubble.editor" | "bubble.render" | "bubble.save" | "bubble.reset" | "element.delete" | "element.usage" | "element.open_folder" | "bubble.theme.list" | "bubble.theme.save" | "bubble.theme.load" | "bubble.theme.delete" | "update.check" | "update.download" | "update.apply" | "update.cancel" | "update.open" | "about.open_licenses" | "app.quit" | "app.restart" | "navigation.ack" | "window.subscribe" | "window.tabs" | "usage.snapshot" | "usage.widget_preview" | "usage.set" | "usage.query" | "usage.select" | "usage.move" | "usage.action" | "activity.snapshot" | "activity.clear" | "activity.confirm_all" | "activity.open" | "integration.snapshot" | "integration.preview" | "integration.apply" | "integration.set";
+export type RendererCommand = "language.list" | "language.refresh" | "language.copy" | "settings.snapshot" | "settings.set" | "pet.catalog" | "pet.preview" | "pet.select" | "pet.import.commit" | "pet.import.cancel" | "pet.import.start" | "pet.import.status" | "pet.import.stop" | "pet.import.installed" | "pet.import.installed.thumbnail" | "pet.import.installed.start" | "pet.import.preview" | "pet.link.sources" | "pet.link.load" | "pet.link.preview" | "pet.link.transition.clear" | "pet.link.reset" | "pet.link.create" | "pet.catalog.save" | "pet.trash.list" | "pet.trash.move" | "pet.trash.restore" | "pet.trash.delete" | "pet.trash.empty" | "pet.trash.batch.start" | "pet.trash.batch.status" | "pet.trash.batch.cancel" | "pet.action" | "bubble.editor" | "bubble.render" | "bubble.save" | "bubble.reset" | "element.delete" | "element.usage" | "element.open_folder" | "bubble.theme.list" | "bubble.theme.save" | "bubble.theme.load" | "bubble.theme.delete" | "update.check" | "update.download" | "update.apply" | "update.cancel" | "update.open" | "about.open_licenses" | "app.quit" | "app.restart" | "navigation.ack" | "window.subscribe" | "window.tabs" | "usage.snapshot" | "usage.widget_preview" | "usage.set" | "usage.query" | "usage.select" | "usage.move" | "usage.action" | "activity.snapshot" | "activity.clear" | "activity.confirm_all" | "activity.open" | "diagnostics.snapshot" | "diagnostics.refresh" | "diagnostics.trace" | "diagnostics.open_folder" | "diagnostics.clear" | "integration.snapshot" | "integration.preview" | "integration.apply" | "integration.set";
 
 export type Args<M extends RendererCommand> = CommandMap[M]['args'];
 

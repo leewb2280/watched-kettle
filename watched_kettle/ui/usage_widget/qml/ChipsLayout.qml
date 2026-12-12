@@ -172,8 +172,11 @@ Item {
                             const p = chip.provider
                             // Limit details and activity are independent inputs.
                             const lines = chip.limited && p.main.resetText ? [p.main.resetText] : []
-                            if (p.other)
+                            if (p.other) {
                                 lines.push(p.other.remainingText)
+                                if (p.other.resetText)
+                                    lines.push(p.other.resetText)
+                            }
                             if (widgetModel.state.tasksVisible) {
                                 const tasks = [p.running ? p.workingText : "",
                                                p.attention ? p.attentionText : ""].filter(Boolean)

@@ -55,7 +55,7 @@ changed files and prepares the new program next to the current one (`Preparing t
 If only the changed files cannot be used (an old version, a failed preparation and so on), the app downloads the installer for your edition,
 installs it without showing a window, and restarts in 20–30 seconds. Your edition, tools, settings and pets are kept. If installation fails, an error window appears.
 
-With `Check for updates automatically` (on by default), an installed copy checks once a day for a new version. When it finds one, the pet
+With `Check for updates automatically` (on by default), an installed copy checks for a new version when the app starts (1 minute after start once an hour has passed since the last check, otherwise once that hour has passed) and once a day while running. When it finds one, the pet
 says "A new version is available" once, and `Check for updates` in the tray menu changes to `Get new version (v<version>)`. While bubbles are
 off or snoozed, or while the pet is hidden, the app shows this only in the tray and the settings window, without a bubble. A failed check is not reported;
 the app tries again later. With automatic checks off, the app checks only when you click `Check for updates`.
@@ -334,8 +334,8 @@ Clicking `Sample values`, or having no limits yet, shows sample values, and for 
 
 - **Widget layout**: choose `Rings` (default), `Bars` or `Compact`. Compact expands on hover to show reset times and the other limits.
 - **Reset display**: `Time left` (default) shows text like `Resets in 4h 12m`, and `Reset time` shows text like `Resets 12:39 PM`. A reset on another day adds the date, as in `Resets Thu 11/6 9:00 AM`. Times follow the current Windows time zone. The reset time in limit alerts uses the same style.
-- **Main limit**: choose whichever of the 5-hour and 7-day limits has less left (automatic), 5-hour or 7-day; this applies to every tool. Other limits are shown in small text. Less than 30% left uses the caution color, and less than 10% the low color.
-  `Details` next to it lets you pick the main limit separately for Codex, Claude Code and Antigravity (for example `Gemini Model (5 hours)` or `Claude · GPT (7 days)`) and check which limits automatic mode compares (`Auto targets`). Limits not seen yet can be chosen in advance and are marked `Not seen yet`. When the tools differ, the main choice shows `Custom`; `Reset content` returns all of them to automatic.
+- **Main limit**: choose whichever of the 5-hour and weekly limits has less left (automatic), 5 hours or Weekly; this applies to every tool. Other limits are shown in small text like `Weekly · 98% left`, and once that limit drops below 30% its reset time shows too (always, when the compact layout is expanded). Less than 30% left uses the caution color, and less than 10% the low color.
+  `Details` next to it lets you pick the main limit separately for Codex, Claude Code and Antigravity (for example `Gemini Model (5-hour limit)` or `Claude · GPT (Weekly limit)`) and check which limits automatic mode compares (`Auto targets`). Limits not seen yet can be chosen in advance and are marked `Not seen yet`. When the tools differ, the main choice shows `Custom`; `Reset content` returns all of them to automatic.
 - **Show task status**: shows each tool's working and needs-attention counts, with needs attention first when present. In Compact, both tools have status dots in the same position: gray when there are no tasks to show, the working color while working, and the attention color when something needs attention. Hovering shows the counts or `No tasks to show`, so you can check task status even without limit information. A gray dot does not guarantee a working connection or an actual idle state. Turning this setting off hides both the status dots and the task status text.
 - **Show today's activity** (off by default): draws today's hourly tokens as small bars. Codex values are observed in this device's logs, so hours without observations are shown as faint short bars; Claude Code adds up the tokens of finished turns from conversation transcripts. `Today's activity hours` narrows the hours shown.
 - **Color**: by default it follows the app theme (light or dark); choose `Custom background color` to set the background color (when the background material is `Solid`). In the color window, moving up or down in the square changes brightness, and moving left or right changes intensity. The text color adapts to the background's brightness. When `Background opacity` is below 100%, secondary text is darkened to the body text color so it stays readable over the desktop, and below 60% the text gets an outline. A light card made semi-transparent over a dark desktop looks gray; in that case, a dark app theme or a higher background opacity looks better.
@@ -369,7 +369,7 @@ In `Trends`, choose `Codex | Claude Code | Antigravity` to the right of the head
 | Chart | Bars | Line | Summary |
 |---|---|---|---|
 | Today's tokens | Tokens per hour (the current hour is darker) | A faint gray area behind the bars = the average for the same hour on days with records in the last 7 days (your usual pattern). Hours without observations are left blank, and it is not drawn with fewer than 3 days of records | Today's total, compared with usual (up to the current hour), busiest hour |
-| Today's limits | None | Remaining limit percentage (0–100%). Vertical dotted lines are resets; a faint dotted line runs from the last observation to now (when more than 5 minutes have passed). A legend below the chart tells `Remaining`, `Since last observed` and `Reset` apart. Choose `5-hour / 7-day` on the chart; Codex follows the Codex limit the widget emphasizes | Remaining limit now, limit used today (percentage points; the first value after a reset is used only as a baseline), number of resets |
+| Today's limits | None | Remaining limit percentage (0–100%). Vertical dotted lines are resets; a faint dotted line runs from the last observation to now (when more than 5 minutes have passed). A legend below the chart tells `Remaining`, `Since last observed` and `Reset` apart. Choose `5 hours / Weekly` on the chart; Codex follows the Codex limit the widget emphasizes | Remaining limit now, limit used today (percentage points; the first value after a reset is used only as a baseline), number of resets |
 | Daily tokens | Tokens per day (today is darker) | 7-day moving average (thin line, when at least 4 of the 7 days have records) | Period total, daily average, busiest day. The period is 7, 14 or 30 days |
 
 The data range differs by tool.
@@ -511,8 +511,8 @@ While a tool is running, the `Waiting status timeout` applies, and while a subag
 Claude Code's waiting state is a permission request, so it is shown as `Permission requested`. Claude Code sends no signal when you approve,
 so this display stays until the approved tool finishes.
 
-Turning on Claude Code's `Collect Claude Code limits` (turned on together with `Claude Code enabled`) receives the 5-hour and 7-day limits through the status line. If you had no
-status line of your own, the app shows a default two-line status line, and in `Status line items` under `Details` you can choose the items to show (pet connection, IDE, model, context, 5-hour, 7-day),
+Turning on Claude Code's `Collect Claude Code limits` (turned on together with `Claude Code enabled`) receives the 5-hour and weekly limits through the status line. If you had no
+status line of your own, the app shows a default two-line status line, and in `Status line items` under `Details` you can choose the items to show (pet connection, IDE, model, context, 5-hour limit, Weekly limit),
 their lines and order, color emphasis and the 5-hour reset time. Limits update only from Claude Code running in a terminal;
 for using it from VS Code, see `How to use it in a terminal` in the same place. Support by tool and launch environment is described in
 [Claude Code support](support-claude-code.en.md).

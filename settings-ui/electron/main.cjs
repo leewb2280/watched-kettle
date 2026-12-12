@@ -65,7 +65,7 @@ function request(method, args = {}) {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error(t("message.1265")));
-    }, 15000);
+    }, method === "file.export" ? 60000 : 15000);
     pending.set(id, { resolve, reject, timer });
     socket.write(body);
   });

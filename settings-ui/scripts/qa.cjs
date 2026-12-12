@@ -2342,8 +2342,8 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
       await trendButton("추이 그래프 종류", "오늘 한도").click();
       await until(async () => /5시간 한도/.test((await trendLabel()) || ""));
       await page.screenshot({ path: path.join(out, "usage-trend-quota.png") });
-      await trendButton("한도 기간", "7일").click();
-      await until(async () => /7일 한도/.test((await trendLabel()) || ""));
+      await trendButton("한도 기간", "주간").click();
+      await until(async () => /주간 한도/.test((await trendLabel()) || ""));
       await trendButton("추이 그래프 종류", "일별 토큰").click();
       await page
         .getByLabel("기록 표시 기간", { exact: true })
@@ -2914,6 +2914,58 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
       );
       assert.equal(await page.locator(".error-banner").count(), 0);
       await page.screenshot({ path: path.join(out, "integration-claude.png") });
+      // Logs & diagnostics section: period switch, temporary detailed trace,
+      // async ZIP export with summary reports, and log clear modal cancellation.
+      const logPanel = page.locator(".log-panel");
+      await logPanel.getByText("보관된 기록", { exact: true }).waitFor();
+      await logPanel
+        .getByText("대화 정보 조회 실패", { exact: true })
+        .waitFor();
+      await logPanel.screenshot({ path: path.join(out, "logs.png") });
+      await logPanel
+        .getByRole("button", { name: "최근 7일", exact: true })
+        .click();
+      await logPanel
+        .getByRole("button", { name: "최근 24시간", exact: true })
+        .click();
+      const traceSwitch = logPanel.getByRole("switch", {
+        name: "상세 진단 모드",
+      });
+      await traceSwitch.click();
+      await logPanel.locator("time").waitFor();
+      const exportedZip = path.join(out, "qa-diagnostics.zip");
+      await app.evaluate(({ dialog }, file) => {
+        globalThis.qaOriginalSavePicker = dialog.showSaveDialog;
+        dialog.showSaveDialog = async () => ({
+          canceled: false,
+          filePath: file,
+        });
+      }, exportedZip);
+      await logPanel
+        .getByRole("button", { name: "진단 ZIP 저장", exact: true })
+        .click();
+      await until(async () =>
+        fs.access(exportedZip).then(
+          () => true,
+          () => false,
+        ),
+      );
+      await app.evaluate(({ dialog }) => {
+        dialog.showSaveDialog = globalThis.qaOriginalSavePicker;
+      });
+      await traceSwitch.click();
+      await logPanel.locator("time").waitFor({ state: "hidden" });
+      await logPanel
+        .getByRole("button", { name: "로그 삭제", exact: true })
+        .click();
+      const clearModal = page.getByRole("dialog", {
+        name: "앱 로그를 삭제할까요?",
+      });
+      await clearModal.waitFor();
+      await clearModal
+        .getByRole("button", { name: "취소", exact: true })
+        .click();
+      await until(async () => (await clearModal.count()) === 0);
       // App-wide rows and per-tool repair/removal at the bottom, light and dark.
       await page.locator("details.advanced > summary").click();
       await page
@@ -3179,6 +3231,15 @@ async function testPetBatch({ page, app, connection, out, metrics }) {
       assert.equal(
         await page.evaluate(() =>
           window.settings.request("usage.snapshot").then(
+            () => false,
+            () => true,
+          ),
+        ),
+        true,
+      );
+      assert.equal(
+        await page.evaluate(() =>
+          window.settings.request("diagnostics.snapshot").then(
             () => false,
             () => true,
           ),

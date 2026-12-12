@@ -1637,6 +1637,43 @@ class ConnectionAlert(TypedDict):
     kind: Literal["broken", "found"]
 
 
+class LogGroup(TypedDict):
+    source: str
+    reason: str
+    count: int
+
+
+class LogPeriod(TypedDict):
+    errors: int
+    warnings: int
+    recoveries: int
+    lastError: str
+    short: bool
+    restores: int
+    refusals: int
+    groups: list[LogGroup]
+
+
+class LogReport(TypedDict):
+    bytes: int
+    limit: int
+    oldest: str
+    latest: str
+    excluded: int
+    unavailable: bool
+    day: LogPeriod
+    week: LogPeriod
+    busy: bool
+    writeFailed: bool
+    partial: bool
+    remaining: int
+    developer: bool
+
+
+class LogTrace(TypedDict):
+    enabled: bool
+
+
 class IntegrationResponse(TypedDict):
     diagnostics: Diagnostics
     codex_active: bool
@@ -1833,6 +1870,11 @@ COMMANDS.update(
             "Context", "AssistantMutation", edition="pet-assistant"
         ),
         "activity.open": Command("Token", "Opened", edition="pet-assistant"),
+        "diagnostics.snapshot": Command("Empty", "LogReport", edition="pet-assistant"),
+        "diagnostics.refresh": Command("Empty", "LogReport", edition="pet-assistant"),
+        "diagnostics.trace": Command("LogTrace", "LogReport", edition="pet-assistant"),
+        "diagnostics.open_folder": Command("Empty", "Opened", edition="pet-assistant"),
+        "diagnostics.clear": Command("Confirmed", "LogReport", edition="pet-assistant"),
         "integration.snapshot": Command(
             "Empty", "IntegrationResponse", edition="pet-assistant"
         ),

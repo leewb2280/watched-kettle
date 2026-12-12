@@ -94,11 +94,8 @@ class CodexTaskClient(CodexAppServerClient):
 
     def _handle_message(self, message):
         if isinstance(message, dict) and not isinstance(message.get("id"), bool):
-            pending = (
-                self._pending.get(message.get("id"))
-                if isinstance(message.get("id"), int)
-                else None
-            )
+            rid = message.get("id")
+            pending = self._pending.get(rid) if isinstance(rid, int) else None
             if pending and pending[0] == "initialize":
                 self._diagnostic(
                     ConnectionStatus("initialize", "initialization_failed")

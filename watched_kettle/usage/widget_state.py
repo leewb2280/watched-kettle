@@ -27,7 +27,8 @@ EMPHASIS_CHOICES = ("auto", "five_hour", "seven_day")
 STALE_MINUTES = 15
 LOW_PERCENT = 30
 CRITICAL_PERCENT = 10
-_EMPHASIS_MINUTES = {"five_hour": 300, "seven_day": 10080}
+WEEK_MINUTES = 7 * 24 * 60
+_EMPHASIS_MINUTES = {"five_hour": 300, "seven_day": WEEK_MINUTES}
 _MAX_DYNAMIC_WIDGET_PREFIX_LENGTH = 12
 _LOADING = {"starting", "checking"}
 _OFFLINE = {"offline", "error"}
@@ -58,6 +59,8 @@ def limit_level(remaining):
 def duration_label(minutes):
     if minutes is None:
         return t("message.0412")
+    if minutes == WEEK_MINUTES:
+        return t("message.0334")
     if minutes % 1440 == 0:
         return t("message.0425", value0=minutes // 1440)
     if minutes % 60 == 0:
@@ -145,15 +148,19 @@ def _limit(window, now, reset_display=REMAINING, prefix=""):
         else base_label
     )
     mark = t("widget.estimated") if window.estimated else ""
+    reset_text = widget_reset_text(window.resets_at, now, reset_display)
+    level = limit_level(remaining)
     return {
         "label": label,
-        "labelRemainingText": t("widget.label_remaining", label=label + mark),
+        "labelLimitText": t("widget.label_remaining", label=label + mark),
         "remainingText": t(
             "widget.remaining_value", label=label, percent=f"{remaining}%{mark}"
         ),
-        "resetText": widget_reset_text(window.resets_at, now, reset_display),
+        "resetText": reset_text,
+        # The smaller line shows its reset only once that limit runs low.
+        "lowResetText": reset_text if level in ("low", "critical") else "",
         "remaining": remaining,
-        "level": limit_level(remaining),
+        "level": level,
         "estimated": window.estimated,
         "estimateMark": t("widget.estimated"),
     }

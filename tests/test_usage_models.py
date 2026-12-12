@@ -227,7 +227,7 @@ class UsageModelTests(unittest.TestCase):
             [(o["key"], o["label"], o["observed"]) for o in by_provider["codex"]],
             [
                 ("codex|primary", "Codex (5시간 한도)", True),
-                ("codex|secondary", "Codex (7일 한도)", True),
+                ("codex|secondary", "Codex (주간 한도)", True),
                 ("codex-spark|primary", "Codex Spark (5시간 한도)", True),
             ],
         )
@@ -277,10 +277,10 @@ class UsageModelTests(unittest.TestCase):
             [(o["key"], o["label"], o["observed"]) for o in dynamic],
             [
                 ("antigravity:gemini|primary", "Gemini Model (5시간 한도)", False),
-                ("antigravity:gemini|secondary", "Gemini Model (7일 한도)", False),
+                ("antigravity:gemini|secondary", "Gemini Model (주간 한도)", False),
                 ("antigravity:neon|primary", "Neon (5시간 한도)", True),
-                ("antigravity:gemini_pro|secondary", "Gemini Pro (7일 한도)", True),
-                ("antigravity:claude_gpt|secondary", "Claude · GPT (7일 한도)", True),
+                ("antigravity:gemini_pro|secondary", "Gemini Pro (주간 한도)", True),
+                ("antigravity:claude_gpt|secondary", "Claude · GPT (주간 한도)", True),
             ],
         )
 

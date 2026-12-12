@@ -110,9 +110,11 @@ INSTALLER_NAME = re.compile(r"WatchedKettle-(\d+\.\d+\.\d+)-[a-z-]+-setup\.exe")
 DELTA_NAME = re.compile(r"WatchedKettle-\d+\.\d+\.\d+-[a-z-]+-from-\d+\.\d+\.\d+\.zip")
 USER_AGENT = b"WatchedKettle-update-check"
 # Automatic checks: the first tick a minute after start, then every hour
-# against the wall clock, so sleep and restarts count toward the day.
+# against the wall clock. A fresh start checks once the startup cooldown has
+# passed since the last answer; while running it checks once a day.
 AUTO_CHECK_FIRST_DELAY_MS = 60_000
 AUTO_CHECK_TICK_MS = 60 * 60 * 1000
+AUTO_CHECK_STARTUP_COOLDOWN_SECONDS = 60 * 60
 AUTO_CHECK_INTERVAL_SECONDS = 24 * 60 * 60
 # After a failed or interrupted automatic check.
 AUTO_CHECK_RETRY_SECONDS = 3 * 60 * 60
@@ -487,16 +489,24 @@ class UpdateService(QObject):
             self.automatic_finished.emit(answered)
 
     def set_auto_check(self, enabled):
-        """Follow the automatic check setting in the idle row's text."""
+        """Follow the automatic check setting in the row's text."""
         self.auto_check = bool(enabled)
-        if self.state == "idle" and self._idle_hint:
-            self._set("idle", self._idle_message(), idle_hint=True)
+        self._refresh_setting_text()
 
     def set_auto_install(self, enabled):
         """Follow the automatic update setting; a running download goes on."""
         self.auto_install = bool(enabled)
+        self._refresh_setting_text()
+
+    def _refresh_setting_text(self):
         if self.state == "idle" and self._idle_hint:
             self._set("idle", self._idle_message(), idle_hint=True)
+        elif self.state == "available" and self._state["can_install"]:
+            self._set(
+                "available",
+                self._available_message(self._state["version"]),
+                can_install=True,
+            )
 
     # ---- check -------------------------------------------------------------
 
@@ -639,19 +649,27 @@ class UpdateService(QObject):
             return
         self._offer(version, page)
 
+    def _available_message(self, version):
+        if self.release is None:
+            return t("message.0040", value0=version)
+        if installed_app_root() is None:
+            return t("message.0046", value0=version)
+        # Automatic install works only while automatic checks are on.
+        automatic = self.auto_check and self.auto_install
+        if automatic and self.release.get("kind") != "delta":
+            return t(
+                "update.manual_install_needed",
+                version=version,
+                size=_size_note(self.release),
+            )
+        return t("message.0047", value0=version, value1=_size_note(self.release))
+
     def _offer(self, version, page, index=None):
         """Settle the check on the smallest download this install can use."""
         if index is not None:
             self.release = self._partial_plan(index) or self.release
-        if self.release is None:
-            can_install = False
-            message = t("message.0040", value0=version)
-        elif installed_app_root() is None:
-            can_install = False
-            message = t("message.0046", value0=version)
-        else:
-            can_install = True
-            message = t("message.0047", value0=version, value1=_size_note(self.release))
+        can_install = self.release is not None and installed_app_root() is not None
+        message = self._available_message(version)
         self._set(
             "available",
             message,
@@ -661,17 +679,26 @@ class UpdateService(QObject):
         )
         if self._automatic:
             self._finish_automatic(True)
-            if (
-                self.auto_install
-                and can_install
-                and self.release.get("kind") == "delta"
-            ):
-                # Only a partial update stages without quitting the app.
-                self._background = True
-                log_event("application.update", "auto_update_started")
-                self.download()
+            if self.stage_available_automatically():
                 return
             self.found.emit(version)
+
+    def stage_available_automatically(self):
+        """Start background staging for an already-found delta release."""
+        if (
+            self._closed
+            or not self.auto_install
+            or self.state != "available"
+            or self.reply is not None
+            or not self._state["can_install"]
+            or (self.release or {}).get("kind") != "delta"
+        ):
+            return False
+        # Only a partial update stages without quitting the app.
+        self._background = True
+        log_event("application.update", "auto_update_started")
+        self.download()
+        return True
 
     def _fetch_index(self, version, page):
         """Read the release index (and its checksum) before offering a file."""
@@ -984,11 +1011,7 @@ class UpdateService(QObject):
             self._background = False
             self._set(
                 "available",
-                t(
-                    "message.0047",
-                    value0=self._state["version"],
-                    value1=_size_note(self.release),
-                ),
+                self._available_message(self._state["version"]),
             )
             return True
         status = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
@@ -1018,11 +1041,7 @@ class UpdateService(QObject):
         log_event("application.update", "auto_update_stopped", reason=reason)
         self._set(
             "available",
-            t(
-                "message.0047",
-                value0=self._state["version"],
-                value1=_size_note(self.release),
-            ),
+            self._available_message(self._state["version"]),
             can_install=True,
         )
         self.found.emit(self._state["version"])
@@ -1570,6 +1589,8 @@ class UpdateCheckSchedule(QObject):
         self.enabled = False
         self._installed = False
         self._due = 0.0
+        # When a found partial update may next be staged in the background.
+        self._stage_due = 0.0
         self.timer = QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._tick)
@@ -1578,7 +1599,7 @@ class UpdateCheckSchedule(QObject):
     def start(self):
         self._installed = installed_app_root() is not None
         last = self.preferences.load_update_last_check()
-        self._due = last + AUTO_CHECK_INTERVAL_SECONDS
+        self._due = last + AUTO_CHECK_STARTUP_COOLDOWN_SECONDS
         announced = _version(self.preferences.load_update_announced_version())
         current = _version(APPLICATION_VERSION)
         if announced is not None and current is not None and announced > current:
@@ -1600,15 +1621,22 @@ class UpdateCheckSchedule(QObject):
     def _tick(self):
         self.timer.start(AUTO_CHECK_TICK_MS)
         now = self._clock()
-        if self._due - now > AUTO_CHECK_INTERVAL_SECONDS + AUTO_CHECK_RETRY_SECONDS:
-            # The clock went back; do not wait out a day that never comes.
+        limit = AUTO_CHECK_INTERVAL_SECONDS + AUTO_CHECK_RETRY_SECONDS
+        # The clock went back; do not wait out a day that never comes.
+        if self._due - now > limit:
             self._due = now
-        # A found version stays on the row until the user acts or restarts.
-        if (
-            not self.enabled
-            or now < self._due
-            or self.service.state in BUSY_STATES + ("available", STAGED_STATE)
-        ):
+        if self._stage_due - now > limit:
+            self._stage_due = now
+        if not self.enabled or self.service.state in BUSY_STATES + (STAGED_STATE,):
+            return
+        if self.service.state == "available":
+            # A version already found (even by a manual check) stages on the
+            # next tick, not after the daily check; a failed try waits a day.
+            if now >= self._stage_due and self.service.stage_available_automatically():
+                self._stage_due = now + AUTO_CHECK_INTERVAL_SECONDS
+                self._due = max(self._due, self._stage_due)
+            return
+        if now < self._due:
             return
         self._due = now + AUTO_CHECK_RETRY_SECONDS
         log_event("application.update", "auto_check_started")

@@ -20,13 +20,16 @@ from watched_kettle.activity_diagnostics import (
 )
 
 from watched_kettle.state.agent_scope import scope_from_thread_metadata
-from watched_kettle.integrations.codex_app_server import CodexAppServerClient
+from watched_kettle.integrations.codex_app_server import (
+    CodexAppServerClient,
+    request_fields,
+)
 from watched_kettle.integrations.codex_paths import codex_home
 from watched_kettle.features.project_activity.service import (
-    CLAUDE_CODE_THREAD_PREFIX,
     ThreadMetadata,
     safe_label,
     conversation_title,
+    thread_source,
 )
 
 
@@ -133,6 +136,7 @@ class _MetadataWorker(QObject):
         self.idle_closed = False
         self.targets: dict[str, int] = {}
         self.due: dict[str, float] = {}
+        self.first_failure: dict[str, float] = {}
         self.failures: dict[str, int] = {}
         self.stamps = {}
         self.epoch = 0
@@ -150,6 +154,10 @@ class _MetadataWorker(QObject):
         self.activity_diagnostics.callback = lambda event, **fields: (
             self.diagnostic_event.emit(event, fields)
         )
+
+    @Slot(bool)
+    def set_detailed(self, enabled):
+        self.activity_diagnostics.detailed = enabled
 
     @Slot()
     def start(self):
@@ -171,6 +179,8 @@ class _MetadataWorker(QObject):
         for thread in set(self.targets) - set(targets):
             self._remove_target(thread)
         for thread, value in targets.items():
+            if thread_source(thread) != "codex":
+                continue
             version, priority, interval = (
                 value if isinstance(value, tuple) else (value, 1, 3)
             )
@@ -196,6 +206,7 @@ class _MetadataWorker(QObject):
             self.targets,
             self.due,
             self.failures,
+            self.first_failure,
             self.queue,
             self._relation_cache,
             self._api_projects,
@@ -209,7 +220,7 @@ class _MetadataWorker(QObject):
 
     @Slot(str, int)
     def request(self, thread, generation):
-        if generation != self.generation:
+        if generation != self.generation or thread_source(thread) != "codex":
             return
         if thread not in self.targets:
             self._serial += 1
@@ -232,6 +243,7 @@ class _MetadataWorker(QObject):
         self.stamps.clear()
         self.due.clear()
         self.failures.clear()
+        self.first_failure.clear()
         self._relation_cache.clear()
         self._api_projects.clear()
         self._thread_cwds.clear()
@@ -376,7 +388,7 @@ class _MetadataWorker(QObject):
 
     @diagnostic_guard
     def _remember_diagnostic_request(self, rid, thread):
-        source = "claude_code" if thread.startswith("claude_code:") else "codex"
+        source = thread_source(thread)
         self._diagnostic_requests[rid] = dict(
             source=source,
             thread_ref=diagnostic_thread_ref(source, thread),
@@ -399,6 +411,7 @@ class _MetadataWorker(QObject):
                 epoch=self.epoch,
                 request_id=rid,
                 reason="request_invalidated",
+                **request_fields(self.client, rid),
             )
 
     @diagnostic_guard
@@ -406,8 +419,12 @@ class _MetadataWorker(QObject):
         recorder = self.activity_diagnostics
         if detail and not recorder.detailed:
             return
-        source = "claude_code" if thread.startswith("claude_code:") else "codex"
+        source = thread_source(thread)
         ref = diagnostic_thread_ref(source, thread)
+        if "request_id" in fields:
+            fields.update(
+                request_fields(self.client, fields["request_id"]), client_role="shared"
+            )
         if event == "metadata_failed":
             # An unchanged successful response after failure is still a recovery.
             recorder.forget("metadata_resolved", ref)
@@ -598,7 +615,21 @@ class _MetadataWorker(QObject):
             if error or invalid:
                 failures = self.failures.get(pending_thread, 0) + 1
                 self.failures[pending_thread] = failures
+                now = self.clock()
                 code = error.get("code") if isinstance(error, dict) else None
+                if code == "closed":
+                    # Preserve the retry schedule without starting a diagnostic incident.
+                    self._diagnose(
+                        "metadata_discarded",
+                        pending_thread,
+                        request_id=rid,
+                        reason="closed",
+                    )
+                    self.due[pending_thread] = (
+                        self.clock() + (3, 6, 12, 30)[min(failures - 1, 3)]
+                    )
+                    return
+                first = self.first_failure.setdefault(pending_thread, now)
                 reason = (
                     "timeout"
                     if code == "timeout"
@@ -616,6 +647,7 @@ class _MetadataWorker(QObject):
                     request_id=rid,
                     error_code=reason,
                     attempt=failures,
+                    failure_ms=int((now - first) * 1000),
                     rpc_code=code
                     if isinstance(code, int) and not isinstance(code, bool)
                     else None,
@@ -635,9 +667,17 @@ class _MetadataWorker(QObject):
                 self.status.emit(t("message.0466"))
                 return
             failed = self.failures.pop(pending_thread, None)
-            if failed:
+            if failed and pending_thread in self.first_failure:
+                now = self.clock()
+                recovery_ms = int(
+                    (now - self.first_failure.pop(pending_thread, now)) * 1000
+                )
                 self._diagnose(
-                    "metadata_recovered", pending_thread, request_id=rid, attempt=failed
+                    "metadata_recovered",
+                    pending_thread,
+                    request_id=rid,
+                    attempt=failed,
+                    recovery_ms=recovery_ms,
                 )
             self._forget_diagnostics(pending_thread, "metadata_failed")
             self._resolved.add(pending_thread)
@@ -791,6 +831,7 @@ class ConversationMetadataService(QObject):
     invalidated = Signal(int)
     stop_requested = Signal()
     reconnect_requested = Signal()
+    trace_changed = Signal(bool)
     suspend_requested = Signal(bool)
     status_changed = Signal(str)
 
@@ -815,6 +856,7 @@ class ConversationMetadataService(QObject):
             self.worker.close, Qt.ConnectionType.QueuedConnection
         )
         self.reconnect_requested.connect(self.worker.reconnect)
+        self.trace_changed.connect(self.worker.set_detailed)
         self.suspend_requested.connect(self.worker.set_suspended)
         self.enabled = True
         self.worker.delivered.connect(self.receive)
@@ -872,6 +914,7 @@ class ConversationMetadataService(QObject):
         self.activity_diagnostics.emit(
             "metadata_delivery_discarded",
             thread_ref=diagnostic_ref(thread),
+            source=thread_source(thread),
             generation=generation,
             epoch=epoch,
             target_version=version,
@@ -884,7 +927,7 @@ class ConversationMetadataService(QObject):
         self.activity_diagnostics.emit(
             "metadata_target_selected",
             thread_ref=diagnostic_ref(thread),
-            source="claude_code" if thread.startswith("claude_code:") else "codex",
+            source=thread_source(thread),
             scope=item.scope if item else "unknown",
             generation=self.activity.generation,
             target_version=self._requested[thread],
@@ -929,9 +972,9 @@ class ConversationMetadataService(QObject):
                     break
                 thread = metadata.parent_thread_id
                 targets.add(thread)
-        # Codex does not know Claude Code conversations: their titles come from
-        # the transcript and their projects from hooks.
-        targets = {t for t in targets if not t.startswith(CLAUDE_CODE_THREAD_PREFIX)}
+        # Include parents in the ownership check. Local sources use their own
+        # hooks and transcripts for projects and titles.
+        targets = {t for t in targets if thread_source(t) == "codex"}
         changed = set(self._requested) != targets
         for thread in set(self._requested) - targets:
             del self._requested[thread]

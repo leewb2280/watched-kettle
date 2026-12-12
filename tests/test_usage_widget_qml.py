@@ -295,6 +295,35 @@ class UsageWidgetQmlTests(unittest.TestCase):
         self.render(snapshot(state="offline", account=""))
         self.assertEqual(self.warnings, [])
 
+    def test_smaller_limit_shows_its_reset_once_it_runs_low(self):
+        from tests.test_widget_state import NOW
+        from watched_kettle.usage.widget_state import widget_state
+
+        weekly_reset = "2일 0시간 뒤 갱신"
+        for layout in LAYOUTS:
+            for weekly_left, shown in ((10, True), (80, layout == "chips")):
+                with self.subTest(layout=layout, weekly_left=weekly_left):
+                    with patch(
+                        "watched_kettle.ui.usage_widget.window.widget_state",
+                        side_effect=lambda data, **kwargs: widget_state(
+                            data, now=NOW, **kwargs
+                        ),
+                    ):
+                        self.render(
+                            snapshot(codex(seven_day=weekly_left)),
+                            layout=layout,
+                            expanded=True,
+                            emphasis="five_hour",
+                        )
+                    text = "\n".join(self.visible_texts())
+                    self.assertIn(f"주간 · {weekly_left}% 남음", text)
+                    self.assertEqual(weekly_reset in text, shown, text)
+                    if layout == "rings" and shown:
+                        self.assertIn(f"주간 · 10% 남음\n{weekly_reset}", text)
+                    if layout == "bars":
+                        self.assertIn("5시간 한도 · ", text)
+        self.assertEqual(self.warnings, [])
+
     def test_estimated_limits_say_so_in_words(self):
         # "~100%" read as minus at widget size; big numbers stay bare.
         estimated = replace(
@@ -418,7 +447,7 @@ class UsageWidgetQmlTests(unittest.TestCase):
                     antigravity_observed_at=now,
                 )
                 self.window.grabWindow()
-                self.assertTrue(any("Argon · 7일" in text for text in self.texts()))
+                self.assertTrue(any("Argon · 주간" in text for text in self.texts()))
         self.assertEqual(self.warnings, [])
 
 

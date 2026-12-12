@@ -97,7 +97,7 @@ Item {
                             width: Math.max(0, mainRow.width - mainValue.width - mainRow.spacing)
                             elide: Text.ElideRight
                             text: row.limited
-                                ? row.provider.main.labelRemainingText
+                                ? row.provider.main.labelLimitText
                                   + (row.provider.main.resetText ? " · " + row.provider.main.resetText : "")
                                 : ""
                             color: layout.theme.float_muted
@@ -125,10 +125,13 @@ Item {
                         text: {
                             const p = row.provider
                             let line = p.other ? p.other.remainingText : ""
+                            if (p.other && p.other.lowResetText)
+                                line += " · " + p.other.lowResetText
                             if (p.state === "stale" && p.age)
                                 line += (line ? " · " : "") + p.sampleText
                             return line
                         }
+                        elide: Text.ElideRight
                         visible: text !== ""
                         color: layout.theme.float_muted
                         font.pixelSize: layout.px(11)

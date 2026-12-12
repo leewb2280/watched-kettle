@@ -48,6 +48,7 @@
 | `assistant/useAssistantSnapshots` | 표시 중인 페이지에 필요한 조회와 오래된 응답 폐기를 소유한다. 계정·서비스 상태를 직접 바꾸지 않는다. |
 | `assistant/useUsageHistory` | 출처·필터·정렬·선택·작업 기록 대화상자와 탐색 명령을 소유한다. 동결된 작업 대기열과 별개인 현재 사용량 기록이다. |
 | `assistant/useNavigationAck` | 실제 화면·알림 표시를 기다리는 ACK 전송만 담당한다. 최종 확인·기한·계정 유효성은 Python host가 판단한다. |
+| `DiagnosticsExporter`·`log_summary`·`assistant/LogManagement` | 비서 런타임의 `DiagnosticsExporter`가 허용 로그(`app.log`~`.3`)의 검증·시그니처 캐시 요약·단일 작업자 비동기 ZIP 내보내기(`summary.json`·`summary.txt` 포함)·일시 쓰기 정지 후 삭제를 소유하고, 런타임이 10분 임시 상세 진단 기한(단조·벽시계 동시 확인, 환경변수 우선)을 소유한다. 호스트는 진행 중 중복 요청을 거부하고 창 숨김 중 완료 전 retire를 보류하며 소켓 교체 뒤 늦은 응답을 차단한다. `LogManagement`는 연결·진단 화면이 보일 때만 조회·60초 확인과 1초 남은 시간 표시를 수행하며 파일 경로·일반 설정 revision을 다루지 않는다. |
 | `core/*Page`, `assistant/*Page`와 대화상자 | 값과 콜백을 받아 기존 DOM을 표시한다. 페이지별 표시 컴포넌트에 공통 상태·큐·서비스 연결을 새로 만들지 않는다. |
 
 명령의 wire 이름·version 1·오류 코드·기존 검증을 유지한다. renderer 공개 목록과
@@ -140,3 +141,7 @@ UI 번들 빌드, 두 구성의 Electron 화면 QA, C# 컴파일을 호출하는
 위 표는 개별 브랜치에서 빌드를 보류한 당시 기록이다. Python 3.14·CI 작업과 업데이트
 저장소 분리를 main에 병합한 뒤의 정밀 검사·두 구성 Electron QA·남은 검수는
 개발 저장소의 0.15.5 비공개 통합 검증 기록을 따른다.
+
+### 진단 내보내기와 로그 관리의 수명
+
+설정 호스트는 비동기 요청(`file.export`·`diagnostics.refresh`·`diagnostics.clear`)의 요청 ID·연결과 완료 응답만 소유한다. 비서 런타임의 `DiagnosticsExporter`가 `diagnostic_schema`로 정제한 값만 단일 작업자에게 넘겨 요약 캐시 갱신, 허용 로그 삭제, 같은 폴더의 임시 ZIP 완성 후 원자적 교체를 직렬 수행한다. 창 숨김은 진행 중인 작업을 취소하지 않고 완료 응답 전까지 렌더러 retire를 미루며, 실제 소켓 재연결이나 앱 종료 시에는 늦은 응답을 차단하고 작업자를 취소·회수한다. 임시 상세 진단 모드는 비서 런타임이 종료 시각을 소유하며 창 숨김과 무관하게 10분 뒤 또는 로그 삭제 시 해제하고(개발자 환경변수 설정은 유지), 일반 로그 쓰기는 기존 핸들러에서 단일 직렬화로 동기 처리한다.

@@ -164,7 +164,7 @@
       "domain": "core"
     },
     "statusline.seven_day": {
-      "value": "7일 {percent}%",
+      "value": "주간 {percent}%",
       "revision": 1,
       "variables": {
         "percent": "string"
@@ -2499,7 +2499,7 @@
       "domain": "assistant"
     },
     "message.0334": {
-      "value": "7일",
+      "value": "주간",
       "revision": 1,
       "variables": {},
       "context": "watched_kettle\\usage\\claude_code_limits.py:24",
@@ -2726,6 +2726,13 @@
         "value0": "string"
       },
       "context": "watched_kettle\\usage\\models.py:156",
+      "domain": "assistant"
+    },
+    "usage.weekly_limit": {
+      "value": "주간 한도",
+      "revision": 1,
+      "variables": {},
+      "context": "Name of the 7-day (weekly) usage limit in limit choices and summaries; other window lengths use '{n}일 한도'",
       "domain": "assistant"
     },
     "message.0364": {
@@ -5550,14 +5557,14 @@
       "domain": "assistant"
     },
     "message.0793": {
-      "value": "7일 한도",
+      "value": "주간 한도",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Connections.tsx",
       "domain": "assistant"
     },
     "message.0794": {
-      "value": "7일 55%",
+      "value": "주간 55%",
       "revision": 1,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\Connections.tsx",
@@ -9373,16 +9380,16 @@
       "domain": "assistant"
     },
     "widget.label_remaining": {
-      "value": "{label} 남음",
-      "revision": 1,
+      "value": "{label} 한도",
+      "revision": 2,
       "variables": {
         "label": "string"
       },
-      "context": "Complete display sentence / reorderable slots",
+      "context": "Usage widget bars layout: the main limit's name before its reset time, e.g. 5시간 한도",
       "domain": "assistant"
     },
     "widget.remaining_value": {
-      "value": "{label} 남음 {percent}",
+      "value": "{label} · {percent} 남음",
       "revision": 1,
       "variables": {
         "label": "string",
@@ -10337,6 +10344,16 @@
       "revision": 2,
       "variables": {},
       "context": "settings-ui\\src\\core\\CoreAppPage.tsx; switch description",
+      "domain": "core"
+    },
+    "update.manual_install_needed": {
+      "value": "v{version} 버전을 받을 수 있습니다{size}. 설치 프로그램이 필요해 직접 업데이트해야 합니다.",
+      "revision": 1,
+      "variables": {
+        "version": "string",
+        "size": "string"
+      },
+      "context": "watched_kettle\\application\\update_check.py; update row when auto-install is on but an installer is required",
       "domain": "core"
     },
     "app.performance": {
@@ -12180,18 +12197,25 @@
       "context": "말풍선 미리보기의 확대·화면 이동·설정 패널 조작",
       "domain": "core"
     },
-    "whats_new.01514.antigravity_auto_refresh": {
-      "value": "Antigravity 앱에서 작업할 때도 설치된 Antigravity CLI(agy)로 남은 한도를 정한 주기마다, 그리고 작업이 끝난 직후에 자동으로 갱신해요.",
+    "whats_new.01515.weekly_name": {
+      "value": "7일 한도를 이제 '주간'으로 불러요. 위젯 둘째 줄은 '주간 · 98% 남음'처럼 보여 줘요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.14 새 기능; Antigravity 한도를 agy CLI로 주기·작업 종료 때 자동 갱신",
+      "context": "0.15.15 새 기능; 7일 한도 이름을 주간으로, 위젯 둘째 줄 표기",
       "domain": "core"
     },
-    "whats_new.01514.antigravity_poll_setting": {
-      "value": "연결·진단의 Antigravity 상세 설정에서 한도 자동 갱신 주기(끄기~30분)를 고르고, 진단 목록에서 agy CLI 감지 여부를 볼 수 있어요.",
+    "whats_new.01515.low_reset": {
+      "value": "위젯의 작은 한도가 30% 아래로 줄면 그 한도의 갱신 시각도 함께 보여 줘요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.14 새 기능; Antigravity 한도 자동 갱신 주기 설정과 agy CLI 감지 진단",
+      "context": "0.15.15 새 기능; 위젯 둘째 한도가 30% 미만일 때 갱신 시각 표시",
+      "domain": "core"
+    },
+    "whats_new.01515.update_startup": {
+      "value": "앱을 켤 때 마지막 확인 뒤 1시간이 지났으면 바로 업데이트를 확인하고, 찾아 둔 새 버전은 다음 점검 때 바로 준비해요.",
+      "revision": 1,
+      "variables": {},
+      "context": "0.15.15 새 기능; 시작 시 1시간 쿨다운 업데이트 확인, 찾아 둔 변경분 자동 준비",
       "domain": "core"
     },
     "antigravity.default_title": {
@@ -12895,6 +12919,331 @@
       "variables": {},
       "context": "연결·진단 > Antigravity 세부 설정 > 한도 자동 갱신 주기의 i 안내",
       "domain": "assistant"
+    },
+    "logs.title": {
+      "value": "로그 및 진단",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.size": {
+      "value": "로그 사용량",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.period": {
+      "value": "보관된 기록",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.policy": {
+      "value": "파일이 가득 차면 가장 오래된 기록부터 교체합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.oldest": {
+      "value": "최초 기록",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.latest": {
+      "value": "최신 기록",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.day": {
+      "value": "최근 24시간",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.week": {
+      "value": "최근 7일",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.summary": {
+      "value": "진단 요약",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.errors": {
+      "value": "오류 발생",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.warnings": {
+      "value": "경고",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.recoveries": {
+      "value": "복구 확인",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.lastError": {
+      "value": "마지막 오류",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.refusals": {
+      "value": "미확인 대화 조회 거절",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.restores": {
+      "value": "창 순서 즉시 복원",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.short": {
+      "value": "선택한 기간 중 보관된 기록만 집계했습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.excluded": {
+      "value": "제외된 기록",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.trace": {
+      "value": "상세 진단 모드",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.developer": {
+      "value": "개발자 환경변수로 켜져 있습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.duration": {
+      "value": "켜면 10분 동안 상세 기록을 수집합니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.folder": {
+      "value": "로그 폴더 열기",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.zip": {
+      "value": "진단 ZIP 저장",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.clear": {
+      "value": "로그 삭제",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.confirm": {
+      "value": "앱 로그를 삭제할까요?",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.warning": {
+      "value": "현재 로그와 백업 로그가 삭제됩니다. 삭제한 로그는 복구할 수 없습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.preserve": {
+      "value": "설정, 사용량 기록, 펫, 이전 형식의 로그와 내보낸 진단 파일은 유지됩니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.cancel": {
+      "value": "취소",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.cleared": {
+      "value": "앱 로그를 삭제했습니다. 새 기록은 계속 저장됩니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.partial": {
+      "value": "일부 로그를 삭제하지 못했습니다. 남은 용량을 확인해 주세요.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.access": {
+      "value": "일부 로그를 읽거나 쓸 수 없습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.folderError": {
+      "value": "로그 폴더를 열 수 없습니다.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.metadata": {
+      "value": "대화 정보 조회 실패",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.request": {
+      "value": "요청 처리 실패",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.account": {
+      "value": "계정 확인 실패",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.window": {
+      "value": "창 순서 복원 실패",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.connection": {
+      "value": "연결 오류",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.timeout": {
+      "value": "요청 시간 초과",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.other": {
+      "value": "기타 오류",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.system": {
+      "value": "앱",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.codex": {
+      "value": "Codex",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.claude_code": {
+      "value": "Claude Code",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.antigravity": {
+      "value": "Antigravity",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.working": {
+      "value": "처리 중…",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.none": {
+      "value": "기록 없음",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.error": {
+      "value": "로그 작업을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      "revision": 1,
+      "variables": {},
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
+    },
+    "logs.mib": {
+      "value": "{used} MiB / {limit} MiB",
+      "revision": 1,
+      "variables": {
+        "used": "string",
+        "limit": "string"
+      },
+      "context": "연결·진단 화면과 로컬 진단 보고서",
+      "domain": "assistant"
     }
   },
   "retiredIds": [
@@ -13086,6 +13435,8 @@
     "whats_new.01513.antigravity_usage",
     "whats_new.01513.antigravity_launcher",
     "whats_new.01513.limit_percent_format",
-    "whats_new.01513.widget_emphasis"
+    "whats_new.01513.widget_emphasis",
+    "whats_new.01514.antigravity_auto_refresh",
+    "whats_new.01514.antigravity_poll_setting"
   ]
 }

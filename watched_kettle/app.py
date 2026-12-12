@@ -33,7 +33,11 @@ from watched_kettle.ui.startup_recovery import StartupRecoveryDialog
 from watched_kettle.ui.fonts import configure_application_font
 from watched_kettle.application.paths import AppPaths, migrate_legacy_data_root
 from watched_kettle.application.restart import AppRestart, consume_restart_route
-from watched_kettle.application.logging import configure_logging, log_event
+from watched_kettle.application.logging import (
+    configure_logging,
+    log_event,
+    execution_environment,
+)
 
 
 DEFAULT_PETS_ROOT = Path(__file__).resolve().parent.parent / "pets"
@@ -177,7 +181,7 @@ def main(
     data_migration = migrate_legacy_data_root()
     paths = AppPaths.default()
     configure_logging(paths.logs)
-    log_event("application.app", "started")
+    log_event("application.app", "started", **execution_environment(pet_only))
     if data_migration != "none":
         log_event("application.paths", "legacy_data_root", result=data_migration)
     migrate_legacy_startup_entry()

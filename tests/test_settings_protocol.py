@@ -122,6 +122,7 @@ class SettingsProtocolTests(unittest.TestCase):
                 "usage.snapshot",
                 "activity.snapshot",
                 "integration.snapshot",
+                "diagnostics.snapshot",
             ):
                 with self.subTest(method=method):
                     self.assert_contract(

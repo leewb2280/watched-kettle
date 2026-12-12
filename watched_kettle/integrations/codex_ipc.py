@@ -46,6 +46,8 @@ PIPE_TRANSPORT = "named_pipe"
 QUEUE_TRANSPORT = "workspace_queue"
 JSONL_TRANSPORT = "codex_jsonl"
 TRANSCRIPT_TRANSPORT = "claude_code_transcript"
+ANTIGRAVITY_TRANSPORT = "antigravity_transcript"
+TRANSCRIPT_TRANSPORTS = (TRANSCRIPT_TRANSPORT, ANTIGRAVITY_TRANSPORT)
 RECENT_EVENT_RETENTION_SECONDS = 10
 # The spool is checked every 100 ms, but listed only when its folder changed
 # (a hook added a file) or this long after the last listing.
@@ -88,12 +90,14 @@ class CodexHookServer(QObject):
             QUEUE_TRANSPORT: 0,
             JSONL_TRANSPORT: 0,
             TRANSCRIPT_TRANSPORT: 0,
+            ANTIGRAVITY_TRANSPORT: 0,
         }
         self.received_event_counts = {
             PIPE_TRANSPORT: 0,
             QUEUE_TRANSPORT: 0,
             JSONL_TRANSPORT: 0,
             TRANSCRIPT_TRANSPORT: 0,
+            ANTIGRAVITY_TRANSPORT: 0,
         }
         self.suppressed_duplicate_count = 0
         # Agents switched off in the settings window; their events are dropped.
@@ -264,7 +268,12 @@ class CodexHookServer(QObject):
     def _receive_transcript_payload(self, payload):
         payload = sanitize_pet_event(payload)
         if payload is not None:
-            self._deliver_payload(payload, TRANSCRIPT_TRANSPORT)
+            self._deliver_payload(
+                payload,
+                ANTIGRAVITY_TRANSPORT
+                if payload.get("source") == "antigravity"
+                else TRANSCRIPT_TRANSPORT,
+            )
 
     def _drain_spool(self):
         now = time.monotonic()
@@ -402,7 +411,7 @@ class CodexHookServer(QObject):
             self.schedule_event_count += 1
         elif transport == JSONL_TRANSPORT:
             self.last_jsonl_received_at = received_at
-        elif transport == TRANSCRIPT_TRANSPORT:
+        elif transport in TRANSCRIPT_TRANSPORTS:
             pass
         else:
             self.last_hook_received_at = received_at
@@ -463,12 +472,14 @@ class CodexHookServer(QObject):
             self.antigravity_status_line_count += 1
             self.last_antigravity_status_line_at = received_at
         elif (
-            payload.get("source") == "claude_code" and transport != TRANSCRIPT_TRANSPORT
+            payload.get("source") == "claude_code"
+            and transport not in TRANSCRIPT_TRANSPORTS
         ):
             self.claude_code_hook_event_count += 1
             self.last_claude_code_hook_received_at = received_at
         elif (
-            payload.get("source") == "antigravity" and transport != TRANSCRIPT_TRANSPORT
+            payload.get("source") == "antigravity"
+            and transport not in TRANSCRIPT_TRANSPORTS
         ):
             self.antigravity_hook_event_count += 1
             self.last_antigravity_hook_received_at = received_at
@@ -479,13 +490,13 @@ class CodexHookServer(QObject):
         if (
             self.transcript_monitor is not None
             and payload.get("source") == "claude_code"
-            and transport != TRANSCRIPT_TRANSPORT
+            and transport not in TRANSCRIPT_TRANSPORTS
         ):
             self.transcript_monitor.observe(payload)
         if (
             self.antigravity_transcript_monitor is not None
             and payload.get("source") == "antigravity"
-            and transport != TRANSCRIPT_TRANSPORT
+            and transport not in TRANSCRIPT_TRANSPORTS
         ):
             self.antigravity_transcript_monitor.observe(payload)
         return True
@@ -522,14 +533,14 @@ class CodexHookServer(QObject):
         }:
             recorder.record(
                 "activity_input",
-                (fields["thread_ref"], fields["turn_ref"]),
+                (fields["thread_ref"], fields["turn_ref"], transport),
                 compare=("scope", "incoming_scope", "known_scope"),
                 **fields,
             )
         if incoming_scope != fields["scope"]:
             recorder.record(
                 "scope_corrected",
-                fields["thread_ref"],
+                (fields["thread_ref"], fields["turn_ref"], transport),
                 compare=("scope", "incoming_scope", "known_scope"),
                 **fields,
             )

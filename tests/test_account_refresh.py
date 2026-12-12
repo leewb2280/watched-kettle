@@ -360,6 +360,25 @@ class AccountRefreshTests(unittest.TestCase):
         self.assertFalse(self.service.snapshot.account_checking)
         self.assertEqual(self.service.snapshot.availability.state, "available")
 
+    def test_summary_flush_and_account_change(self):
+        path = configure_logging(Path(self.temp.name) / "logs")
+        try:
+            self.ready()
+            for _ in range(100):
+                self.monitor.check()
+                self.probe()
+            self.monitor.check()
+            self.probe("different")
+            self.monitor.close()
+            rows = [
+                json.loads(row) for row in path.read_text(encoding="utf-8").splitlines()
+            ]
+            self.assertGreaterEqual(sum(r.get("omitted", 0) for r in rows), 99)
+            self.assertLess(sum(r["event"] == "probe_finished" for r in rows), 5)
+            self.assertTrue(any(r.get("phase") == "identity_changed" for r in rows))
+        finally:
+            close_logging()
+
     def test_account_probe_failure_logs_operation_and_recovery_state(self):
         log_path = configure_logging(Path(self.temp.name) / "logs")
         try:

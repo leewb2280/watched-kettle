@@ -943,7 +943,7 @@ class CardTests(unittest.TestCase):
 
     def test_long_usage_notice_keeps_three_line_elision(self):
         long_summary = (
-            "Antigravity Claude · GPT 7일 잔여 12% · 1234567890 "
+            "Antigravity Claude · GPT 주간 잔여 12% · 1234567890 "
             "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ "
             "abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ"
         )[:120]

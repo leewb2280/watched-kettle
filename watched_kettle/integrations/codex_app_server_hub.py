@@ -24,7 +24,10 @@ from itertools import count
 
 from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
 
-from watched_kettle.integrations.codex_app_server import CodexAppServerClient
+from watched_kettle.integrations.codex_app_server import (
+    CodexAppServerClient,
+    RequestTraces,
+)
 from watched_kettle.thread_shutdown import wait_for_thread
 
 BROADCAST = 0
@@ -80,7 +83,16 @@ class _HubWorker(QObject):
     def request(self, handle, local_id, method, params, timeout_ms):
         client = self.client
         rid = (
-            client.request(method, params, timeout_ms)
+            client.request(
+                method,
+                params,
+                timeout_ms,
+                **(
+                    {"trace_id": f"h{handle}-{local_id}"}
+                    if isinstance(client, CodexAppServerClient)
+                    else {}
+                ),
+            )
             if client is not None and handle in self.open
             else None
         )
@@ -122,6 +134,7 @@ class AppServerHandle(QObject):
     def __init__(self, hub, parent=None, *, restart_on_reopen=False):
         super().__init__(parent)
         self.id = next(_handle_ids)
+        self.request_traces = RequestTraces(f"h{self.id}")
         self.ready = False
         self.error = ""
         self.restart_on_reopen = restart_on_reopen
@@ -157,6 +170,7 @@ class AppServerHandle(QObject):
         self._set_ready(False)
         pending, self._pending = self._pending, {}
         for local_id, (method, params) in pending.items():
+            self.request_traces.finish(local_id)
             self.response_received.emit(
                 local_id, method, params, None, {"code": "closed", "message": method}
             )
@@ -166,6 +180,7 @@ class AppServerHandle(QObject):
             return None
         local_id = self._next_id
         self._next_id += 1
+        self.request_traces.start(local_id)
         self._pending[local_id] = (str(method), params)
         self._request_requested.emit(
             self.id, local_id, str(method), params, int(timeout_ms)
@@ -184,6 +199,7 @@ class AppServerHandle(QObject):
     def _hub_response(self, handle, local_id, method, params, result, error):
         if handle != self.id or self._pending.pop(local_id, None) is None:
             return
+        self.request_traces.finish(local_id)
         self.response_received.emit(local_id, method, params, result, error)
 
     def _hub_notification(self, method, params):

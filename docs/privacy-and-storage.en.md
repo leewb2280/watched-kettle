@@ -86,6 +86,16 @@ The per-project usage view first restores the database classification of the con
   full paths, App Server response bodies and stderr are not stored.
 - The titles of your calendar reminders can be included in the display and the temporary delivery queue. User pet and decoration metadata and path settings in QSettings are distinct from the usage database's policy of not storing original contents.
 
+## Logs and diagnostics
+
+In Pet + Assistant, open **Settings → Connections & diagnostics** to see storage use, the earliest and latest records, and errors, warnings and confirmed recoveries over the past 24 hours or 7 days. The app rotates up to four files of 2 MiB each. Retention depends on the volume of events. A missing recovery record does not establish an ongoing failure.
+
+Detailed diagnostics add individual activity and conversation lookup events for 10 minutes. Conversation IDs are hashed. Hiding settings keeps the timer running. You can turn it off early or restart the app. A developer environment override stays active for the run.
+
+Saving a diagnostic ZIP writes a local copy to the location you select. It contains filtered status data (`diagnostics.json`), statistics (`summary.json` and `summary.txt`) and validated log entries. Malformed rows and free-form messages are excluded. There is no automatic upload or external AI analysis.
+
+After confirmation, **Delete logs** clears only `app.log`, `app.log.1`, `app.log.2` and `app.log.3`. Linked files are skipped. Temporary tracing stops and new events can be logged immediately. Settings, usage data, pets, legacy logs, exported ZIP files and original tool records are preserved.
+
 ## Failures and deletion
 
 A database from an unsupported future version is not changed. For a damaged database, a new one is created only if the original was preserved successfully; a partially created database that cannot be recovered safely is kept, and the app runs in memory mode. In this mode, history is not kept after a restart.
@@ -125,8 +135,8 @@ How far `agy` communicates externally with your Google sign-in is up to the Anti
 
 The app itself connects to the internet in two cases only: update checks and install commands in Import pet. Updates are checked when you click
 `Check for updates` in `App settings → Version & updates` in the settings window,
-and, in an installed copy with `Check for updates automatically` (on by default), once a day (starting 1 minute after the app starts, when 24 hours have passed
-since the last answer; 3 hours later after a failure). Running from source or a ZIP never checks on its own. Each check sends a single
+and, in an installed copy with `Check for updates automatically` (on by default), 1 minute after a fresh start (or, if less than 1 hour has passed
+since the last answer, once that hour has passed) and once a day while running (when 24 hours have passed since the last answer; 3 hours later after a failure). Running from source or a ZIP never checks on its own. Each check sends a single
 `User-Agent: WatchedKettle-update-check` request to the GitHub Releases address built into the build (`api.github.com`); no account, device or usage
 history is sent. Automatic checks keep only the time of the last answer and the version announced in the settings (`[updates]`) (the last launched version is kept in the same place so the post-update bubble appears only once), and when a new version is found,
 the app only announces it and does not download it. Since 0.15.10, when `Install updates automatically` (on by default, `updates/autoInstall`) is also on,

@@ -1916,7 +1916,7 @@ class AntigravityStatusLineTests(unittest.TestCase):
         self.assertEqual(len(seven_day_notices), 1)
         self.assertEqual(
             seven_day_notices[0].message,
-            "Antigravity Claude · GPT 7일 잔여 8% · 2일 3시간 후 초기화",
+            "Antigravity Claude · GPT 주간 잔여 8% · 2일 3시간 후 초기화",
         )
         self.assertEqual(seven_day_notices[0].urgency, "high")
 

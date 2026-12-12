@@ -16,10 +16,11 @@ def diagnostic_ref(value):
 
 
 def diagnostic_thread_ref(source, identifier):
-    """Match the activity service's namespaced Claude conversation keys."""
+    """Match the activity service's conversation keys before or after namespacing."""
     text = str(identifier or "")
-    if text and source == "claude_code":
-        text = "claude_code:" + text.removeprefix("claude_code:")
+    if text and source in ("claude_code", "antigravity"):
+        prefix = source + ":"
+        text = prefix + text.removeprefix(prefix)
     return diagnostic_ref(text)
 
 

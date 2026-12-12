@@ -135,7 +135,8 @@ Item {
                         let second = p.other ? p.other.remainingText : ""
                         if (p.state === "stale" && p.age)
                             second += (second ? " · " : "") + p.sampleText
-                        return second ? first + "\n" + second : first
+                        const lines = [first, second, p.other ? p.other.lowResetText : ""]
+                        return lines.filter(Boolean).join("\n")
                     }
                 }
 

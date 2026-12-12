@@ -8,6 +8,9 @@ from pathlib import Path
 
 
 PET_FORBIDDEN = (
+    "watched_kettle.application.diagnostics",
+    "watched_kettle.application.diagnostic_schema",
+    "watched_kettle.application.log_summary",
     "watched_kettle.application.settings_ui.assistant",
     "watched_kettle.application.runtime",
     "watched_kettle.features.tasks",

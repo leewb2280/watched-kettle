@@ -1029,6 +1029,31 @@ async function until(fn, timeout = 15000) {
         );
         await assertText(page.locator("main"), id + " with data");
         await page.screenshot({ path: path.join(out, id + "-data.png") });
+        if (id === "integration") {
+          const logs = page.locator(".log-panel");
+          await logs
+            .getByRole("button", { name: english ? "Last 7 days" : "최근 7일" })
+            .click();
+          const trace = logs.getByRole("switch");
+          await trace.click();
+          await logs.locator("time").waitFor();
+          await trace.click();
+          await logs.locator("time").waitFor({ state: "hidden" });
+          await logs
+            .getByRole("button", {
+              name: english ? "Delete logs" : "로그 삭제",
+            })
+            .click();
+          const modal = page.getByRole("dialog");
+          await assertText(modal, "log deletion");
+          await modal
+            .getByRole("button", {
+              name: english ? "Cancel" : "취소",
+              exact: true,
+            })
+            .click();
+          await logs.screenshot({ path: path.join(out, "logs.png") });
+        }
         if (id === "activity") {
           await page
             .getByRole("button", {

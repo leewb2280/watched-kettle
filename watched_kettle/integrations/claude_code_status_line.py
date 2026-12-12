@@ -206,7 +206,7 @@ def status_text(
     seven = event.get("seven_day_percent")
     if isinstance(seven, (int, float)):
         texts["seven_day"] = message(
-            "statusline.seven_day", "7일 {percent}%", percent=f"{seven:.0f}"
+            "statusline.seven_day", "주간 {percent}%", percent=f"{seven:.0f}"
         )
     lines = []
     for line in layout["lines"]:

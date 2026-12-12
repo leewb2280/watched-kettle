@@ -591,6 +591,7 @@ class ProjectActivityService(QObject):
         self._recovery_deadlines[thread] = at + 60
         self._trace(
             "activity_restored",
+            source=thread_source(thread),
             thread_ref=trace_ref(thread),
             turn_ref=trace_ref(snapshot.turn_id),
             parent_ref=trace_ref(snapshot.parent_thread_id),
@@ -713,6 +714,7 @@ class ProjectActivityService(QObject):
         if old != metadata or scope_changed:
             self._trace(
                 "metadata_applied",
+                source=thread_source(metadata.thread_id),
                 thread_ref=trace_ref(metadata.thread_id),
                 parent_ref=trace_ref(metadata.parent_thread_id),
                 state=metadata.card_kind,
@@ -767,6 +769,7 @@ class ProjectActivityService(QObject):
         if changed:
             self._trace(
                 "conversation_classified",
+                source=thread_source(thread),
                 thread_ref=trace_ref(thread),
                 scope=scope,
                 reason="identity_pending"
@@ -794,7 +797,12 @@ class ProjectActivityService(QObject):
         # New activity invalidates the candidate before any scope promotion.
         self._publish_completion(record)
         self._remember(ActivityRecord(thread, "done", record.occurred_at))
-        self._trace("completion_confirmed", thread_ref=trace_ref(thread), scope="main")
+        self._trace(
+            "completion_confirmed",
+            source=thread_source(thread),
+            thread_ref=trace_ref(thread),
+            scope="main",
+        )
 
     def _remember(self, record):
         kept, counts = [], {True: 0, False: 0}
@@ -810,6 +818,7 @@ class ProjectActivityService(QObject):
         self._unconfirmed_completions[record.thread_id] = record
         self._trace(
             "completion_deferred",
+            source=thread_source(record.thread_id),
             thread_ref=trace_ref(record.thread_id),
             scope="unknown",
         )
@@ -832,6 +841,7 @@ class ProjectActivityService(QObject):
             self._clear_tool_turns(oldest)
             self._trace(
                 "conversation_discarded",
+                source=thread_source(oldest),
                 thread_ref=trace_ref(oldest),
                 reason="unverified_limit",
             )
@@ -2233,6 +2243,7 @@ class ProjectActivityService(QObject):
                 self.stale_expired_count += 1
                 self._trace(
                     "activity_stale",
+                    source=thread_source(key),
                     thread_ref=trace_ref(key),
                     turn_ref=trace_ref(item.turn_id),
                     state=item.state,
@@ -2262,6 +2273,7 @@ class ProjectActivityService(QObject):
         for key in unconfirmed_expired:
             self._trace(
                 "completion_confirmation_expired",
+                source=thread_source(key),
                 thread_ref=trace_ref(key),
                 reason="confirmation_deadline",
             )
@@ -2328,7 +2340,9 @@ class ProjectActivityService(QObject):
             "stale_expired_count": self.stale_expired_count,
             "uncertain_recovered_count": self.uncertain_recovered_count,
             "rejected_events": dict(self.rejected_events),
-            "latency": {key: dict(value) for key, value in self.latency.items()},
+            "latency": {
+                diagnostic_ref(key): dict(value) for key, value in self.latency.items()
+            },
         }
 
     @diagnostic_guard

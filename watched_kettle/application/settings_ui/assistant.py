@@ -517,6 +517,29 @@ class AssistantSettingsAdapter:
             return self._widget_preview(args)
         if method == "activity.snapshot":
             return self._activity_snapshot(args)
+        if method in ("diagnostics.trace", "diagnostics.snapshot"):
+            exporter = self.runtime.diagnostics_exporter
+            if method == "diagnostics.trace":
+                require(
+                    not self.runtime.developer_trace and not exporter.snapshot()["busy"]
+                )
+                self.runtime.set_trace(boolean(args.get("enabled")))
+            return dict(
+                **exporter.snapshot(), **self.runtime.trace_state(), partial=False
+            )
+        if method == "diagnostics.open_folder":
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QDesktopServices
+
+            root = self.runtime.paths.logs
+            require(
+                root.is_dir()
+                and not root.is_symlink()
+                and not root.is_junction()
+                and QDesktopServices.openUrl(QUrl.fromLocalFile(str(root))),
+                t("logs.folderError"),
+            )
+            return dict(opened=True)
         if method == "integration.snapshot":
             return self._integration_snapshot(args)
         require(

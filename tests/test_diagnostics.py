@@ -25,6 +25,27 @@ class DiagnosticLoggingTests(unittest.TestCase):
     def tearDown(self):
         close_logging()
 
+    def test_environment_and_transcript_sources(self):
+        from watched_kettle.application.logging import execution_environment
+        from watched_kettle.integrations import codex_ipc
+        from unittest.mock import Mock
+
+        self.assertEqual(execution_environment(True)["edition"], "pet-only")
+        with (
+            TemporaryDirectory() as folder,
+            patch("sys.frozen", True, create=True),
+            patch("sys.executable", str(Path(folder) / "app.exe")),
+        ):
+            self.assertEqual(execution_environment()["build_profile"], "unknown")
+            (Path(folder) / "BUILD_PROFILE.txt").write_text("profile=private-beta")
+            self.assertEqual(execution_environment()["build_profile"], "private-beta")
+        server = Mock()
+        for source in ("claude_code", "antigravity"):
+            payload = {"source": source}
+            with patch.object(codex_ipc, "sanitize_pet_event", return_value=payload):
+                codex_ipc.CodexHookServer._receive_transcript_payload(server, payload)
+            server._deliver_payload.assert_called_with(payload, source + "_transcript")
+
     def test_redaction_removes_email_paths_and_sensitive_fields(self):
         raw = (
             "email=person@example.com "
@@ -133,7 +154,7 @@ class DiagnosticLoggingTests(unittest.TestCase):
 
     def test_rotating_log_is_utf8_bounded_and_redacted(self):
         with TemporaryDirectory() as directory:
-            with patch("watched_kettle.application.logging.MAX_LOG_BYTES", 180):
+            with patch("watched_kettle.application.logging.MAX_LOG_BYTES", 300):
                 log_path = configure_logging(Path(directory))
                 logger = logging.getLogger(LOGGER_NAME)
                 for index in range(20):
@@ -144,6 +165,10 @@ class DiagnosticLoggingTests(unittest.TestCase):
             combined = "".join(
                 path.read_text(encoding="utf-8")
                 for path in Path(directory).glob("app.log*")
+            )
+            self.assertIn("테스트", combined)
+            self.assertTrue(
+                all(f.stat().st_size <= 300 for f in Path(directory).glob("app.log*"))
             )
             self.assertNotIn("person@example.com", combined)
 
@@ -168,7 +193,7 @@ class DiagnosticLoggingTests(unittest.TestCase):
             with zipfile.ZipFile(target) as bundle:
                 self.assertEqual(
                     set(bundle.namelist()),
-                    {"diagnostics.json", "logs/app.log"},
+                    {"diagnostics.json", "summary.json", "summary.txt", "logs/app.log"},
                 )
                 metadata = json.loads(bundle.read("diagnostics.json"))
                 self.assertEqual(metadata["database_schema_version"], 1)
@@ -176,6 +201,67 @@ class DiagnosticLoggingTests(unittest.TestCase):
                 log = bundle.read("logs/app.log").decode("utf-8")
                 self.assertNotIn("person@example.com", log)
                 self.assertNotIn("C:\\Users", log)
+
+    def test_snapshot_and_export_never_include_raw_latency_keys_or_arbitrary_text(self):
+        from watched_kettle.application.diagnostics import _safe_snapshot
+        from watched_kettle.features.project_activity.service import (
+            ProjectActivityService,
+        )
+        from watched_kettle.activity_diagnostics import diagnostic_ref
+
+        activity = ProjectActivityService()
+        for source in ("codex", "claude_code", "antigravity"):
+            activity.observe(
+                dict(
+                    source=source,
+                    session_id="private-id",
+                    event="prompt",
+                    agent_scope="main",
+                )
+            )
+        snapshot = {
+            "project_activity": activity.diagnostics(),
+            "last_error": "private-email@example.org",
+            "extra": "private-text",
+        }
+        safe = _safe_snapshot(snapshot)
+        self.assertNotIn("private", json.dumps(safe))
+        self.assertEqual(
+            set(safe["project_activity"]["latency"]),
+            {
+                diagnostic_ref(prefix + "private-id")
+                for prefix in ("", "claude_code:", "antigravity:")
+            },
+        )
+        with TemporaryDirectory() as tmp:
+            paths = AppPaths(Path(tmp))
+            path = configure_logging(paths.logs)
+            log_event("application.runtime", "started")
+            close_logging()
+            for name in ("app.log.extra", "app.log.legacy", "app.log.4"):
+                (paths.logs / name).write_text("private-text")
+            row = json.loads(path.read_text().splitlines()[0])
+            with path.open("a") as f:
+                f.write("broken private-line\n")
+                for change in (
+                    {
+                        "message": "private-text",
+                        "thread_ref": "private-id",
+                        "reason": "private-title",
+                        "prompt": "private-prompt",
+                        "command": "private-command",
+                        "path": "C:/private-path",
+                    },
+                    {"event": "private-event"},
+                    {"schema": 2},
+                ):
+                    f.write(json.dumps(row | change) + "\n")
+            with zipfile.ZipFile(
+                DiagnosticsExporter(paths, 1).export(Path(tmp) / "sample", snapshot)
+            ) as z:
+                self.assertNotIn("logs/app.log.legacy", z.namelist())
+                self.assertEqual(json.loads(z.read("diagnostics.json"))["excluded"], 3)
+                self.assertNotIn(b"private", b"".join(z.read(n) for n in z.namelist()))
 
     def test_utf8_and_multiline_records_rotate_before_byte_limit(self):
         with TemporaryDirectory() as directory:
@@ -191,9 +277,379 @@ class DiagnosticLoggingTests(unittest.TestCase):
                 self.assertLessEqual(path.stat().st_size, 500)
                 self.assertIn("가나다라", path.read_text(encoding="utf-8"))
 
+    def test_export_rejects_valid_tokens_in_wrong_identifier_fields(self):
+        from watched_kettle.application.diagnostic_schema import safe_row
+
+        fields = dict(
+            operation_id="started",
+            trace_id="unknown",
+            source="named_pipe",
+            transport="codex",
+            version="ok",
+            attempt="timeout",
+            thread_ref="not-a-hash",
+        )
+        clean = safe_row(
+            dict(
+                component="application.app",
+                event="started",
+                run_id="a" * 32,
+                schema=1,
+                ts="2026-12-12T00:00:00Z",
+                level="INFO",
+                **fields,
+            )
+        )
+        self.assertIsNotNone(clean)
+        self.assertTrue(fields.keys().isdisjoint(clean))
+
+    def test_serializes_once_and_preserves_previous_zip_on_failure(self):
+        from threading import Event
+        from concurrent.futures import CancelledError
+
+        with TemporaryDirectory() as tmp:
+            paths = AppPaths(Path(tmp))
+            configure_logging(paths.logs)
+            with patch(
+                "watched_kettle.application.logging.json.dumps", wraps=json.dumps
+            ) as dumps:
+                log_event("application.app", "started")
+                self.assertEqual(dumps.call_count, 1)
+            close_logging()
+            target = Path(tmp) / "prior.zip"
+            target.write_bytes(b"prior")
+            exporter = DiagnosticsExporter(paths, 1)
+            with patch.object(exporter, "_write_zip", side_effect=OSError):
+                with self.assertRaises(OSError):
+                    exporter.begin_export(target, {}).result(5)
+            gate = Event()
+            with patch.object(
+                exporter, "_write_zip", side_effect=lambda *_, **kw: gate.wait(5)
+            ):
+                future = exporter.begin_export(target, {})
+                with self.assertRaises(RuntimeError):
+                    exporter.begin_export(target, {})
+                exporter.cancel.set()
+                gate.set()
+                with self.assertRaises(CancelledError):
+                    future.result(5)
+            exporter.shutdown()
+            self.assertEqual(target.read_bytes(), b"prior")
+            self.assertEqual(list(Path(tmp).glob("*.tmp")), [])
+
+    def test_reopen_does_not_write_to_linked_log(self):
+        from watched_kettle.application.logging import pause_log_writes, logging_status
+
+        with TemporaryDirectory() as tmp:
+            paths = AppPaths(Path(tmp))
+            path = configure_logging(paths.logs)
+            protected = paths.logs / "other"
+            protected.write_bytes(b"preserve")
+            try:
+                with self.assertRaises(OSError):
+                    with pause_log_writes(path):
+                        path.unlink()
+                        path.hardlink_to(protected)
+                service = DiagnosticsExporter(paths, 1)
+                self.assertTrue(service.clear())
+                self.assertTrue(path.exists())
+                log_event("application.app", "started")
+                self.assertGreater(logging_status()["write_failures"], 0)
+                self.assertEqual(protected.read_bytes(), b"preserve")
+                with zipfile.ZipFile(service.export(Path(tmp) / "sample.zip")) as z:
+                    self.assertNotIn("logs/app.log", z.namelist())
+                path.unlink()
+                log_event("application.app", "started")
+                self.assertEqual(json.loads(path.read_text())["event"], "started")
+                service.shutdown()
+            finally:
+                close_logging()
+
     def test_paths_keep_logs_beside_other_user_data(self):
         paths = AppPaths(Path("data-root"))
         self.assertEqual(paths.logs, Path("data-root") / "logs")
+
+    def test_incident_summary_groups_outages_recoveries_refusals_and_window_restores(
+        self,
+    ):
+        from datetime import datetime, timedelta, timezone
+        from watched_kettle.application.diagnostics import read_logs
+        from watched_kettle.application.log_summary import (
+            incidents,
+            report,
+            summary_files,
+        )
+
+        now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+        run_a = "a" * 32
+        run_b = "b" * 32
+        thread_unknown = "1" * 10
+        thread_main = "2" * 10
+        op_id = "c" * 32
+
+        def row(minutes_ago, component, event, level="INFO", run_id=run_a, **fields):
+            stamp = (
+                (now - timedelta(minutes=minutes_ago))
+                .isoformat()
+                .replace("+00:00", "Z")
+            )
+            return dict(
+                schema=LOG_SCHEMA_VERSION,
+                ts=stamp,
+                level=level,
+                run_id=run_id,
+                component=component,
+                event=event,
+                **fields,
+            )
+
+        raw_rows = [
+            # Unknown conversation RPC -32600 counts as refusal, not an error.
+            row(
+                60,
+                "features.project_metadata",
+                "metadata_target_selected",
+                thread_ref=thread_unknown,
+                generation=1,
+                target_version=1,
+                scope="unknown",
+            ),
+            row(
+                59,
+                "features.project_metadata",
+                "metadata_failed",
+                "WARNING",
+                thread_ref=thread_unknown,
+                generation=1,
+                target_version=1,
+                rpc_code=-32600,
+            ),
+            # Repeated metadata failures collapse into 1 error until recovered,
+            # and a matching transport timeout on the same trace_id is not double-counted.
+            row(
+                50,
+                "features.project_metadata",
+                "metadata_target_selected",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+                scope="main",
+            ),
+            row(
+                49,
+                "integrations.codex_app_server",
+                "request_timeout",
+                "WARNING",
+                trace_id="h1-1",
+                error_code="timeout",
+            ),
+            row(
+                49,
+                "features.project_metadata",
+                "metadata_failed",
+                "WARNING",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+                trace_id="h1-1",
+                error_code="timeout",
+            ),
+            row(
+                48,
+                "integrations.codex_app_server",
+                "request_timeout",
+                "WARNING",
+                trace_id="h1-2",
+                operation="thread/read",
+                thread_ref=thread_main,
+                error_code="timeout",
+            ),
+            row(
+                48,
+                "features.project_metadata",
+                "metadata_failed",
+                "WARNING",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+                error_code="timeout",
+            ),
+            row(
+                47,
+                "features.project_metadata",
+                "metadata_recovered",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+            ),
+            # Shutdown-closed metadata lookup is not counted as an outage.
+            row(
+                46,
+                "features.project_metadata",
+                "metadata_failed",
+                "WARNING",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+                error_code="closed",
+            ),
+            # Target removal closes the active bucket so a new registration counts separately,
+            # and a restart (run_b) does not merge with run_a.
+            row(
+                40,
+                "features.project_metadata",
+                "metadata_target_removed",
+                thread_ref=thread_main,
+                generation=1,
+                target_version=1,
+            ),
+            row(
+                35,
+                "integrations.antigravity_cli_usage",
+                "fetch_failed",
+                "WARNING",
+                run_id=run_b,
+                error_code="timeout",
+            ),
+            # Probe events with the same operation_id collapse into 1 account outage.
+            row(
+                30,
+                "integrations.account_monitor",
+                "probe_request_failed",
+                "WARNING",
+                operation_id=op_id,
+                error_code="timeout",
+            ),
+            row(
+                30,
+                "integrations.account_monitor",
+                "probe_finished",
+                "WARNING",
+                operation_id=op_id,
+                error_code="timeout",
+            ),
+            row(
+                25,
+                "integrations.account_monitor",
+                "probe_recovered",
+                operation_id="d" * 32,
+            ),
+            # Quick topmost loss + restore within 2s counts as restore, not warning.
+            dict(
+                schema=LOG_SCHEMA_VERSION,
+                ts=(now - timedelta(minutes=20, seconds=1))
+                .isoformat()
+                .replace("+00:00", "Z"),
+                level="WARNING",
+                run_id=run_a,
+                component="pet.window",
+                event="topmost_lost",
+                window="DesktopPet",
+            ),
+            dict(
+                schema=LOG_SCHEMA_VERSION,
+                ts=(now - timedelta(minutes=20)).isoformat().replace("+00:00", "Z"),
+                level="INFO",
+                run_id=run_a,
+                component="pet.window",
+                event="topmost_restored",
+                window="DesktopPet",
+            ),
+        ]
+        with TemporaryDirectory() as tmp:
+            paths = AppPaths(Path(tmp))
+            paths.logs.mkdir(parents=True)
+            (paths.logs / "app.log").write_text(
+                "\n".join(json.dumps(item) for item in raw_rows) + "\n",
+                encoding="utf-8",
+            )
+            logs, skipped = read_logs(paths.logs)
+            self.assertEqual(skipped, 0)
+            stats = report(incidents(logs), 2048, skipped, False, now=now)
+            self.assertTrue(stats["day"]["short"])
+            self.assertTrue(stats["week"]["short"])
+            self.assertEqual(stats["day"]["errors"], 3)
+            self.assertEqual(stats["day"]["warnings"], 0)
+            self.assertEqual(stats["day"]["recoveries"], 2)
+            self.assertEqual(stats["day"]["refusals"], 1)
+            self.assertEqual(stats["day"]["restores"], 1)
+            self.assertEqual(
+                {
+                    (g["source"], g["reason"]): g["count"]
+                    for g in stats["day"]["groups"]
+                },
+                {
+                    ("codex", "metadata"): 1,
+                    ("antigravity", "timeout"): 1,
+                    ("codex", "account"): 1,
+                },
+            )
+            summary_json, summary_txt = summary_files(stats, detailed=True)
+            self.assertEqual(summary_json["environment"]["mode"], "detailed")
+            self.assertIn("mode = detailed", summary_txt)
+            self.assertIn("Antigravity", summary_txt)
+
+    def test_exporter_reuses_cache_clears_only_allowed_logs_and_resumes_writes(self):
+        with TemporaryDirectory() as tmp:
+            paths = AppPaths(Path(tmp))
+            log_path = configure_logging(paths.logs)
+            assert log_path is not None
+            for i in range(5):
+                log_event("application.runtime", "started", codex=bool(i % 2))
+            (paths.logs / "app.log.1").write_text(
+                log_path.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            (paths.logs / "app.log.legacy").write_text("keep-legacy", encoding="utf-8")
+            (paths.logs / "notes.txt").write_text("keep-notes", encoding="utf-8")
+            paths.database.write_text("keep-db", encoding="utf-8")
+
+            exporter = DiagnosticsExporter(paths, 1)
+            self.addCleanup(exporter.shutdown)
+            with patch(
+                "watched_kettle.application.diagnostics.read_logs",
+                side_effect=__import__(
+                    "watched_kettle.application.diagnostics", fromlist=["read_logs"]
+                ).read_logs,
+            ) as reader:
+                first = exporter.refresh()
+                second = exporter.refresh()
+                self.assertEqual(reader.call_count, 1)
+                self.assertGreater(first["bytes"], 0)
+                self.assertEqual(first["bytes"], second["bytes"])
+
+            # Partial failure keeps remaining byte count accurate.
+            backup = paths.logs / "app.log.1"
+            original_unlink = Path.unlink
+
+            def fail_backup(target_path, *args, **kwargs):
+                if target_path == backup:
+                    raise PermissionError("locked")
+                return original_unlink(target_path, *args, **kwargs)
+
+            with patch.object(Path, "unlink", fail_backup):
+                self.assertTrue(exporter.clear())
+            self.assertTrue(backup.is_file())
+            self.assertEqual(exporter.snapshot()["bytes"], backup.stat().st_size)
+
+            # Full clear removes allowed logs, preserves protected files, and resumes writes.
+            self.assertFalse(exporter.clear())
+            self.assertFalse(backup.exists())
+            self.assertEqual(exporter.snapshot()["bytes"], 0)
+            self.assertEqual(
+                (paths.logs / "app.log.legacy").read_text(encoding="utf-8"),
+                "keep-legacy",
+            )
+            self.assertEqual(
+                (paths.logs / "notes.txt").read_text(encoding="utf-8"), "keep-notes"
+            )
+            self.assertEqual(paths.database.read_text(encoding="utf-8"), "keep-db")
+
+            log_event("application.runtime", "started", codex=True)
+            refreshed = exporter.refresh()
+            self.assertGreater(refreshed["bytes"], 0)
+            self.assertTrue(refreshed["latest"])
+            exporter.shutdown()
+            close_logging()
 
 
 if __name__ == "__main__":

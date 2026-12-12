@@ -440,8 +440,8 @@ class UsageServiceTests(unittest.TestCase):
         recent = [item["message"] for item in notices[3:]]
         self.assertTrue(any("Codex 5시간 잔여 29%" in m for m in recent))
         self.assertFalse(any("29.4" in m for m in recent))
-        self.assertTrue(any("Codex 7일 잔여 8%" in m for m in recent))
-        self.assertIn("Codex · GPT reserve 7일 사용량 한도 도달", recent[-1])
+        self.assertTrue(any("Codex 주간 잔여 8%" in m for m in recent))
+        self.assertIn("Codex · GPT reserve 주간 사용량 한도 도달", recent[-1])
 
     def test_prompt_and_done_are_enriched_from_matching_local_turn(self):
         self._ready_and_account()

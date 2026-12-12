@@ -1354,7 +1354,7 @@
   },
   "message.0334": {
     "sourceRevision": 1,
-    "value": "7 days"
+    "value": "Weekly"
   },
   "message.0335": {
     "sourceRevision": 1,
@@ -1471,6 +1471,10 @@
   "message.0363": {
     "sourceRevision": 1,
     "value": "{value0}-hour limit"
+  },
+  "usage.weekly_limit": {
+    "value": "Weekly limit",
+    "sourceRevision": 1
   },
   "message.0364": {
     "sourceRevision": 1,
@@ -3042,7 +3046,7 @@
   },
   "message.0793": {
     "sourceRevision": 1,
-    "value": "7-day limit"
+    "value": "Weekly limit"
   },
   "message.0794": {
     "sourceRevision": 1,
@@ -5164,8 +5168,8 @@
     "sourceRevision": 1
   },
   "widget.label_remaining": {
-    "sourceRevision": 1,
-    "value": "{label} left"
+    "sourceRevision": 2,
+    "value": "{label} limit"
   },
   "widget.remaining_value": {
     "sourceRevision": 1,
@@ -5677,6 +5681,10 @@
   "update.auto_install_description": {
     "sourceRevision": 2,
     "value": "Downloads it and applies it the next time the app starts. When off, you are only told about new versions."
+  },
+  "update.manual_install_needed": {
+    "sourceRevision": 1,
+    "value": "Version v{version} is available{size}. This update needs the full installer, so install it manually."
   },
   "app.performance": {
     "sourceRevision": 1,
@@ -6686,13 +6694,17 @@
     "sourceRevision": 1,
     "value": "Zoom with the wheel. Pan with Space+drag or the middle button."
   },
-  "whats_new.01514.antigravity_auto_refresh": {
+  "whats_new.01515.weekly_name": {
     "sourceRevision": 1,
-    "value": "Antigravity limits now refresh automatically through the installed Antigravity CLI (agy), on your chosen interval and right after a task ends, even while you work in the Antigravity app."
+    "value": "The 7-day limit is now called 'Weekly'. The widget's second line reads like 'Weekly · 98% left'."
   },
-  "whats_new.01514.antigravity_poll_setting": {
+  "whats_new.01515.low_reset": {
     "sourceRevision": 1,
-    "value": "Choose the automatic limit refresh interval (Off to 30 min) in Antigravity's detailed settings under Connections & Diagnostics, and see whether the agy CLI was found in the checklist."
+    "value": "When the widget's smaller limit drops below 30%, its reset time shows too."
+  },
+  "whats_new.01515.update_startup": {
+    "sourceRevision": 1,
+    "value": "At start, the app checks for updates once an hour has passed since the last check, and prepares a version it already found at the next check."
   },
   "antigravity.default_title": {
     "sourceRevision": 1,
@@ -7073,5 +7085,189 @@
   "antigravity.quota_poll_tip": {
     "sourceRevision": 1,
     "value": "Requires Antigravity CLI (agy) signed in with a Google account."
+  },
+  "logs.title": {
+    "sourceRevision": 1,
+    "value": "Logs & diagnostics"
+  },
+  "logs.size": {
+    "sourceRevision": 1,
+    "value": "Log storage"
+  },
+  "logs.period": {
+    "sourceRevision": 1,
+    "value": "Retained records"
+  },
+  "logs.policy": {
+    "sourceRevision": 1,
+    "value": "When the files fill up, the oldest records are replaced first."
+  },
+  "logs.oldest": {
+    "sourceRevision": 1,
+    "value": "First record"
+  },
+  "logs.latest": {
+    "sourceRevision": 1,
+    "value": "Latest record"
+  },
+  "logs.day": {
+    "sourceRevision": 1,
+    "value": "Last 24 hours"
+  },
+  "logs.week": {
+    "sourceRevision": 1,
+    "value": "Last 7 days"
+  },
+  "logs.summary": {
+    "sourceRevision": 1,
+    "value": "Diagnostic summary"
+  },
+  "logs.errors": {
+    "sourceRevision": 1,
+    "value": "Errors"
+  },
+  "logs.warnings": {
+    "sourceRevision": 1,
+    "value": "Warnings"
+  },
+  "logs.recoveries": {
+    "sourceRevision": 1,
+    "value": "Confirmed recoveries"
+  },
+  "logs.lastError": {
+    "sourceRevision": 1,
+    "value": "Last error"
+  },
+  "logs.refusals": {
+    "sourceRevision": 1,
+    "value": "Unverified conversation lookups denied"
+  },
+  "logs.restores": {
+    "sourceRevision": 1,
+    "value": "Window order promptly restored"
+  },
+  "logs.short": {
+    "sourceRevision": 1,
+    "value": "Only retained records within this period are counted."
+  },
+  "logs.excluded": {
+    "sourceRevision": 1,
+    "value": "Excluded records"
+  },
+  "logs.trace": {
+    "sourceRevision": 1,
+    "value": "Detailed diagnostics"
+  },
+  "logs.developer": {
+    "sourceRevision": 1,
+    "value": "Enabled by a developer environment variable."
+  },
+  "logs.duration": {
+    "sourceRevision": 1,
+    "value": "Collect detailed records for 10 minutes."
+  },
+  "logs.folder": {
+    "sourceRevision": 1,
+    "value": "Open log folder"
+  },
+  "logs.zip": {
+    "sourceRevision": 1,
+    "value": "Save diagnostic ZIP"
+  },
+  "logs.clear": {
+    "sourceRevision": 1,
+    "value": "Delete logs"
+  },
+  "logs.confirm": {
+    "sourceRevision": 1,
+    "value": "Delete app logs?"
+  },
+  "logs.warning": {
+    "sourceRevision": 1,
+    "value": "This permanently deletes the current log and its backups."
+  },
+  "logs.preserve": {
+    "sourceRevision": 1,
+    "value": "Settings, usage history, pets, legacy logs and exported diagnostics will be kept."
+  },
+  "logs.cancel": {
+    "sourceRevision": 1,
+    "value": "Cancel"
+  },
+  "logs.cleared": {
+    "sourceRevision": 1,
+    "value": "App logs deleted. New events will continue to be recorded."
+  },
+  "logs.partial": {
+    "sourceRevision": 1,
+    "value": "Some logs could not be deleted. Check the remaining size."
+  },
+  "logs.access": {
+    "sourceRevision": 1,
+    "value": "Some logs could not be read or written."
+  },
+  "logs.folderError": {
+    "sourceRevision": 1,
+    "value": "Unable to open the log folder."
+  },
+  "logs.metadata": {
+    "sourceRevision": 1,
+    "value": "Conversation lookup failed"
+  },
+  "logs.request": {
+    "sourceRevision": 1,
+    "value": "Request failed"
+  },
+  "logs.account": {
+    "sourceRevision": 1,
+    "value": "Account check failed"
+  },
+  "logs.window": {
+    "sourceRevision": 1,
+    "value": "Window order restoration failed"
+  },
+  "logs.connection": {
+    "sourceRevision": 1,
+    "value": "Connection error"
+  },
+  "logs.timeout": {
+    "sourceRevision": 1,
+    "value": "Request timed out"
+  },
+  "logs.other": {
+    "sourceRevision": 1,
+    "value": "Other errors"
+  },
+  "logs.system": {
+    "sourceRevision": 1,
+    "value": "App"
+  },
+  "logs.codex": {
+    "sourceRevision": 1,
+    "value": "Codex"
+  },
+  "logs.claude_code": {
+    "sourceRevision": 1,
+    "value": "Claude Code"
+  },
+  "logs.antigravity": {
+    "sourceRevision": 1,
+    "value": "Antigravity"
+  },
+  "logs.working": {
+    "sourceRevision": 1,
+    "value": "Working…"
+  },
+  "logs.none": {
+    "sourceRevision": 1,
+    "value": "No records"
+  },
+  "logs.error": {
+    "sourceRevision": 1,
+    "value": "Could not complete the log operation. Try again shortly."
+  },
+  "logs.mib": {
+    "sourceRevision": 1,
+    "value": "{used} MiB / {limit} MiB"
   }
 }

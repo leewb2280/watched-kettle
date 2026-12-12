@@ -289,7 +289,7 @@ class StatusTextTests(unittest.TestCase):
         self.assertEqual(
             plain(line),
             "VS Code · Opus 5.5 high\n"
-            f"컨텍스트 10% (104k/1M) · 5시간 41% ({clock}) · 7일 55%\n",
+            f"컨텍스트 10% (104k/1M) · 5시간 41% ({clock}) · 주간 55%\n",
         )
         self.assertIn("\x1b[32m컨텍스트", line)
         self.assertNotIn("샘플 작업", line)
@@ -340,7 +340,7 @@ class StatusTextTests(unittest.TestCase):
         self.assertEqual(lines.splitlines(), ["펫 꺼짐", "컨텍스트 10%"])
 
     def test_empty_line_is_not_printed(self):
-        self.assertEqual(status_text({}, {"seven_day_percent": 55.0}), "7일 55%\n")
+        self.assertEqual(status_text({}, {"seven_day_percent": 55.0}), "주간 55%\n")
         self.assertEqual(
             status_text({"model": {"display_name": "Opus 5.5"}}, None), "Opus 5.5\n"
         )
@@ -371,7 +371,7 @@ class StatusLineLayoutTests(unittest.TestCase):
             "reset_times": False,
         }
         text = status_text(self.payload, self.event, layout=layout)
-        self.assertEqual(text, "7일 55% · 5시간 41%\nOpus 5.5\n")
+        self.assertEqual(text, "주간 55% · 5시간 41%\nOpus 5.5\n")
         colored = status_text(self.payload, self.event, layout={"lines": [["context"]]})
         self.assertIn("\x1b[32m", colored)
 

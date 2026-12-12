@@ -4,6 +4,11 @@ from watched_kettle.localization import t
 from dataclasses import field as localized_field
 
 import logging
+from time import monotonic
+from watched_kettle.integrations.codex_app_server import (
+    CodexAppServerClient,
+    request_fields,
+)
 from uuid import uuid4
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,6 +50,7 @@ class AccountCheck:
     reason: str = "periodic"
     auth_generation: int = 0
     operation_id: str = ""
+    summarized: bool = False
 
     @property
     def identity(self):
@@ -58,6 +64,13 @@ class AccountMonitor(QObject):
     def __init__(self, client_factory, parent=None, auth_path=None):
         super().__init__(parent)
         self.factory = client_factory
+        self._last_periodic = None
+        self._omitted = 0
+        self._window = monotonic()
+        self._failures = 0
+        self._first_failure = 0.0
+        self._started_at = self._window
+        self._quiet = False
         self.auth_path = Path(auth_path or codex_home() / "auth.json")
         self.client = None
         self.running = False
@@ -146,6 +159,7 @@ class AccountMonitor(QObject):
         self._dispose()
         self.refresh_id = int(refresh_id or 0)
         self.reason = reason
+        self._started_at = monotonic()
         self.operation_id = uuid4().hex
         self.account = {}
         self.probe_signature = self._signature()
@@ -153,16 +167,26 @@ class AccountMonitor(QObject):
             self.signature = self.probe_signature
             self.auth_generation += 1
             suspicious = True
-        log_event(
-            "integrations.account_monitor",
-            "probe_started",
-            refresh_id=self.refresh_id,
-            phase=self.reason,
-            operation_id=self.operation_id,
+        self._quiet = (
+            self.reason == "periodic"
+            and not suspicious
+            and self._last_periodic is not None
         )
+        if not self._quiet:
+            log_event(
+                "integrations.account_monitor",
+                "probe_started",
+                refresh_id=self.refresh_id,
+                phase=self.reason,
+                operation_id=self.operation_id,
+            )
         self.checking.emit(bool(suspicious))
         client = self.factory(parent=self)
         self.client = client
+        if isinstance(client, CodexAppServerClient):
+            client.client_role = "account_probe"
+            client.quiet_probe = self._quiet
+            client.probe_id = self.operation_id
         client.ready_changed.connect(lambda ready, c=client: self._ready(c, ready))
         client.response_received.connect(
             lambda rid, method, params, result, error, c=client: self._response(
@@ -229,10 +253,15 @@ class AccountMonitor(QObject):
                 "integrations.account_monitor",
                 "probe_request_failed",
                 logging.WARNING,
+                **request_fields(client, rid),
+                client_role="account_probe",
+                request_id=rid,
                 operation=method,
                 refresh_id=self.refresh_id,
                 operation_id=self.operation_id,
-                error_code=error_code,
+                error_code=error_code
+                if error_code in {"timeout", "closed", "request_failed"}
+                else "rpc_error",
             )
             # A valid account response still detects sign-in/email changes even
             # when the quota endpoint is temporarily unavailable.
@@ -309,19 +338,51 @@ class AccountMonitor(QObject):
             auth_generation=self.auth_generation,
             operation_id=self.operation_id,
         )
+        now = monotonic()
+        signature = (result.identity, result.state, result.plan, result.auth_generation)
+        repeated = self._quiet and not error_code and signature == self._last_periodic
+        self._last_periodic = (
+            signature if self.reason == "periodic" and not error_code else None
+        )
+        if repeated:
+            from dataclasses import replace
+
+            result = replace(result, summarized=True)
+            self._omitted += 1
+        if not repeated or now - self._window >= 1800:
+            self._flush_summary(now)
+        if error_code:
+            if not self._failures:
+                self._first_failure = now
+            self._failures += 1
+        elif self._failures:
+            log_event(
+                "integrations.account_monitor",
+                "probe_recovered",
+                attempt=self._failures,
+                recovery_ms=int((now - self._first_failure) * 1000),
+                operation_id=self.operation_id,
+            )
+            self._failures = 0
         self._dispose()
         self.refresh_id = 0
         self.account = {}
-        log_event(
-            "integrations.account_monitor",
-            "probe_finished",
-            logging.WARNING if error_code else logging.INFO,
-            refresh_id=result.refresh_id,
-            operation_id=result.operation_id,
-            phase=result.reason,
-            state=state,
-            error_code=error_code or None,
-        )
+        if not repeated:
+            log_event(
+                "integrations.account_monitor",
+                "probe_finished",
+                logging.WARNING if error_code else logging.INFO,
+                refresh_id=result.refresh_id,
+                duration_ms=int((now - self._started_at) * 1000),
+                attempt=self._failures or None,
+                failure_ms=int((now - self._first_failure) * 1000)
+                if self._failures
+                else None,
+                operation_id=result.operation_id,
+                phase=result.reason,
+                state=state,
+                error_code=error_code or None,
+            )
         self._schedule_periodic(failed=bool(error_code))
         self.checked.emit(result)
 
@@ -349,7 +410,21 @@ class AccountMonitor(QObject):
             self._dispose()
             self.refresh_id = 0
 
+    def _flush_summary(self, now):
+        if self._omitted:
+            log_event(
+                "integrations.account_monitor",
+                "probe_summary",
+                omitted=self._omitted,
+                duration_ms=int((now - self._window) * 1000),
+                phase="periodic",
+                client_role="account_probe",
+            )
+            self._omitted = 0
+        self._window = now
+
     def close(self):
+        self._flush_summary(monotonic())
         self.running = False
         for timer in (self.periodic, self.file_timer, self.debounce):
             timer.stop()

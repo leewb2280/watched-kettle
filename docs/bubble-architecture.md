@@ -45,9 +45,12 @@ flowchart TD
     TS -->|식별자·버전·계정·연결 세대가 일치하는 저장 종료 근거| A
     P -->|Codex 관측 상태: 기존 세션에만 투영| A
     M[ConversationMetadataService: 비임시 여부·출처·부모·제목·프로젝트 관계] --> P
-    P -->|미확인 활동·보류 완료도 조회 대상| M
+    P -->|Codex만 조회 · 미확인 활동·보류 완료·부모 포함| M
     CM[UsageConversationCatalog: 로컬 연결·읽기 전용 개별 조회·목록 탐색] --> UH[사용량 기록: 프로젝트·대화별 탐색]
     HUB[AppServerHub: App Server 프로세스 하나, 요청한 쪽에만 응답] -.연결 창구.- TS
+    RUNTIME[ApplicationRuntime 종료 시작] -->|종료 상태 공유| CLIENT[CodexAppServerClient: 종료 확인 후 장애 복구]
+    HUB -->|공유 프로세스| CLIENT
+    AM[AccountMonitor] -->|별도 프로세스| CLIENT
     HUB -.연결 창구.- M
     HUB -.연결 창구.- CM
     CM --> UC[UsageRepository: 계정별 해시 분류 관계·근거·확인 시각 저장]
@@ -84,6 +87,11 @@ flowchart TD
     M -.조회 결과.-> D
     B -.카드 포함 · 표시.-> D
     O -.전달 결과 · 실패 요약.-> D
+    D -.검증된 구조화 로그.-> DX[DiagnosticsExporter · log_summary: 캐시 요약 · 비동기 ZIP · 허용 로그 삭제]
+    EH -->|비서 전용 diagnostics.* · file.export| DX
+    EA -->|임시 상세 진단 10분| TRC[ApplicationRuntime: 진단 기한과 콜백 관리]
+    TRC -.trace_changed 신호.-> M
+    EA -->|로그 폴더 열기| LOGDIR[Python이 지정한 고정 폴더]
     ER[Electron 설정 renderer] --> EM[Electron main: 허용된 명령과 네이티브 파일 선택]
     EM --> EH
     EH --> AR[앱 재시작 콜백: 정상 종료 요청]
@@ -206,8 +214,9 @@ Claude Code는 중단·권한 거절·패널 닫기 때 종료 이벤트를 보�
 | 대화 종류 확인·미확인 보관 상한·비Codex(`antigravity`·`claude_code`) 확정 scope(`internal`·`subagent`) 및 `parent_thread_id` 고정, 턴 수명, 승인·질문 대기, Codex 도구 대기·턴 모드 부가 정보·중단/한도 종료 뒤 자식 턴 격리·한도 표시 기한·부모/자식 집계·완료 기록·출처별 대화 키·Claude Code·Antigravity 폴더 카드·무활동 해제 | `features/project_activity/service.py` | 글꼴·줄바꿈 |
 | Claude Code 프로젝트 이름·해시(git 주 저장소 기준, 워크트리·하위 폴더 통합) | `integrations/claude_code_hooks.py`의 `project_identity`·`project_root`(hook 브리지와 대화 기록 공통) | 카드 수명·정렬 |
 | 복구 근거 수용·저장 종료와 새 호출의 충돌 판정·현재 상태 전환·임시 행 만료 | `features/project_activity/service.py` | 원본 로그 스캔·과거 이벤트 재전송 |
-| 읽기 전용 대화 신원 근거·제목·프로젝트 관계 보강 | `features/project_activity/metadata.py` | 수신 지연을 근거로 작업 완료 추정 |
+| Codex 대화만 선별해 읽기 전용 신원 근거·제목·프로젝트 관계 보강 | `features/project_activity/metadata.py` | Claude Code·Antigravity 대화 조회, 수신 지연을 근거로 작업 완료 추정 |
 | 사용량·대화 메타데이터·턴 상태가 함께 쓰는 Codex App Server 프로세스 하나, 요청한 쪽에만 응답·열린 쪽 모두에 알림, 쪽마다 따로 닫기, 사용량 쪽 재연결 시 프로세스 재시작 | `integrations/codex_app_server_hub.py` | 조회 대상 선정·응답 해석·계정 확인(`AccountMonitor`는 자기 프로세스를 따로 띄움) |
+| 앱 종료 시작 표시와 Codex 자식 프로세스의 장애 복구 판단 | `application/runtime.py`가 종료 상태를 공유하고 `integrations/codex_app_server.py`가 연결별로 처리 | 대화별 조회 재시도 정책 변경 |
 | 사용량 기록의 제목·프로젝트 조회·갱신 일정 | `usage/conversation_catalog.py`, `application/settings_ui/assistant.py` | 활동 상태 변경·과거 이벤트 재전송·이름의 영구 저장 |
 | 사용량 기록의 해시 프로젝트 분류 보관·복원·정리 | `storage/usage_repository.py`, 값 계약 `usage/conversation_models.py` | 이름·제목·원본 ID·경로 저장, 말풍선 상태·수명 변경 |
 | Claude Code·Antigravity 작업 기록(대화 기록 파일의 턴별 토큰과 statusLine 실측 한도) | `usage/claude_code_transcripts.py`, `usage/claude_code_service.py`, `storage/claude_code_repository.py`, `usage/antigravity_transcripts.py`, `usage/antigravity_limits.py`, `usage/antigravity_service.py`, `storage/antigravity_repository.py` | 말풍선 활동 상태 변경 |
@@ -238,9 +247,16 @@ Claude Code는 중단·권한 거절·패널 닫기 때 종료 이벤트를 보�
 | 설정·적용/취소·알림 상세 화면 | `settings-ui/src/core/`, `assistant/`의 훅과 표시 컴포넌트. App이 공통 snapshot·명령 큐, `assistant/useNavigationAck.ts`가 표시 후 ACK 전송을 소유 | DB·계정 파일 접근, 실제 활동 상태 생성 |
 | 표시 시간·저장 설정 | `bubble_timing.py`, `preferences/bubbles.py`, `pet/preferences.py` | 기존 표시의 기한을 임의로 다시 시작 |
 | 활동·조회·표시·이동 진단 | `activity_diagnostics.py`의 공통 해시·실패 격리·변경 억제, 각 계층의 관측 콜백, `application/runtime.py`의 로거 연결·이동 실패 요약 | 진단 결과로 활동 상태·표시 기한 변경, 원문·제목·경로 기록 |
+| 로컬 로그 요약·비동기 진단 ZIP·허용 로그 삭제·임시 상세 진단 | `application/diagnostic_schema.py`의 행/스냅샷 정제, `application/log_summary.py`의 24시간·7일 장애/복구 집계와 요약 보고서, `application/diagnostics.py`의 단일 작업자 비동기 내보내기·캐시·허용 로그(`app.log`~`.3`) 삭제, `application/runtime.py`의 10분 임시 상세 진단 타이머(단조·벽시계 동시 확인, 개발 환경변수 우선), `settings-ui/src/assistant/LogManagement.tsx`의 비서 전용 표시 | 펫 단독 구성 노출, `.legacy`·DB·설정·외부 기록 변경, renderer 경로 전달, 일반 설정 revision 변경 |
 
 수집 계층은 정규화된 이벤트와 복구 근거를 만들 수 있지만 표시할 활동 상태의 최종 소유자는 서비스다.
 UI의 `shown`·`named` 시각 보고는 관측이며 상태 전이가 아니다. 계층 간 신호 연결은 runtime/coordinator에 둔다.
+
+앱 종료를 시작하면 `ApplicationRuntime`은 구성 요소를 닫기 전에 공유 App Server와 별도 계정 확인용
+클라이언트에 종료 상태를 알린다. Windows에서 자식 프로세스가 먼저 끝날 수 있으므로 연결과 대기 요청을
+즉시 정리하고 100ms 뒤에 재시작 여부를 판단한다. 앱이나 연결이 닫히면 예약을 취소한다. 계속 사용 중이면
+종료 시점부터 센 기존 복구 간격(5초·15초·60초·이후 300초)에서 경과 시간을 뺀다. 계정 전환 등으로
+연결을 다시 열면 이전 타이머를 취소한다. 이 처리는 대화별 조회 재시도와 독립적이다.
 
 사용량 기록의 제목 조회는 사용량 worker의 App Server 연결 창구에서 메타데이터 조회와 별도로 수행한다.
 App Server 프로세스는 `AppServerHub`가 사용량·메타데이터·턴 상태에 공유하지만, 창구마다 자기 요청의 응답만
@@ -428,9 +444,13 @@ Windows 경로 기준으로 비교한다. 작업 폴더를 포함하는 가장 �
 주기적인 관계 갱신에 공통 적용하며, 작업 폴더 캐시는 대화 등록 해제·계정 초기화 때 비운다.
 자식 활동은 부모 대화에 합산하며, 부모가 확인되지 않은 비주 활동을 독립 프로젝트 작업처럼 표시하지 않는다.
 
-Claude Code에는 프로젝트 API가 없으므로 이벤트 처리에서 메타데이터 조회 요청 신호를 내지 않는다.
-기존 `refresh_active`의 주기 등록은 출처 공통 경로라 Claude 세션도 Codex 조회 대상으로 포함될 수 있다.
-이번 진단 보강은 그 대상의 출처를 기록하며 조회 대상을 바꾸지는 않는다. hook 브리지가 이벤트의 작업
+Codex 대화 정보 조회는 진행 중인 활동·표시 중인 완료·미확인 완료 후보와 부모를 모은 뒤
+`thread_source()`가 Codex로 판정한 키만 등록한다. 조회 worker도 일괄 등록과 개별 요청에서
+같은 기준을 적용한다. Claude Code와 Antigravity의 대화·하위 에이전트·부모는 이 조회에서 제외한다.
+진단은 출처별 대화 키를 기준으로 한다. 수신 단계에서도 Claude Code와 Antigravity의 각 접두어를
+한 번만 붙여 해시하므로 활동·말풍선·이동 기록과 대조할 수 있다(BA-01·BA-02·BA-08·BA-09·BA-10).
+
+Claude Code는 이벤트 처리에서 메타데이터 조회 요청 신호를 내지 않는다. hook 브리지가 이벤트의 작업
 폴더(cwd)에서 폴더 이름과 정규화한 전체 경로의 SHA-256 앞 16자리만 계산해 보내고, 전체 경로는 앱·로그·DB로
 보내지 않는다. 카드 키는 `project:claude_code:<해시>`, 카드 이름은 폴더 이름이다. 대화 제목은 대화 기록의 `custom-title`(사용자가
 붙인 이름)을 먼저, 없으면 `ai-title`을 쓰고, 둘 다 없으면 `Claude Code 대화`다. 제목은 작업 중인 세션을 감시할 때
@@ -470,17 +490,25 @@ Codex 계정 전환 초기화(`ProjectActivityService.reset()`, 펫 세션 정�
 지연 진단은 감지·조회 대기·조회 시작·응답·최초 표시·이름 확정 시각을 메모리에만 보관한다.
 대화당 최신 감지 건을 최대 512개·10분 보관하며 본문과 도구 내용은 포함하지 않는다.
 
+BA-01·BA-10에 따라 활동 진단의 `source`는 대화 출처를, `transport`는 수신 경로를 나타낸다. `CodexHookServer`는 `named_pipe`, `workspace_queue`, `codex_jsonl`, `claude_code_transcript`, `antigravity_transcript`를 구분한다. 두 대화 기록 경로는 훅 횟수와 감시 재등록에서 모두 제외한다.
+
+BA-09·BA-10의 진단 관측은 일반 도구 입력을 대화·턴·경로별로 구분해 최초와 분류 변화만 기록한다. 공유 허브는 핸들과 로컬 요청 번호에서 같은 `trace_id`를 계산해 서버와 서비스의 번호를 연결한다. 메타데이터 실패와 복구 시간은 단조 시계로 계산하며 대상 제거·세대 초기화 시 폐기한다. 조회 예약과 만료에는 관여하지 않는다.
+
+설정에서 시작한 상세 진단은 비서 런타임이 단조 시계와 UTC 경과 시간 중 먼저 600초에 도달하는 시점에 해제한다. 메타데이터 작업자에는 `trace_changed` 신호로 전달한다. 창 숨김과 말풍선 표시 기한은 이 타이머에 영향을 주지 않는다. 개발 환경변수 설정은 세션 내 우선한다.
+
 일반 실행은 `activity_diagnostics_enabled`의 `phase=minimal`을 기록하고, 활동 생성·턴 교체·상태·
 부모·프로젝트 변경, 복구·만료·무활동·초기화·완료 닫기, 조회 실패와 복구, 카드 포함·표시 변경,
 클릭 요청과 전달 결과를 기존 `app.log`에 남긴다. 수집의 `activity_input`에는 전송 경로와
 범위 보정 전(`incoming_scope`)·로그 근거(`known_scope`)·최종 범위(`scope`)를 구분한다.
 heartbeat·일반 도구 왕복·변경 없는 정상 조회·펫 이동·반복 렌더링만으로 최소 로그를 늘리지 않는다.
-`WATCHED_KETTLE_TRACE_ACTIVITY=1`은 중복·거부까지 포함한 모든 수집 이벤트와 개별 조회 요청·응답을
+설정의 상세 진단과 `WATCHED_KETTLE_TRACE_ACTIVITY=1`은 중복·거부까지 포함한 모든 수집 이벤트와 개별 조회 요청·응답을
 추가 기록한다. 이 모드는 상태 처리나 조회 정책을 변경하지 않는다(BA-01·BA-02·BA-08·BA-09).
 부모·자식 합산의 `activity_aggregated`는 루트·선택된 활동 해시와 구성원 수·최종 상태가 바뀔 때만 기록한다.
 
 대화·턴·요청·부모·프로젝트·카드 키는 SHA-256 앞 10자리로만 기록한다. Claude 대화·부모는
 수집·서비스·UI 모두 `claude_code:` 접두어를 적용한 동일 해시를 쓴다. Codex 대화 해시는 기존과 같다.
+설정창과 진단 ZIP의 지연 시간 키도 같은 대화 해시만 사용한다. ZIP에는 현재 로그와 회전 백업 3개에서
+검증한 구조화 이벤트만 넣고 과거 텍스트·자유 문구·알 수 없는 필드·링크 파일은 제외한다.
 제목 존재·프로젝트 확정은 불리언으로, 프로젝트 결정 근거와 실패는 고정 분류로 기록하며 제목·
 본문·전체 경로·명령·URL·원본 오류 메시지·이동 토큰은 남기지 않는다. generation·epoch·등록 버전·
 요청 번호로 조회와 오래된 응답 폐기를 연결한다. RPC 코드는 정수만 기록하며 `notLoaded` 등을
@@ -962,6 +990,7 @@ ID·경로를 덮어쓰지 않습니다. 영구 삭제와 비우기는 사용자
 | BA-05·BA-06 외형·정렬·스크롤·소속 이동 | `test_project_completion_rows`, `test_bubble_title_width`, `test_bubble_customization`, `test_title_activity_stability` |
 | BA-07 숨김·미리보기·초기화 | `test_project_completion_rows`, `test_notification_service`, `test_bubble_customization` |
 | BA-09 대화 신원 확인·첫 표시·복구·조회·보관 상한 | `test_codex_conversation_identity`, `test_bubble_latency`, `test_project_metadata`, `test_codex_log_monitor`, `test_fork_log_identity`, `test_codex_app_server_hub` |
+| BA-01·BA-09·BA-10 대화 출처별 조회 및 App Server 종료·복구 | `test_project_metadata`, `test_bubble_diagnostics`, `test_codex_app_server`, `test_codex_app_server_hub`, `test_application_runtime` |
 | BA-01·BA-02·BA-07·BA-08·BA-09·BA-10 사용량 해시 분류 캐시·조회 재사용·계정 및 삭제 경계 | `test_usage_project_cache`, `test_usage_conversations`, `test_usage_projects`, `test_structured_storage`, `test_usage_service` |
 | BA-01·BA-06·BA-07·BA-10 펫·위젯 고정과 전역 단축키 | `test_windows_hotkeys`, `test_pet_window`, `test_pet_menu`, `test_actionable_bubbles`, `test_settings_bridge` |
 | BA-07·BA-10 앱 업데이트 안내(새 버전·업데이트 뒤 첫 실행)와 정보 화면 | `test_settings_bridge`, `test_update_check`, `test_about`, 두 구성의 `settings-ui/scripts/qa.cjs` |
@@ -977,7 +1006,7 @@ ID·경로를 덮어쓰지 않습니다. 영구 삭제와 비우기는 사용자
 | BA-01·BA-02·BA-03·BA-08·BA-09·BA-10 Antigravity 서브에이전트·스웜 워커 3중 격리(훅·요약 DB·트랜스크립트 모니터·확정 scope 고정) | `test_antigravity`, `test_bubble_architecture`, `test_edition_bundle_files`, `test_bubble_state_regressions`, `test_claude_code_activity` |
 | BA-01·BA-06·BA-07·BA-10 사용자 폴더의 펫 발견·로딩·전용 장식 | `test_pet_catalog`, `test_pet_loader`, `test_bubble_frame` |
 | BA-01·BA-06·BA-10 펫·말풍선·위젯 창의 항상 위 순서 유지·복구 진단 | `test_topmost_guard`, `test_pet_window` |
-| BA-01·BA-02·BA-04·BA-06·BA-08·BA-09 활동·조회·표시·이동 진단 | `test_bubble_diagnostics`, `test_activity_trace`, `test_diagnostics` |
+| BA-01·BA-02·BA-04·BA-06·BA-08·BA-09·BA-10 활동·조회·표시·이동 진단과 로컬 로그 관리 | `test_bubble_diagnostics`, `test_activity_trace`, `test_diagnostics`, `test_settings_bridge`, `test_edition_bundle_files`, 두 구성의 `settings-ui/scripts/qa.cjs`·`language-qa.cjs` |
 | 트레이 Codex 한도 요약·worker 연결 | `test_tray_worker_regression` |
 | BA-01·BA-06·BA-10 활동에서 사용량 추가 조회로의 조립·계정 세대·한도 전용 갱신 | `test_usage_refresh`, `test_usage_service`, `test_account_refresh`, `test_application_runtime` |
 | BA-01·BA-07·BA-10 사용량 출처 분리·독립 스위치·reserve 순서 | `test_usage_models`, `test_widget_state`, `test_usage_widget_qml`, `test_usage_companion`, `test_localization`, `test_pet_menu`, `test_tray_worker_regression`, `test_settings_bridge`, `settings-ui/scripts/qa.cjs` |

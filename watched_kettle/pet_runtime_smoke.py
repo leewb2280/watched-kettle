@@ -50,6 +50,9 @@ def run_pet_runtime_smoke(arguments):
             forbidden = any(
                 name.startswith(
                     (
+                        "watched_kettle.application.diagnostics",
+                        "watched_kettle.application.diagnostic_schema",
+                        "watched_kettle.application.log_summary",
                         "watched_kettle.features.tasks",
                         "watched_kettle.storage",
                         "watched_kettle.usage",

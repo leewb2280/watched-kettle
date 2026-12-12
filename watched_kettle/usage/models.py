@@ -153,6 +153,8 @@ class UsageLimitOption:
 def usage_duration_label(minutes):
     if minutes is None:
         return ""
+    if minutes == 7 * 24 * 60:
+        return t("usage.weekly_limit")
     if minutes % 1440 == 0:
         return t("message.0362", value0=minutes // 1440)
     if minutes % 60 == 0:

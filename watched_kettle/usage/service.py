@@ -13,6 +13,7 @@ from watched_kettle.usage.turn_measurement import (
 import sqlite3
 import logging
 import time
+from watched_kettle.integrations.codex_app_server import request_fields
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
@@ -94,6 +95,7 @@ class CodexUsageService(QObject):
         account_monitor=None,
     ):
         super().__init__(parent)
+        self._request_failures: dict[str, tuple[int, float]] = {}
         self.client = client
         self.account_monitor = account_monitor
         self._verified_account = None
@@ -439,24 +441,26 @@ class CodexUsageService(QObject):
             )
             self._refresh_limits_ok = False
             self._refresh_phase("verifying", t("message.0366"))
+            self._request_failures.clear()
             self.account.invalidate()
             self.measurements.reset()
             self._usage_refresh_pending = False
             self._publish(account_checking=True)
 
     def _account_checked(self, check):
-        log_event(
-            "usage.service",
-            "account_check_finished",
-            logging.WARNING
-            if check.error_code or check.state == "error"
-            else logging.INFO,
-            refresh_id=check.refresh_id,
-            operation_id=check.operation_id,
-            phase=check.reason,
-            state=check.state,
-            error_code=check.error_code or None,
-        )
+        if not check.summarized:
+            log_event(
+                "usage.service",
+                "account_check_finished",
+                logging.WARNING
+                if check.error_code or check.state == "error"
+                else logging.INFO,
+                refresh_id=check.refresh_id,
+                operation_id=check.operation_id,
+                phase=check.reason,
+                state=check.state,
+                error_code=check.error_code or None,
+            )
         if check.refresh_id and (
             not self.snapshot.refresh.busy
             or check.refresh_id != self.snapshot.refresh.request_id
@@ -503,13 +507,14 @@ class CodexUsageService(QObject):
         )
         reconnect = reconnect_reason != "same_account"
         was_checking = self.snapshot.account_checking
-        log_event(
-            "usage.service",
-            "connection_replace" if reconnect else "connection_retained",
-            phase=reconnect_reason,
-            operation_id=check.operation_id,
-            refresh_id=check.refresh_id,
-        )
+        if reconnect or not check.summarized:
+            log_event(
+                "usage.service",
+                "connection_replace" if reconnect else "connection_retained",
+                phase=reconnect_reason,
+                operation_id=check.operation_id,
+                refresh_id=check.refresh_id,
+            )
         self._verified_account = check
         if reconnect:
             self._reconnecting = True
@@ -736,6 +741,7 @@ class CodexUsageService(QObject):
         return format_tray_summary(self.snapshot.for_display())
 
     def _reset_account(self, state="starting", preserve_refresh=False):
+        self._request_failures.clear()
         self._cancel_additional_limits()
         if not preserve_refresh:
             self._finish_refresh("cancelled", t("message.0380"))
@@ -996,20 +1002,43 @@ class CodexUsageService(QObject):
         if self.snapshot.account_checking:
             return
         kind, key = context.kind, context.task_key
+        now = time.monotonic()
+        attempt, first = self._request_failures.get(method, (0, now))
+        if not error and attempt:
+            self._request_failures.pop(method, None)
+            log_event(
+                "usage.service",
+                "request_recovered",
+                operation=method,
+                request_id=request_id,
+                client_role="shared",
+                **request_fields(self.client, request_id),
+                attempt=attempt,
+                recovery_ms=int((now - first) * 1000),
+            )
         if error is not None:
             error_code = (
                 str(error.get("code") or "request_failed")
                 if isinstance(error, dict)
                 else "request_failed"
             )
-            log_event(
-                "usage.service",
-                "request_failed",
-                logging.WARNING,
-                operation=method,
-                request_id=request_id,
-                error_code=error_code,
-            )
+            if error_code != "closed":
+                self._request_failures[method] = (attempt + 1, first)
+                log_event(
+                    "usage.service",
+                    "request_failed",
+                    logging.WARNING,
+                    operation=method,
+                    request_id=request_id,
+                    client_role="shared",
+                    **request_fields(self.client, request_id),
+                    attempt=attempt + 1,
+                    failure_ms=int((now - first) * 1000),
+                    error_code=error_code
+                    if error_code
+                    in {"timeout", "request_failed", "app_server_request_limit"}
+                    else "rpc_error",
+                )
             if key in self.measurements.tasks:
                 task = self.measurements.tasks[key]
                 task.reason = "request_failed"

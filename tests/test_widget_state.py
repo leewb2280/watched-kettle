@@ -65,7 +65,7 @@ class WidgetStateTests(unittest.TestCase):
         )
         codex_row, claude_row = result["providers"]
         self.assertEqual(
-            (codex_row["main"]["label"], codex_row["main"]["remaining"]), ("7일", 10)
+            (codex_row["main"]["label"], codex_row["main"]["remaining"]), ("주간", 10)
         )
         self.assertEqual(codex_row["other"]["label"], "5시간")
         self.assertEqual(codex_row["main"]["level"], "low")
@@ -78,12 +78,12 @@ class WidgetStateTests(unittest.TestCase):
             "providers"
         ][0]
         self.assertEqual(
-            (row["main"]["label"], row["other"]["label"]), ("5시간", "7일")
+            (row["main"]["label"], row["other"]["label"]), ("5시간", "주간")
         )
         row = widget_state(snapshot(codex()), emphasis="unknown", now=NOW)["providers"][
             0
         ]
-        self.assertEqual(row["main"]["label"], "7일")
+        self.assertEqual(row["main"]["label"], "주간")
 
     def test_reset_display_words_every_limit_the_same_way(self):
         row = widget_state(snapshot(codex()), emphasis="five_hour", now=NOW)[
@@ -98,6 +98,31 @@ class WidgetStateTests(unittest.TestCase):
         self.assertTrue(row["main"]["resetText"].endswith(five_hour + " 갱신"))
         # The 7-day reset is on another day, so it names the date too.
         self.assertRegex(row["other"]["resetText"], r"^\d+/\d+\(.\) 오[전후] ")
+
+    def test_limit_lines_name_the_week_and_put_left_after_the_percent(self):
+        row = widget_state(snapshot(codex()), emphasis="five_hour", now=NOW)[
+            "providers"
+        ][0]
+        self.assertEqual(row["main"]["labelLimitText"], "5시간 한도")
+        self.assertEqual(row["other"]["remainingText"], "주간 · 10% 남음")
+
+    def test_low_smaller_limit_carries_its_reset_whichever_window_it_is(self):
+        # Weekly under the 5-hour ring: 10% left is low, so its reset shows.
+        row = widget_state(snapshot(codex()), emphasis="five_hour", now=NOW)[
+            "providers"
+        ][0]
+        self.assertEqual(row["other"]["lowResetText"], "2일 0시간 뒤 갱신")
+        # The 5-hour limit under the weekly ring: low only below 30%.
+        row = widget_state(
+            snapshot(codex(five_hour=29, seven_day=80)), emphasis="seven_day", now=NOW
+        )["providers"][0]
+        self.assertEqual(row["other"]["label"], "5시간")
+        self.assertEqual(row["other"]["lowResetText"], "2시간 0분 뒤 갱신")
+        row = widget_state(
+            snapshot(codex(five_hour=30, seven_day=80)), emphasis="seven_day", now=NOW
+        )["providers"][0]
+        self.assertEqual(row["other"]["lowResetText"], "")
+        self.assertEqual(row["other"]["resetText"], "2시간 0분 뒤 갱신")
 
     def test_unseen_or_disabled_providers_take_no_room(self):
         self.assertTrue(
@@ -250,7 +275,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(by_key["codex"]["main"]["remaining"], 70)
         self.assertEqual(by_key["codex"]["main"]["label"], "5시간")
         self.assertEqual(by_key["antigravity"]["main"]["remaining"], 20)
-        self.assertEqual(by_key["antigravity"]["main"]["label"], "Argon · 7일")
+        self.assertEqual(by_key["antigravity"]["main"]["label"], "Argon · 주간")
         self.assertIsNone(by_key["antigravity"]["other"])
 
         # Explicit bucket|slot picks exact model and keeps sibling window in same bucket.
@@ -267,7 +292,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(by_key["codex"]["main"]["label"], "Codex Spark · 5시간")
         self.assertEqual(by_key["codex"]["main"]["remaining"], 25)
         self.assertEqual(by_key["antigravity"]["main"]["label"], "Gemini · 5시간")
-        self.assertEqual(by_key["antigravity"]["other"]["label"], "7일")
+        self.assertEqual(by_key["antigravity"]["other"]["label"], "주간")
 
         # Unobserved explicit target falls back cleanly to auto.
         fallback_state = widget_state(
@@ -279,7 +304,7 @@ class WidgetStateTests(unittest.TestCase):
         ag_row = next(
             r for r in fallback_state["providers"] if r["key"] == "antigravity"
         )
-        self.assertEqual(ag_row["main"]["label"], "Carbon · 7일")
+        self.assertEqual(ag_row["main"]["label"], "Carbon · 주간")
         self.assertEqual(ag_row["main"]["remaining"], 10)
 
     def test_antigravity_dynamic_short_widget_prefixes(self):

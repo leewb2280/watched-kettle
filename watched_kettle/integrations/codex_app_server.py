@@ -4,19 +4,61 @@ from __future__ import annotations
 
 from watched_kettle.localization import t
 
+from itertools import count
 import json
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
+from threading import Event
+from time import monotonic
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
 from watched_kettle.application.logging import log_event
+from watched_kettle.activity_diagnostics import diagnostic_ref
 from watched_kettle.integrations.windows_paths import find_on_path
+
+
+_client_ids = count(1)
+
+
+class RequestTraces:
+    """Keep timing only while pending and for the synchronous response callbacks."""
+
+    def __init__(self, prefix):
+        self.prefix = prefix
+        self.pending: dict[int, tuple[str, float]] = {}
+        self.last: tuple[int, dict] | None = None
+
+    def start(self, rid, trace_id=None):
+        self.pending[rid] = (trace_id or f"{self.prefix}-{rid}", monotonic())
+
+    def finish(self, rid):
+        pending = self.pending.pop(rid, None)
+        if pending:
+            trace_id, start = pending
+            self.last = (
+                rid,
+                dict(trace_id=trace_id, duration_ms=int((monotonic() - start) * 1000)),
+            )
+
+    def fields(self, rid):
+        if rid in self.pending:
+            return dict(trace_id=self.pending[rid][0])
+        if self.last and self.last[0] == rid:
+            return self.last[1]
+        return {}
+
+
+def request_fields(client, rid):
+    traces = getattr(client, "request_traces", None)
+    return traces.fields(rid) if isinstance(traces, RequestTraces) else {}
 
 
 _SAFE_OPERATIONS = frozenset(
     {
+        "thread/read",
         "initialize",
         "account/read",
         "account/rateLimits/read",
@@ -53,6 +95,8 @@ def find_codex_program():
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 MAX_PENDING_REQUESTS = 64
 MAX_POOLED_TIMERS = 32
+# A Windows console shutdown may reach the child before Qt emits aboutToQuit.
+EXIT_GRACE_MS = 100
 
 
 class CodexAppServerClient(QObject):
@@ -70,8 +114,13 @@ class CodexAppServerClient(QObject):
         process_factory=QProcess,
         *,
         server_arguments=None,
+        shutdown_event: Event | None = None,
     ):
         super().__init__(parent)
+        self.request_traces = RequestTraces(f"p{next(_client_ids)}")
+        self.client_role = "shared"
+        self.quiet_probe = False
+        self.probe_id: str | None = None
         self.program = program
         self.process_factory = process_factory
         self.server_arguments = tuple(
@@ -82,17 +131,54 @@ class CodexAppServerClient(QObject):
         self.error = ""
         self._buffer = b""
         self._next_id = 1
-        self._pending = {}
-        self._timer_pool = []
-        self._timer_callbacks = {}
+        self._pending: dict[int, tuple[str, object, QTimer, *tuple[str, ...]]] = {}
+        self._timer_pool: list[QTimer] = []
+        self._timer_callbacks: dict[QTimer, Callable[[], None]] = {}
         self._closing = False
+        self._shutdown_event = shutdown_event
+        self._pending_exit: tuple[float, int | None, bool] | None = None
+        self._exit_timer = QTimer(self)
+        self._exit_timer.setSingleShot(True)
+        self._exit_timer.timeout.connect(self._resolve_exit)
         self._restart_attempt = 0
         self.rejected_messages = 0
         self._restart_timer = QTimer(self)
         self._restart_timer.setSingleShot(True)
         self._restart_timer.timeout.connect(self.start)
 
+    def _log(self, component, event, level=logging.INFO, **fields):
+        if (
+            self.quiet_probe
+            and level == logging.INFO
+            and event
+            in {
+                "process_start",
+                "initialize_sent",
+                "initialize_succeeded",
+                "ready_changed",
+                "process_finished",
+            }
+        ):
+            return
+        fields.update(self.request_traces.fields(fields.get("request_id")))
+        log_event(
+            component,
+            event,
+            level,
+            client_role=self.client_role,
+            operation_id=self.probe_id,
+            **fields,
+        )
+
+    def _shutting_down(self):
+        return self._shutdown_event is not None and self._shutdown_event.is_set()
+
     def start(self):
+        if self._shutting_down():
+            return
+        self._restart_timer.stop()
+        self._exit_timer.stop()
+        self._pending_exit = None
         self._closing = False
         if (
             self.process is not None
@@ -101,7 +187,7 @@ class CodexAppServerClient(QObject):
             return
         program = self.program or find_codex_program()
         if not program:
-            log_event(
+            self._log(
                 "integrations.codex_app_server",
                 "process_start_failed",
                 logging.WARNING,
@@ -110,7 +196,7 @@ class CodexAppServerClient(QObject):
             self._set_error(t("message.0105"))
             self._schedule_restart()
             return
-        log_event(
+        self._log(
             "integrations.codex_app_server",
             "process_start",
             operation="app-server",
@@ -146,6 +232,8 @@ class CodexAppServerClient(QObject):
 
     def close(self):
         self._closing = True
+        self._exit_timer.stop()
+        self._resolve_exit()
         self._restart_timer.stop()
         self._set_ready(False)
         self._fail_pending(t("message.0101"))
@@ -163,12 +251,12 @@ class CodexAppServerClient(QObject):
             self._dispose_process(process)
         self._buffer = b""
 
-    def request(self, method, params=None, timeout_ms=10_000):
+    def request(self, method, params=None, timeout_ms=10_000, *, trace_id=None):
         process = self.process
         if process is None or process.state() != QProcess.ProcessState.Running:
             return None
         if len(self._pending) >= MAX_PENDING_REQUESTS:
-            log_event(
+            self._log(
                 "integrations.codex_app_server",
                 "request_rejected",
                 logging.WARNING,
@@ -179,6 +267,7 @@ class CodexAppServerClient(QObject):
             return None
         request_id = self._next_id
         self._next_id += 1
+        self.request_traces.start(request_id, trace_id)
         reused_timer = bool(self._timer_pool)
         timer = self._timer_pool.pop() if reused_timer else QTimer(self)
         timer.setSingleShot(True)
@@ -214,7 +303,7 @@ class CodexAppServerClient(QObject):
             10_000,
         )
         if request_id is not None:
-            log_event(
+            self._log(
                 "integrations.codex_app_server",
                 "initialize_sent",
                 operation="initialize",
@@ -289,12 +378,13 @@ class CodexAppServerClient(QObject):
             if pending is None:
                 return
             method, params, timer, *markers = pending
+            self.request_traces.finish(request_id)
             timer.stop()
             self._release_timer(timer)
             result = message.get("result")
             error = message.get("error")
             if markers and markers[-1] == "initialize" and error is None:
-                log_event(
+                self._log(
                     "integrations.codex_app_server",
                     "initialize_succeeded",
                     operation="initialize",
@@ -305,7 +395,7 @@ class CodexAppServerClient(QObject):
                 self._set_error("")
                 self._set_ready(True)
             elif markers and markers[-1] == "initialize":
-                log_event(
+                self._log(
                     "integrations.codex_app_server",
                     "initialize_failed",
                     logging.WARNING,
@@ -318,9 +408,9 @@ class CodexAppServerClient(QObject):
                     self.process.kill()
             self.response_received.emit(request_id, method, params, result, error)
             return
-        method = message.get("method")
-        if isinstance(method, str):
-            self.notification_received.emit(method, message.get("params"))
+        notification = message.get("method")
+        if isinstance(notification, str):
+            self.notification_received.emit(notification, message.get("params"))
 
     def _send_notification(self, method, params=None):
         process = self.process
@@ -338,16 +428,22 @@ class CodexAppServerClient(QObject):
         if pending is None:
             return
         method, params, timer, *markers = pending
+        self.request_traces.finish(request_id)
         timer.stop()
         self._release_timer(timer)
         error = {"code": "timeout", "message": t("message.0102", value0=method)}
-        log_event(
+        self._log(
             "integrations.codex_app_server",
             "request_timeout",
             logging.WARNING,
             operation=_safe_operation(method),
             request_id=request_id,
             error_code="timeout",
+            thread_ref=diagnostic_ref(params.get("threadId"))
+            if method == "thread/read"
+            and isinstance(params, dict)
+            and isinstance(params.get("threadId"), str)
+            else None,
         )
         self.response_received.emit(request_id, method, params, None, error)
         self._set_error(error["message"])
@@ -363,7 +459,10 @@ class CodexAppServerClient(QObject):
         process.readAllStandardError()
 
     def _process_error(self, _error):
-        log_event(
+        if self._shutdown_event is not None and _error == QProcess.ProcessError.Crashed:
+            # Qt also emits finished(CrashExit). Decide once, with the exit code.
+            return
+        self._log(
             "integrations.codex_app_server",
             "process_error",
             logging.WARNING,
@@ -381,24 +480,55 @@ class CodexAppServerClient(QObject):
 
     def _process_finished(self, *_args):
         exit_code = _args[0] if _args and isinstance(_args[0], int) else None
-        log_event(
-            "integrations.codex_app_server",
-            "process_finished",
-            logging.WARNING if not self._closing else logging.INFO,
-            exit_code=exit_code,
+        crashed = (
+            self._shutdown_event is not None
+            and len(_args) > 1
+            and _args[1] == QProcess.ExitStatus.CrashExit
         )
+        self._pending_exit = (monotonic(), exit_code, crashed)
         self._set_ready(False)
         self._fail_pending(t("message.0104"))
         process, self.process = self.process, None
         if process is not None:
             self._dispose_process(process)
         self._buffer = b""
-        if not self._closing:
-            self._schedule_restart()
+        # A synchronous listener (e.g. account probe) can close the client.
+        if self._pending_exit is None:
+            return
+        if self._shutdown_event is not None and not self._shutting_down():
+            self._exit_timer.start(EXIT_GRACE_MS)
+        else:
+            self._resolve_exit()
+
+    def _resolve_exit(self):
+        if self._pending_exit is None:
+            return
+        exited, code, crashed = self._pending_exit
+        self._pending_exit = None
+        stopping = self._closing or self._shutting_down()
+        self._log(
+            "integrations.codex_app_server",
+            "process_finished",
+            logging.INFO if stopping else logging.WARNING,
+            exit_code=code,
+        )
+        if stopping:
+            return
+        if crashed:
+            self._log(
+                "integrations.codex_app_server",
+                "process_error",
+                logging.WARNING,
+                error_code="Crashed",
+            )
+            self._set_error(t("message.0103"))
+        elapsed = int((monotonic() - exited) * 1000) if self._shutdown_event else 0
+        self._schedule_restart(elapsed)
 
     def _fail_pending(self, message):
         for request_id, pending in tuple(self._pending.items()):
             method, params, timer, *_ = pending
+            self.request_traces.finish(request_id)
             timer.stop()
             self._release_timer(timer)
             self.response_received.emit(
@@ -431,11 +561,13 @@ class CodexAppServerClient(QObject):
         else:
             timer.deleteLater()
 
-    def _schedule_restart(self):
+    def _schedule_restart(self, elapsed_ms=0):
+        if self._closing or self._shutting_down() or self.process is not None:
+            return
         delays = (5_000, 15_000, 60_000, 300_000)
-        delay = delays[min(self._restart_attempt, len(delays) - 1)]
+        delay = max(0, delays[min(self._restart_attempt, len(delays) - 1)] - elapsed_ms)
         self._restart_attempt += 1
-        log_event(
+        self._log(
             "integrations.codex_app_server",
             "restart_scheduled",
             logging.WARNING,
@@ -448,7 +580,7 @@ class CodexAppServerClient(QObject):
         ready = bool(ready)
         if ready != self.ready:
             self.ready = ready
-            log_event(
+            self._log(
                 "integrations.codex_app_server",
                 "ready_changed",
                 state="ready" if ready else "offline",

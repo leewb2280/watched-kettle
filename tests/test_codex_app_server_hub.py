@@ -207,3 +207,27 @@ class AppServerHubTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TraceTests(unittest.TestCase):
+    def test_hub_correlates_different_ids(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from watched_kettle.integrations.codex_app_server_hub import _HubWorker
+        from watched_kettle.integrations.codex_app_server import (
+            CodexAppServerClient,
+            RequestTraces,
+        )
+
+        client = Mock(spec=CodexAppServerClient)
+        client.request.return_value = 42
+        worker = SimpleNamespace(client=client, requests={}, open={5})
+        traces = RequestTraces("h5")
+        traces.start(7)
+        _HubWorker.request(worker, 5, 7, "thread/read", {}, 1000)
+        self.assertEqual(worker.requests[42], (5, 7))
+        traces.finish(7)
+        self.assertEqual(
+            client.request.call_args.kwargs["trace_id"], traces.fields(7)["trace_id"]
+        )
+        self.assertIn("duration_ms", traces.fields(7))

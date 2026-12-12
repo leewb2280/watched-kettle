@@ -543,6 +543,7 @@ class PartialUpdateTests(unittest.TestCase):
             encoding="utf-8",
         )
         service = UpdateService(source, updates_dir=self.updates)
+        service.set_auto_check(auto_install)
         service.set_auto_install(auto_install)
         self.services.append(service)
         self.found, self.staged = [], []
@@ -657,6 +658,14 @@ class PartialUpdateTests(unittest.TestCase):
             )
             QTest.qWait(100)
         self.assertEqual(update["state"], "available", update["message"])
+        self.assertEqual(
+            update["message"],
+            t(
+                "update.manual_install_needed",
+                version="9.9.9",
+                size=update_check._size_note(service.release),
+            ),
+        )
         self.assertTrue(update["can_install"])
         self.assertEqual(service.release["kind"], "installer")
         self.assertEqual((self.found, self.staged), (["9.9.9"], []))
@@ -676,6 +685,69 @@ class PartialUpdateTests(unittest.TestCase):
             self.assertEqual(self.found, ["9.9.9"] if automatic else [])
             self.assertEqual(self.staged, [])
         self.assertFalse((self.app_root / "runtime" / "pet-assistant.next").exists())
+
+    def test_manual_check_delta_stages_automatically_when_triggered(self):
+        with (
+            patch.object(update_check.QProcess, "startDetached") as start,
+            patch.object(update_check.QCoreApplication, "quit") as quit_app,
+        ):
+            service = self.check(automatic=False, auto_install=True)
+            QTest.qWait(50)
+            self.assertEqual(service.state, "available")
+            self.assertEqual(service.release["kind"], "delta")
+            self.assertTrue(service.stage_available_automatically())
+            update = UpdateServiceTests.wait_while(
+                self, service, "downloading", "preparing", timeout_ms=20000
+            )
+            QTest.qWait(100)
+        self.assertEqual(update["state"], "staged", update["message"])
+        self.assertEqual(self.staged, ["9.9.9"])
+        start.assert_not_called()
+        quit_app.assert_not_called()
+
+    def test_manual_install_needed_message_follows_auto_install_toggle(self):
+        with patch.object(update_check, "installed_revision", return_value=9):
+            service = self.check(automatic=False, auto_install=True)
+        update = service.snapshot()
+        self.assertEqual(update["state"], "available")
+        self.assertEqual(service.release["kind"], "installer")
+        self.assertFalse(service.stage_available_automatically())
+        self.assertEqual(
+            update["message"],
+            t(
+                "update.manual_install_needed",
+                version="9.9.9",
+                size=update_check._size_note(service.release),
+            ),
+        )
+        service.set_auto_install(False)
+        self.assertEqual(
+            service.snapshot()["message"],
+            t(
+                "message.0047",
+                value0="9.9.9",
+                value1=update_check._size_note(service.release),
+            ),
+        )
+        service.set_auto_install(True)
+        self.assertEqual(
+            service.snapshot()["message"],
+            t(
+                "update.manual_install_needed",
+                version="9.9.9",
+                size=update_check._size_note(service.release),
+            ),
+        )
+        # Without automatic checks nothing installs on its own either.
+        service.set_auto_check(False)
+        self.assertEqual(
+            service.snapshot()["message"],
+            t(
+                "message.0047",
+                value0="9.9.9",
+                value1=update_check._size_note(service.release),
+            ),
+        )
 
     def test_start_keeps_an_update_staged_for_a_newer_version(self):
         runtime = self.app_root / "runtime"
@@ -889,6 +961,7 @@ class UpdateCheckScheduleTests(unittest.TestCase):
     """Once a day by the wall clock; the checks themselves are stubbed."""
 
     DAY = update_check.AUTO_CHECK_INTERVAL_SECONDS
+    COOLDOWN = update_check.AUTO_CHECK_STARTUP_COOLDOWN_SECONDS
     RETRY = update_check.AUTO_CHECK_RETRY_SECONDS
 
     @classmethod
@@ -936,13 +1009,64 @@ class UpdateCheckScheduleTests(unittest.TestCase):
         schedule._tick()
         self.assertEqual(self.checks, [True, True])
 
-    def test_a_recent_check_waits_out_its_day_across_restarts(self):
-        schedule = self.schedule(last_check=self.now - 3600)
+    def test_a_recent_check_waits_out_its_startup_cooldown_across_restarts(self):
+        schedule = self.schedule(last_check=self.now - (self.COOLDOWN - 60))
         schedule._tick()
         self.assertEqual(self.checks, [])
-        self.now += self.DAY - 3600
+        self.now += 60
         schedule._tick()
         self.assertEqual(self.checks, [True])
+        self.service.automatic_finished.emit(True)
+        # Once checked in this session, running checks keep the daily interval.
+        self.now += self.DAY - 60
+        schedule._tick()
+        self.assertEqual(self.checks, [True])
+        self.now += 60
+        schedule._tick()
+        self.assertEqual(self.checks, [True, True])
+
+    def test_available_delta_stages_on_schedule_tick_without_rechecking(self):
+        schedule = self.schedule()
+        self.service._state.update(state="available", can_install=True)
+        staged = []
+        self.service.stage_available_automatically = lambda: staged.append(True) or True
+        schedule._tick()
+        self.assertEqual(staged, [True])
+        self.assertEqual(self.checks, [])
+        # A following tick within the daily interval does not re-trigger.
+        self.now += self.COOLDOWN
+        schedule._tick()
+        self.assertEqual(staged, [True])
+        self.assertEqual(self.checks, [])
+
+    def test_found_delta_stages_on_next_tick_even_after_todays_check(self):
+        schedule = self.schedule()
+        schedule._tick()
+        self.assertEqual(self.checks, [True])
+        self.service.automatic_finished.emit(True)
+        # A manual check later finds a version; staging need not wait a day.
+        self.service._state.update(state="available", can_install=True)
+        tries = []
+        self.service.stage_available_automatically = lambda: tries.append(True) or False
+        self.now += 3600
+        schedule._tick()
+        self.assertEqual(tries, [True])
+        self.assertEqual(self.checks, [True])
+
+    def test_failed_background_staging_retries_after_a_day(self):
+        schedule = self.schedule()
+        self.service._state.update(state="available", can_install=True)
+        tries = []
+        self.service.stage_available_automatically = lambda: tries.append(True) or True
+        schedule._tick()
+        # The download stopped and the row offers the version again.
+        self.now += 3600
+        schedule._tick()
+        self.assertEqual(tries, [True])
+        self.now += self.DAY - 3600
+        schedule._tick()
+        self.assertEqual(tries, [True, True])
+        self.assertEqual(self.checks, [])
 
     def test_a_version_found_before_a_restart_is_checked_again_at_start(self):
         schedule = self.schedule(last_check=self.now - 60, announced="9.9.9")
