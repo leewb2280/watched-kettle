@@ -22,6 +22,10 @@ $auditCache = Join-Path $qualityRoot "pip-audit-cache"
 New-Item -ItemType Directory -Force -Path $qualityRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $auditCache | Out-Null
 $previousCoverageFile = $env:COVERAGE_FILE
+# One reviewed exception (2026-12-22): Pillow <= 13.0.0 can crash in ImageMath
+# integer division, which this project never uses, and no fixed release exists.
+# Remove it when Pillow ships a fix (docs/development.md).
+$auditExceptions = @("--ignore-vuln", "GHSA-rr9w-vmjp-9cg9")
 
 function Invoke-QualityCheck {
     param([scriptblock]$Command)
@@ -40,9 +44,9 @@ try {
     Invoke-QualityCheck { & $python -m coverage json -o $coverageJson }
     Invoke-QualityCheck { & $python -m scripts.coverage_gate $coverageJson }
     # Resolve transitive dependencies too; no --no-deps bypass.
-    Invoke-QualityCheck { & $python -m pip_audit --cache-dir $auditCache -r requirements.txt }
+    Invoke-QualityCheck { & $python -m pip_audit --cache-dir $auditCache @auditExceptions -r requirements.txt }
     # Build and test tools run on the developer's machine and in CI.
-    Invoke-QualityCheck { & $python -m pip_audit --cache-dir $auditCache -r requirements-build.txt -r requirements-dev.txt }
+    Invoke-QualityCheck { & $python -m pip_audit --cache-dir $auditCache @auditExceptions -r requirements-build.txt -r requirements-dev.txt }
     # All settings window packages: the shipped Electron is a devDependency,
     # and the renderer build tools run here and in CI.
     Invoke-QualityCheck { & pnpm.cmd --dir settings-ui audit }

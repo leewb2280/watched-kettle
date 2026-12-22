@@ -1491,8 +1491,12 @@ class ClaudeUsage(TypedDict):
     status_line: str | None
 
 
+class AntigravityUsageSnapshot(ClaudeCodeUsageSnapshot):
+    quota_poll_failed: bool
+
+
 class AntigravityUsage(TypedDict):
-    data: ClaudeCodeUsageSnapshot
+    data: AntigravityUsageSnapshot
     status_line: str | None
     cli_detected: bool
     quota_poll_minutes: int

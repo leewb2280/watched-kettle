@@ -6694,17 +6694,25 @@
     "sourceRevision": 1,
     "value": "Zoom with the wheel. Pan with Space+drag or the middle button."
   },
-  "whats_new.01515.weekly_name": {
+  "whats_new.01516.antigravity_quota_failure": {
     "sourceRevision": 1,
-    "value": "The 7-day limit is now called 'Weekly'. The widget's second line reads like 'Weekly · 98% left'."
+    "value": "If the first check for Antigravity limits fails, the limits card now tells you what to check."
   },
-  "whats_new.01515.low_reset": {
+  "whats_new.01516.antigravity_terminal_focus": {
     "sourceRevision": 1,
-    "value": "When the widget's smaller limit drops below 30%, its reset time shows too."
+    "value": "Fixed an issue where a terminal window briefly appeared and took focus while Watched Kettle checked Antigravity limits."
   },
-  "whats_new.01515.update_startup": {
+  "whats_new.01516.codex_long_reasoning": {
     "sourceRevision": 1,
-    "value": "At start, the app checks for updates once an hour has passed since the last check, and prepares a version it already found at the next check."
+    "value": "Fixed an issue where the bubble disappeared while Codex was thinking for a long time."
+  },
+  "whats_new.01516.widget_small_text": {
+    "sourceRevision": 1,
+    "value": "Small text in the usage widget is easier to read."
+  },
+  "whats_new.01516.codex_color": {
+    "sourceRevision": 1,
+    "value": "The color for Codex changed from navy to purple, so it is easier to tell apart from Antigravity."
   },
   "antigravity.default_title": {
     "sourceRevision": 1,
@@ -6765,6 +6773,10 @@
   "antigravity.quota_waiting": {
     "sourceRevision": 3,
     "value": "Limits will be fetched automatically through Antigravity CLI (agy) shortly."
+  },
+  "antigravity.quota_fetch_failed": {
+    "sourceRevision": 1,
+    "value": "Couldn't fetch limits. Check that you're signed in to Antigravity CLI (agy) and connected to the internet."
   },
   "antigravity.quota_waiting_disconnected": {
     "sourceRevision": 1,

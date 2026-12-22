@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[Roadmap (Korean)](ROADMAP.md) · [0.15.15 release notes](docs/release-notes/v0.15.15.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
+[Roadmap (Korean)](ROADMAP.md) · [0.15.16 release notes](docs/release-notes/v0.15.16.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
 
 **A desktop pet that keeps you posted on your coding agents**
 
@@ -89,7 +89,7 @@ Disconnecting, changing editions, or uninstalling removes only the managed entri
 
 Pet + assistant shows working, needs attention, completed, and failed states through the pet's animation and project speech bubbles.
 Review past notifications on the **Notification history** page, or pause notifications while you focus.
-When using more than one tool, navy dots identify Codex, orange dots identify Claude Code, and teal dots identify Antigravity.
+When using more than one tool, purple dots identify Codex, orange dots identify Claude Code, and teal dots identify Antigravity.
 
 See [supported environments below](#supported-environments) for what happens when you click a conversation title.
 Display timing and controls are covered in [project bubbles](docs/user-guide.en.md#project-bubbles).

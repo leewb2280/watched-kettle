@@ -269,7 +269,7 @@ Antigravity 대화는 VS Code 내장 터미널의 대화면 그 폴더의 VS Cod
 Claude Code가 백그라운드 명령이나 하위 에이전트를 남기고 응답을 마치면 그때 완료로 알리고 행에 `완료 · 백그라운드 N개`를 보입니다.
 백그라운드 작업이 끝나 Claude Code가 결과를 읽으러 다시 움직이면 작업 중으로 바뀌고, 마무리하면 `완료`가 한 번 더 표시됩니다.
 
-Codex·Claude Code·Antigravity 중 두 가지 이상을 함께 쓰면 카드와 알림 머리글 앞에 출처 색 점(Codex 남색, Claude Code 주황, Antigravity 청록)이
+Codex·Claude Code·Antigravity 중 두 가지 이상을 함께 쓰면 카드와 알림 머리글 앞에 출처 색 점(Codex 보라, Claude Code 주황, Antigravity 청록)이
 붙습니다. 한 도구만 쓰면 점을 붙이지 않습니다. 머리글에 마우스를 올리면 출처 이름이 보입니다.
 
 제목 클릭은 대화 열기만 수행합니다. 링크 요청 성공·실패 또는 Codex 홈으로 이동한 경우에도
@@ -514,7 +514,7 @@ Claude Code의 `한도 가져오기`(`Claude Code 사용`을 켜면 함께 켜�
 VS Code에서 쓰는 방법은 같은 곳의 `터미널에서 쓰는 방법`을 참고합니다. 도구·실행 위치별로 지원하는 범위는
 [Claude Code 지원 범위](support-claude-code.md)에 있습니다.
 
-`Antigravity 한도 가져오기`는 Antigravity CLI(`agy`)의 `statusLine`으로 모델 묶음별 한도를 받으므로, 터미널에서 CLI를 쓰는 동안 바로 갱신됩니다. 0.15.14부터는 이 PC에 `agy`가 설치돼 있으면 Antigravity 앱·편집기만 쓸 때도 앱이 `agy usage --json`(한도 조회만 하며 대화를 만들거나 한도를 쓰지 않음)으로 남은 한도를 가져옵니다. `세부 설정`의 `한도 자동 갱신 주기`(기본 5분, `끄기`·1~30분)마다, Antigravity 작업이 끝나고 5초 뒤, 사용량 화면에서 새로 고칠 때 가져오며, 끄면 터미널에서 CLI를 쓸 때만 갱신됩니다. `agy`는 PATH와 공식 설치 위치(`%LOCALAPPDATA%\agy\bin`)에서 찾고 Google 계정으로 로그인돼 있어야 합니다. 찾았는지는 진단 목록의 `Antigravity CLI (agy)`에서 확인합니다. 같은 곳의 `터미널에서 쓰는 방법`에 VS Code에서 단축키(`Ctrl+Alt+'`)로 CLI를 여는 방법과 이어 하기·대화 목록·모델·추론 강도 같은 `agy` 명령을 정리했습니다.
+`Antigravity 한도 가져오기`는 Antigravity CLI(`agy`)의 `statusLine`으로 모델 묶음별 한도를 받으므로, 터미널에서 CLI를 쓰는 동안 바로 갱신됩니다. 0.15.14부터는 이 PC에 `agy`가 설치돼 있으면 Antigravity 앱·편집기만 쓸 때도 앱이 `agy usage --json`(한도 조회만 하며 대화를 만들거나 한도를 쓰지 않음)으로 남은 한도를 가져옵니다. `세부 설정`의 `한도 자동 갱신 주기`(기본 5분, `끄기`·1~30분)마다, Antigravity 작업이 끝나고 5초 뒤, 사용량 화면에서 새로 고칠 때 가져오며, 끄면 터미널에서 CLI를 쓸 때만 갱신됩니다. `agy`는 PATH와 공식 설치 위치(`%LOCALAPPDATA%\agy\bin`)에서 찾고 Google 계정으로 로그인돼 있어야 합니다. 찾았는지는 진단 목록의 `Antigravity CLI (agy)`에서 확인합니다. 아직 한도를 받지 못한 상태에서 조회에 실패하면 한도 카드가 로그인 상태와 네트워크 연결을 확인하라고 안내합니다. 같은 곳의 `터미널에서 쓰는 방법`에 VS Code에서 단축키(`Ctrl+Alt+'`)로 CLI를 여는 방법과 이어 하기·대화 목록·모델·추론 강도 같은 `agy` 명령을 정리했습니다.
 
 알림 잠시 쉬기는 `꾸미기 → 말풍선`에 있습니다. 일정 알림은 수신·표시 준비만 되어 있고 외부 일정 시스템과는 아직 연결하지 않았습니다.
 

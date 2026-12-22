@@ -231,10 +231,32 @@ class CheckCommandTests(unittest.TestCase):
                 ["requirements-build.txt", "requirements-dev.txt"],
             ],
         )
+        # Only the reviewed Pillow ImageMath advisory may be ignored.
+        for call in audits:
+            arguments = call["arguments"]
+            self.assertEqual(
+                [
+                    arguments[index + 1]
+                    for index, value in enumerate(arguments)
+                    if value == "--ignore-vuln"
+                ],
+                ["GHSA-rr9w-vmjp-9cg9"],
+            )
         self.assertIn(
             ["--dir", "settings-ui", "audit"],
             [call["arguments"] for call in commands(calls, "pnpm")],
         )
+
+    def test_pillow_audit_exception_still_holds(self):
+        """The ignored advisory is unreachable only while ImageMath is unused."""
+        root = Path(__file__).resolve().parents[1]
+        users = [
+            path.relative_to(root).as_posix()
+            for folder in ("watched_kettle", "scripts")
+            for path in (root / folder).rglob("*.py")
+            if "ImageMath" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(users, [])
 
     def test_docs_only_uses_lightweight_checks(self):
         result, calls, _ = self.run_check(options={"DocsOnly": True})

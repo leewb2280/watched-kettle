@@ -124,6 +124,8 @@ Item {
                     wrapMode: Text.WordWrap
                     color: layout.theme.float_muted
                     font.pixelSize: layout.px(10)
+                    font.weight: Font.Medium
+                    font.hintingPreference: Font.PreferNoHinting
                     style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                     styleColor: widgetModel.theme.halo_color
                     lineHeight: 1.15

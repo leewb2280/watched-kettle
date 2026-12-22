@@ -63,7 +63,7 @@ Shows task status, conversation titles, per-project usage and live multi-model l
 
 ## Using multiple tools
 
-- Source dots (navy for Codex, orange for Claude Code, teal for Antigravity) are added to bubbles, notifications and the tray whenever more than one enabled tool is in use. The settings home and notifications always show the source name.
+- Source dots (purple for Codex, orange for Claude Code, teal for Antigravity) are added to bubbles, notifications and the tray whenever more than one enabled tool is in use. The settings home and notifications always show the source name.
 - Even in the same folder, bubble cards are kept separate per source.
 - Usage collection is turned on and off per tool. With all tools off, the usage widget is hidden.
 - Actual simultaneous use of multiple tools has been confirmed only by automated checks (a real-environment installer review is planned).

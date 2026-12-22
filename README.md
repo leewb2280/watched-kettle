@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[로드맵](ROADMAP.md) · [0.15.15 패치노트](docs/release-notes/v0.15.15.md) · [배포 준비 상태](RELEASE_READINESS.md)
+[로드맵](ROADMAP.md) · [0.15.16 패치노트](docs/release-notes/v0.15.16.md) · [배포 준비 상태](RELEASE_READINESS.md)
 
 **코딩 에이전트의 작업 상태를 알려 주는 데스크톱 펫**
 
@@ -88,7 +88,7 @@ Get-Content -LiteralPath '.\WatchedKettle-<버전>-public-unsigned-setup.exe.sha
 
 펫+비서 구성에서는 작업 중·확인 필요·완료·실패를 펫 동작과 프로젝트별 말풍선으로 확인합니다.
 설정창 `알림 기록`에서 지난 알림을 살펴보고, 집중하고 싶을 때는 알림을 잠시 쉴 수 있습니다.
-두 가지 이상 도구를 함께 쓰면 Codex는 남색, Claude Code는 주황색, Antigravity는 청록색 점으로 구분합니다.
+두 가지 이상 도구를 함께 쓰면 Codex는 보라색, Claude Code는 주황색, Antigravity는 청록색 점으로 구분합니다.
 
 말풍선 제목을 눌렀을 때의 동작은 [아래 지원 범위](#지원-범위)를 참고하세요.
 표시 시간과 세부 조작은 [프로젝트 말풍선](docs/user-guide.md#프로젝트-말풍선)에 있습니다.

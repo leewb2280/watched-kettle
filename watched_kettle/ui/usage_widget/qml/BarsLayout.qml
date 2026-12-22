@@ -70,6 +70,8 @@ Item {
                     text: Style.stateText(row.provider)
                     color: layout.theme.float_muted
                     font.pixelSize: layout.px(11)
+                    font.weight: Font.Medium
+                    font.hintingPreference: Font.PreferNoHinting
                     style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                     styleColor: widgetModel.theme.halo_color
                 }
@@ -102,6 +104,8 @@ Item {
                                 : ""
                             color: layout.theme.float_muted
                             font.pixelSize: layout.px(11)
+                            font.weight: Font.Medium
+                            font.hintingPreference: Font.PreferNoHinting
                             style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                             styleColor: widgetModel.theme.halo_color
                         }
@@ -135,6 +139,8 @@ Item {
                         visible: text !== ""
                         color: layout.theme.float_muted
                         font.pixelSize: layout.px(11)
+                        font.weight: Font.Medium
+                        font.hintingPreference: Font.PreferNoHinting
                         style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                         styleColor: widgetModel.theme.halo_color
                     }

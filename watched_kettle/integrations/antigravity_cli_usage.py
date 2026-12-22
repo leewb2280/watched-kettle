@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, Signal
 
 from watched_kettle.application.logging import log_event
 from watched_kettle.integrations.antigravity_status_line import (
@@ -223,6 +223,11 @@ class AntigravityCliUsageClient(QObject):
         )
         process.setProgram(program)
         process.setArguments(["usage", "--json"])
+        # agy's background updater can open a terminal and steal focus.
+        # Skip it only for this quota check, leaving interactive sessions alone.
+        environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("AGY_CLI_DISABLE_AUTO_UPDATE", "true")
+        process.setProcessEnvironment(environment)
         # Only stdout is parsed; never let unread stderr fill a pipe.
         process.setStandardErrorFile(QProcess.nullDevice())
         self._timeout_timer.start(self.timeout_ms)

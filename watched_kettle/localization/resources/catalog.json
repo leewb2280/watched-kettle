@@ -12197,25 +12197,39 @@
       "context": "말풍선 미리보기의 확대·화면 이동·설정 패널 조작",
       "domain": "core"
     },
-    "whats_new.01515.weekly_name": {
-      "value": "7일 한도를 이제 '주간'으로 불러요. 위젯 둘째 줄은 '주간 · 98% 남음'처럼 보여 줘요.",
+    "whats_new.01516.antigravity_quota_failure": {
+      "value": "Antigravity 한도를 처음 가져오지 못하면 한도 카드에 확인할 사항을 안내해요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.15 새 기능; 7일 한도 이름을 주간으로, 위젯 둘째 줄 표기",
+      "context": "0.15.16 새 기능. Antigravity 한도 조회 실패 안내",
       "domain": "core"
     },
-    "whats_new.01515.low_reset": {
-      "value": "위젯의 작은 한도가 30% 아래로 줄면 그 한도의 갱신 시각도 함께 보여 줘요.",
+    "whats_new.01516.antigravity_terminal_focus": {
+      "value": "Antigravity 한도를 확인할 때 터미널 창이 잠깐 뜨면서 입력하던 창에서 포커스가 옮겨 가는 문제를 고쳤어요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.15 새 기능; 위젯 둘째 한도가 30% 미만일 때 갱신 시각 표시",
+      "context": "0.15.16 변경 사항. 한도 조회 때만 Antigravity CLI의 자체 업데이트 확인을 건너뜀",
       "domain": "core"
     },
-    "whats_new.01515.update_startup": {
-      "value": "앱을 켤 때 마지막 확인 뒤 1시간이 지났으면 바로 업데이트를 확인하고, 찾아 둔 새 버전은 다음 점검 때 바로 준비해요.",
+    "whats_new.01516.codex_long_reasoning": {
+      "value": "Codex가 오래 생각하는 동안 말풍선이 사라지던 문제를 고쳤어요.",
       "revision": 1,
       "variables": {},
-      "context": "0.15.15 새 기능; 시작 시 1시간 쿨다운 업데이트 확인, 찾아 둔 변경분 자동 준비",
+      "context": "0.15.16 변경 사항. 종료 시각 없는 중단 응답으로 작업을 끝내지 않음",
+      "domain": "core"
+    },
+    "whats_new.01516.widget_small_text": {
+      "value": "사용량 위젯의 작은 글씨를 더 읽기 쉽게 다듬었어요.",
+      "revision": 1,
+      "variables": {},
+      "context": "0.15.16 변경 사항. 위젯 상태 문구·둘째 한도·갱신 시각의 글꼴 굵기",
+      "domain": "core"
+    },
+    "whats_new.01516.codex_color": {
+      "value": "Codex를 나타내는 색을 남색에서 보라색으로 바꿔 Antigravity와 구분하기 쉬워졌어요.",
+      "revision": 1,
+      "variables": {},
+      "context": "0.15.16 변경 사항. 위젯·말풍선·설정창의 Codex 출처 색",
       "domain": "core"
     },
     "antigravity.default_title": {
@@ -12332,6 +12346,13 @@
       "revision": 3,
       "variables": {},
       "context": "settings-ui\\src\\assistant\\QuotaGroups.tsx",
+      "domain": "core"
+    },
+    "antigravity.quota_fetch_failed": {
+      "value": "한도를 가져오지 못했어요. Antigravity CLI(agy) 로그인 상태와 네트워크 연결을 확인해 주세요.",
+      "revision": 1,
+      "variables": {},
+      "context": "자동 갱신이 켜져 있고 표시할 한도가 없을 때 최근 CLI 조회 실패 안내",
       "domain": "core"
     },
     "antigravity.quota_waiting_disconnected": {
@@ -13437,6 +13458,12 @@
     "whats_new.01513.limit_percent_format",
     "whats_new.01513.widget_emphasis",
     "whats_new.01514.antigravity_auto_refresh",
-    "whats_new.01514.antigravity_poll_setting"
+    "whats_new.01514.antigravity_poll_setting",
+    "whats_new.01515.weekly_name",
+    "whats_new.01515.low_reset",
+    "whats_new.01515.update_startup",
+    "whats_new.01516.antigravity_quiet_refresh",
+    "whats_new.01517.antigravity_quota_failure",
+    "whats_new.01517.antigravity_quiet_refresh"
   ]
 }

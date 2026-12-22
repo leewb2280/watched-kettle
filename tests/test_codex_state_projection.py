@@ -7,9 +7,11 @@ import json
 from pathlib import Path
 
 from tests import test_bubble_state_regressions as helpers
+from tests.test_codex_turn_status import Client
 from watched_kettle.features.project_activity.service import ThreadMetadata
 from watched_kettle.integrations.activity_recovery import RecoverySnapshot
 from watched_kettle.integrations.codex_log import CodexLogMonitor
+from watched_kettle.integrations.codex_turn_status import _TurnStatusWorker
 from watched_kettle.state.codex_activity import CodexTurnOutcome
 
 
@@ -103,6 +105,49 @@ class CodexStateProjectionTests(unittest.TestCase):
         self.advance(301)
         self.assertFalse(self.controller.visible_windows)
         self.assertFalse(self.projects.cards)
+
+    def test_long_reasoning_survives_incomplete_interruptions_and_finishes_once(self):
+        worker = _TurnStatusWorker(Client, clock=lambda: self.now)
+        worker.outcome.connect(
+            lambda _, result: self.activity.observe_turn_outcome(result)
+        )
+
+        def read_turn(status, completed_at=None):
+            worker.sync(self.projects.codex_turn_targets(), worker.epoch)
+            self.assertIsNotNone(worker.pending)
+            turn = dict(id="1", status=status, completedAt=completed_at)
+            worker.client.response_received.emit(
+                worker.pending[0], "thread/turns/list", {}, dict(data=[turn]), None
+            )
+            self.controller._render()
+
+        self.start()
+        self.advance(60)
+        for elapsed in range(60, 301, 30):
+            with self.subTest(elapsed=elapsed):
+                read_turn("interrupted")
+                self.assertEqual(self.row().badge.text(), "응답 없음")
+                self.assertEqual(self.projects.cards[0].working, 0)
+                self.assertEqual(
+                    self.pet.agent_controller.current_presentation.active_count, 0
+                )
+                self.assertFalse(self.projects.completions)
+            if elapsed < 300:
+                self.advance(30)
+
+        self.advance(7)
+        self.send("heartbeat")
+        self.assertEqual(self.row().badge.text(), "작업 중")
+        self.assertEqual(self.projects.cards[0].working, 1)
+        self.advance(6)
+        self.send("ended")
+        read_turn("completed", 1_797_408_402)
+        self.assertEqual(self.row().badge.text(), "완료")
+        self.assertEqual(len(self.projects.completions), 1)
+        self.send("done")
+        self.assertEqual(self.row().badge.text(), "완료")
+        self.assertEqual(len(self.projects.completions), 1)
+        self.assertEqual(self.projects.cards[0].working, 0)
 
     def test_uncertain_is_idle_count_free_and_can_be_hidden_until_real_activity(self):
         self.start()

@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -2170,6 +2170,38 @@ class AntigravityStatusLineTests(unittest.TestCase):
 
 
 class AntigravityCliUsageTests(unittest.TestCase):
+    def test_fetch_disables_auto_update_only_in_the_usage_process(self):
+        from PySide6.QtCore import QProcess
+
+        from watched_kettle.integrations.antigravity_cli_usage import (
+            AntigravityCliUsageClient,
+        )
+
+        QApplication.instance() or QApplication([])
+        key = "AGY_CLI_DISABLE_AUTO_UPDATE"
+        process = Mock()
+        process.state.return_value = QProcess.ProcessState.NotRunning
+
+        def check_environment():
+            process.setArguments.assert_called_once_with(["usage", "--json"])
+            env = process.setProcessEnvironment.call_args.args[0]
+            self.assertEqual(env.value(key), "true")
+            self.assertEqual(env.value("WK_TEST_INHERITED"), "kept")
+            self.assertEqual(os.environ[key], "false")
+
+        process.start.side_effect = check_environment
+
+        with patch.dict(os.environ, {key: "false", "WK_TEST_INHERITED": "kept"}):
+            client = AntigravityCliUsageClient(
+                program="agy.exe", process_factory=lambda parent: process
+            )
+            try:
+                self.assertTrue(client.fetch())
+                process.start.assert_called_once_with()
+                self.assertEqual(os.environ[key], "false")
+            finally:
+                client.close()
+
     def test_parse_antigravity_usage_json_converts_real_cli_payload(self):
         from watched_kettle.integrations.antigravity_cli_usage import (
             parse_antigravity_usage_json,
@@ -2312,6 +2344,35 @@ class AntigravityCliUsageTests(unittest.TestCase):
                 cli.parent.mkdir(parents=True)
                 cli.write_bytes(b"")
                 self.assertEqual(find_antigravity_cli_program(), str(cli))
+
+    def test_quota_failure_is_published_until_fresh_limits_arrive(self):
+        QApplication.instance() or QApplication([])
+        service = AntigravityUsageService(None)
+        self.addCleanup(service.close)
+        snapshots = []
+        service.snapshot_changed.connect(snapshots.append)
+        self.assertFalse(service.snapshot.quota_poll_failed)
+        service.cli_client.fetch_failed.emit("cli_exit_error")
+        service.cli_client.fetch_failed.emit("timeout")
+        self.assertEqual(len(snapshots), 1)
+        self.assertTrue(snapshots[-1].quota_poll_failed)
+        self.assertFalse(snapshots[-1].buckets)
+
+        payload = {
+            "source": "antigravity",
+            "event": "rate_limits",
+            "collected_at": datetime.now(timezone.utc).timestamp(),
+            "buckets": {"gemini": {"five_hour_percent": 15.0}},
+        }
+        service.cli_client.limits_fetched.emit(payload)
+        self.assertFalse(snapshots[-1].quota_poll_failed)
+        limits = snapshots[-1].buckets
+        self.assertTrue(limits)
+        service.cli_client.fetch_failed.emit("timeout")
+        self.assertEqual(snapshots[-1].buckets, limits)
+        self.assertTrue(snapshots[-1].quota_poll_failed)
+        service.observe_agent_payload(payload)
+        self.assertFalse(snapshots[-1].quota_poll_failed)
 
     def test_antigravity_service_polls_on_schedule_completion_and_backoff(self):
         from PySide6.QtCore import QObject, Signal

@@ -92,6 +92,7 @@ class TurnStatusTests(unittest.TestCase):
                         dict(
                             id="t",
                             status=status,
+                            completedAt=1_797_408_402,
                             error=None
                             if status == "completed"
                             else dict(
@@ -113,6 +114,61 @@ class TurnStatusTests(unittest.TestCase):
                 for r in self.worker.client.requests
             )
         )
+
+    def test_interruption_needs_a_positive_integer_completion_time(self):
+        diagnostics = []
+        self.worker.diagnostic.connect(
+            lambda _, event, fields: diagnostics.append(event)
+        )
+        for fields in (
+            {},
+            {"completedAt": None},
+            {"completedAt": 0},
+            {"completedAt": -1},
+            {"completedAt": True},
+            {"completedAt": 1.5},
+            {"completedAt": "123"},
+        ):
+            with self.subTest(fields=fields):
+                self.sync()
+                self.reply([dict(id="t", status="interrupted", **fields)])
+                self.now += 30
+                self.assertFalse(self.results)
+                self.assertNotIn("turn_status_resolved", diagnostics)
+        self.sync()
+        self.reply([dict(id="t", status="interrupted", completedAt=1_797_408_402)])
+        self.assertEqual([result.state for result in self.results], ["cancelled"])
+        self.assertEqual(diagnostics, ["turn_status_resolved"])
+
+    def test_ended_transition_bypasses_silence_throttle_only_once(self):
+        self.sync()
+        self.reply([dict(id="t", status="interrupted", completedAt=None)])
+        self.now += 1
+        self.sync(CodexTurnTarget("s", "t", 2, 0))
+        self.assertIsNone(self.worker.pending)
+
+        ended = CodexTurnTarget("s", "t", 3, 0, True)
+        self.sync(ended)
+        self.assertIsNotNone(self.worker.pending)
+        self.reply([dict(id="t", status="interrupted", completedAt=None)])
+        self.sync(ended)
+        self.sync(CodexTurnTarget("s", "t", 4, 0, True))
+        self.assertIsNone(self.worker.pending)
+        self.assertEqual(len(self.worker.client.requests), 2)
+        self.assertFalse(self.results)
+
+    def test_ended_during_read_discards_old_reply_then_checks_end(self):
+        self.sync()
+        ended = CodexTurnTarget("s", "t", 2, 0, True)
+        self.sync(ended)
+        self.assertEqual(len(self.worker.client.requests), 1)
+        self.reply([dict(id="t", status="interrupted", completedAt=123)])
+        self.assertFalse(self.results)
+        self.worker.pump()
+        self.assertIsNotNone(self.worker.pending)
+        self.reply([dict(id="t", status="completed")])
+        self.assertEqual([result.state for result in self.results], ["done"])
+        self.assertEqual(self.results[0].target, ended)
 
     def test_structured_usage_resume_time_is_retained_without_error_message(self):
         self.sync()

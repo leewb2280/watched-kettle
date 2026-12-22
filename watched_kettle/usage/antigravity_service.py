@@ -108,6 +108,7 @@ class AntigravityUsageSnapshot:
     history_message: str = ""
     buckets: tuple = ()
     limits_observed_at: datetime | None = None
+    quota_poll_failed: bool = False
     today_hourly_tokens: tuple = ()
     trend_hours: dict | None = None
     trend_quota: dict | None = None
@@ -154,7 +155,6 @@ class AntigravityUsageService(QObject):
         self._group_miss_counts: dict[str, int] = {}
         self._last_limits_observed_monotonic: float | None = None
         self._backoff_until = 0.0
-        self._last_poll_error = ""
         self.cli_client = (
             cli_client
             if cli_client is not None
@@ -218,9 +218,10 @@ class AntigravityUsageService(QObject):
             self._pass = None
             self._queue.clear()
             self._publish(
+                quota_poll_failed=False,
                 availability=UsageAvailability(
                     "disabled", t("antigravity.usage_disabled")
-                )
+                ),
             )
         else:
             self._backoff_until = 0.0
@@ -300,20 +301,19 @@ class AntigravityUsageService(QObject):
         if self._closed or not self.enabled:
             return
         self._backoff_until = 0.0
-        self._last_poll_error = ""
         self._observe_limits(payload)
 
     def _on_cli_fetch_failed(self, error_code):
-        if self._closed:
+        if self._closed or not self.enabled:
             return
-        code = str(error_code or "unknown")
-        self._last_poll_error = code
         delay = (
             NOT_FOUND_BACKOFF_SECONDS
-            if code == "executable_not_found"
+            if error_code == "executable_not_found"
             else ERROR_BACKOFF_SECONDS
         )
         self._backoff_until = self._now_monotonic() + delay
+        if not self.snapshot.quota_poll_failed:
+            self._publish(quota_poll_failed=True)
 
     def _load_limits(self, account):
         self._latest = {}
@@ -426,7 +426,7 @@ class AntigravityUsageService(QObject):
                     logging.WARNING,
                     error_code=type(error).__name__,
                 )
-        self._publish_limits()
+        self._publish_limits(fresh=True)
 
     def _worth_storing(self, sample):
         previous = self._stored.get(sample.window)
@@ -438,7 +438,7 @@ class AntigravityUsageService(QObject):
             >= UNCHANGED_SAMPLE_SECONDS
         )
 
-    def _publish_limits(self):
+    def _publish_limits(self, *, fresh=False):
         buckets = bucket(self._latest)
         observed = max((s.observed_at for s in self._latest.values()), default=None)
         quota = self._quota_trend()
@@ -447,10 +447,12 @@ class AntigravityUsageService(QObject):
             or observed != self.snapshot.limits_observed_at
             or self._account != self.snapshot.account_hash
             or quota != self.snapshot.trend_quota
+            or (fresh and self.snapshot.quota_poll_failed)
         ):
             self._publish(
                 buckets=buckets,
                 limits_observed_at=observed,
+                quota_poll_failed=self.snapshot.quota_poll_failed and not fresh,
                 account_hash=self._account,
                 trend_quota=quota,
             )

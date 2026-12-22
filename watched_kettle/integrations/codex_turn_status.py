@@ -61,8 +61,16 @@ class _TurnStatusWorker(QObject):
         if epoch != self.epoch:
             return
         targets = sorted(targets, key=lambda t: not t.ended)[:MAX_TARGETS]
+        previous = self.targets
         self.targets = OrderedDict(((t.thread_id, t.turn_id), t) for t in targets)
-        self.due = {k: v for k, v in self.due.items() if k in self.targets}
+        # A first task_complete needs confirmation before its short row expires.
+        # Subsequent syncs of the same ended turn still share the retry limit.
+        self.due = {
+            key: deadline
+            for key, deadline in self.due.items()
+            if key in self.targets
+            and (not self.targets[key].ended or previous[key].ended)
+        }
         self.pump()
 
     @Slot(int, bool)
@@ -190,6 +198,12 @@ class _TurnStatusWorker(QObject):
             }.get(str(turn.get("status")))
             if state is None or (state == "done" and turn.get("error")):
                 return
+            if state == "cancelled":
+                # A separate App Server can report an active Desktop turn as
+                # interrupted with no completion time while it is reasoning.
+                completed_at = turn.get("completedAt")
+                if type(completed_at) is not int or completed_at <= 0:
+                    return
             detail = turn.get("error")
             reason = outcome_reason(
                 detail.get("codexErrorInfo") if isinstance(detail, dict) else None

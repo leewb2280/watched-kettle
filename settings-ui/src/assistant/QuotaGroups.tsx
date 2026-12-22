@@ -199,7 +199,9 @@ export function QuotaGroups({
                     ? !usage.antigravity?.cli_detected
                       ? t("antigravity.quota_note_cli_missing")
                       : (usage.antigravity?.quota_poll_minutes ?? 5) > 0
-                        ? t("antigravity.quota_waiting")
+                        ? usage.antigravity.data?.quota_poll_failed
+                          ? t("antigravity.quota_fetch_failed")
+                          : t("antigravity.quota_waiting")
                         : usage.antigravity?.status_line === "installed"
                           ? t("antigravity.quota_note_poll_off")
                           : t("antigravity.quota_waiting_disconnected")

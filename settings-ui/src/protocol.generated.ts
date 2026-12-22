@@ -1279,8 +1279,12 @@ export type ClaudeUsage = {
   status_line: string | null;
 };
 
+export type AntigravityUsageSnapshot = ClaudeCodeUsageSnapshot & {
+  quota_poll_failed: boolean;
+};
+
 export type AntigravityUsage = {
-  data: ClaudeCodeUsageSnapshot;
+  data: AntigravityUsageSnapshot;
   status_line: string | null;
   cli_detected: boolean;
   quota_poll_minutes: number;

@@ -25,6 +25,8 @@ Item {
     FontMetrics {
         id: labelMetrics
         font.pixelSize: layout.px(11)
+        font.weight: Font.Medium
+        font.hintingPreference: Font.PreferNoHinting
     }
     readonly property real limitSummaryWidth: {
         let widest = 0
@@ -137,17 +139,16 @@ Item {
                         Text {
                             text: chip.limited ? Style.valueText(chip.provider.main) : Style.stateText(chip.provider)
                             color: chip.limited ? chip.levelColor : layout.theme.float_muted
-                            font.pixelSize: layout.px(chip.limited ? 14 : 11)
+                            font: chip.limited ? valueMetrics.font : labelMetrics.font
                             style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                             styleColor: widgetModel.theme.halo_color
-                            font.weight: chip.limited ? Font.Bold : Font.Normal
                         }
                         Text {
                             visible: chip.limited
                             anchors.baseline: parent.children[1].baseline
                             text: chip.limited ? Style.labelText(chip.provider.main) : ""
                             color: layout.theme.float_muted
-                            font.pixelSize: layout.px(11)
+                            font: labelMetrics.font
                             style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                             styleColor: widgetModel.theme.halo_color
                         }
@@ -191,7 +192,7 @@ Item {
                             width: chip.width - layout.textStart - layout.px(8)
                             text: modelData
                             color: layout.theme.float_muted
-                            font.pixelSize: layout.px(11)
+                            font: labelMetrics.font
                             style: widgetModel.theme.halo ? Text.Outline : Text.Normal
                             styleColor: widgetModel.theme.halo_color
                             wrapMode: Text.WordWrap

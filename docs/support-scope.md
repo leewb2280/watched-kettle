@@ -63,7 +63,7 @@ Antigravity CLI·IDE·앱의 작업 상태, 대화 제목, 프로젝트별 사�
 
 ## 여러 도구를 함께 쓸 때
 
-- Codex·Claude Code·Antigravity 중 두 가지 이상을 켜면 말풍선·알림·트레이에 출처 색 점(Codex 남색, Claude Code 주황, Antigravity 청록)을 붙인다. 설정창 홈·알림은 늘 출처 이름을 표시한다.
+- Codex·Claude Code·Antigravity 중 두 가지 이상을 켜면 말풍선·알림·트레이에 출처 색 점(Codex 보라, Claude Code 주황, Antigravity 청록)을 붙인다. 설정창 홈·알림은 늘 출처 이름을 표시한다.
 - 같은 폴더라도 말풍선 카드는 출처별로 따로 둔다.
 - 사용량 수집은 도구마다 따로 켜고 끈다. 켠 도구가 모두 꺼져 있으면 사용량 위젯을 숨긴다.
 - 여러 도구의 동시 사용은 자동 검사로만 확인했다(설치판 실환경 검수 예정).
