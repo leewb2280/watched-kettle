@@ -400,14 +400,46 @@ def _alive(pid):
         kernel32.CloseHandle(handle)
 
 
-def read_original(path):
-    """The status line configuration replaced at install time, if any."""
+_ORIGINAL_CONTEXT = b"WatchedKettle.ClaudeStatusLine.v1"
+
+
+def protect_original(original):
+    import base64
+    from watched_kettle.windows_protection import WindowsDataProtector
+
+    raw = json.dumps(original, ensure_ascii=False).encode("utf-8")
+    protected = WindowsDataProtector().protect(raw, _ORIGINAL_CONTEXT)
+    if len(protected) > 1024 * 1024:
+        raise ValueError("protected_data_invalid")
+    return json.dumps({"dpapi": base64.b64encode(protected).decode("ascii")})
+
+
+def original_setting(path):
+    """Also accept unencrypted sidecars created before 0.15.17."""
     try:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
-    except OSError, ValueError, UnicodeDecodeError:
+        if not isinstance(value, dict):
+            return None
+        if "dpapi" in value:
+            import base64
+            from watched_kettle.windows_protection import WindowsDataProtector
+
+            if not isinstance(value["dpapi"], str):
+                return None
+            protected = base64.b64decode(value["dpapi"], validate=True)
+            raw = WindowsDataProtector().unprotect(protected, _ORIGINAL_CONTEXT)
+            original = json.loads(raw.decode("utf-8"))
+        else:
+            original = value.get("original")
+        return original if isinstance(original, dict) else None
+    except OSError, ValueError, RecursionError:
         return None
-    original = value.get("original") if isinstance(value, dict) else None
-    if not isinstance(original, dict):
+
+
+def read_original(path):
+    """The status line configuration replaced at install time, if any."""
+    original = original_setting(path)
+    if not original:
         return None
     command = original.get("command")
     return command if isinstance(command, str) and command.strip() else None

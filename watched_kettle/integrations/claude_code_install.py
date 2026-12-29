@@ -10,9 +10,11 @@ line a form both shells read alike (docs/support-claude-code.md).
 from __future__ import annotations
 
 from watched_kettle.localization import t
+from watched_kettle.windows_protection import WindowsDataProtector
 
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -29,7 +31,6 @@ from watched_kettle.integrations.codex_install import (
     HookInstallError,
     StaleHookPlanError,
     _atomic_write_text,
-    _backup,
     prune_backups,
     _fingerprint,
     _read_utf8,
@@ -251,7 +252,7 @@ class ClaudeCodeHookInstaller:
         changed_paths = []
         backup_paths = []
         if plan.hooks_text is not None:
-            backup = _backup(self.settings_path)
+            backup = self.backup_section("hooks")
             if backup is not None:
                 backup_paths.append(backup)
             _atomic_write_text(self.settings_path, plan.hooks_text)
@@ -265,7 +266,38 @@ class ClaudeCodeHookInstaller:
         )
 
     def prune_backups(self):
-        prune_backups(self.settings_path)
+        prune_backups(self.backup_prefix("hooks"), self.backup_prefix("statusLine"))
+
+    def backup_prefix(self, section):
+        return self.settings_path.with_name(
+            f"{self.settings_path.name}.{section}.dpapi"
+        )
+
+    def backup_section(self, section):
+        """Save just the modified key, including its absence, before replacing settings."""
+        if section not in {"hooks", "statusLine"}:
+            raise ValueError("invalid_backup_section")
+        if not self.settings_path.exists():
+            return None
+        settings, error = self._read_settings()
+        if error:
+            raise HookInstallError(error)
+        previous = {section: settings[section]} if section in settings else {}
+        prefix = self.backup_prefix(section)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        backup = prefix.with_name(f"{prefix.name}.backup-{stamp}")
+        try:
+            protected = WindowsDataProtector().protect(
+                _dump_settings(previous).encode("utf-8"),
+                b"WatchedKettle.ClaudeBackup.v1",
+            )
+            with backup.open("xb") as stream:
+                stream.write(protected)
+        except (OSError, ValueError) as exc:
+            raise HookInstallError(
+                t("message.0122", value0=type(exc).__name__)
+            ) from exc
+        return backup
 
     def _read_settings(self):
         text, error = _read_utf8(self.settings_path)

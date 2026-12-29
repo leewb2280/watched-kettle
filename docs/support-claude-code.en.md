@@ -30,13 +30,13 @@ The verification levels (measured, automated, unverified) and common points foll
    If you already chose it during installation, just check its status. The changes are shown in advance and applied only when you click `Apply changes`.
 3. Restart any Claude Code sessions that were already open, run a new task, and confirm in `Connection checks` that events are received.
 4. Turning on `Claude Code enabled` also turns on `Collect Claude Code limits` in the same place. To turn off only the limits, turn off this switch.
-   Limits update after the first response in a terminal session with a supported claude.ai Pro or Max subscription. The VS Code extension panel alone does not update them.
+   Limits update after the first response in a terminal session with a supported claude.ai Pro, Max, or Ultra subscription. The VS Code extension panel alone does not update them.
 
 See [First connection check](user-guide.en.md#first-connection-check) for the full steps. The hook connection and usage collection are turned on and off together with the single `Claude Code enabled` switch ([ADR 0006 (Korean)](decisions/0006-tool-activation-single-bundle.md)).
 
 | Feature | What the app changes | When turned on or off |
 |---|---|---|
-| Claude Code enabled (off by default, [ADR 0006 (Korean)](decisions/0006-tool-activation-single-bundle.md)) | Adds this app's 14 hooks to `hooks` in your user settings (`~/.claude/settings.json`, `CLAUDE_CONFIG_DIR`) and turns on task history and limit collection | Turning it off restores this app's hooks and status line, stops reading Claude Code files and hides it from every screen. Other settings and hooks are left alone, and the file is backed up in the same folder before any change. Saved history stays |
+| Claude Code enabled (off by default, [ADR 0006 (Korean)](decisions/0006-tool-activation-single-bundle.md)) | Adds this app's 14 hooks to `hooks` in your user settings (`~/.claude/settings.json`, `CLAUDE_CONFIG_DIR`) and turns on task history and limit collection | Turning it off restores this app's hooks and status line, stops reading Claude Code files and hides it from every screen. Other settings and hooks are left alone, and only the section being changed is backed up in encrypted form in the same folder. Saved history stays |
 | Collect Claude Code limits (only while enabled; turned on together with `Claude Code enabled`) | Replaces `statusLine` in your user settings with this app's command and keeps your previous status line in the app data | Turning it off restores the kept setting. If you changed the status line in the meantime, it is not overwritten |
 | Status line items (in `Details`) | The items, lines and order, color emphasis and 5-hour reset time shown in the default status line | Not applied if you had your own status line, since only its output is shown as is |
 
@@ -100,9 +100,9 @@ The VS Code extension's terminal mode (`claudeCode.useTerminal`) runs the CLI, s
 
 ### Limits
 
-- Only the 5-hour and 7-day usage percentages and reset times are taken from `rate_limits` in the status line input. They arrive only with a claude.ai Pro or Max subscription, after the session's first response.
+- Only the 5-hour and 7-day usage percentages and reset times are taken from `rate_limits` in the status line input. They arrive only with a claude.ai Pro, Max, or Ultra subscription, after the session's first response.
 - They are shown on Usage Overview, Home, the widget and the tray, with a notification the first time 70%, 90% and 100% are crossed in the same reset window. The first value after the app restarts does not trigger a notification.
-- Values whose reset time has passed are removed so they do not look current. Limit samples are kept for 8 days per Claude Code account.
+- Values whose reset time has passed are removed so they do not look current. Limit samples are kept for 8 days per Claude Code account. While the account is unknown, live limits are shown without saving samples to the database. Switching accounts reloads the corresponding history.
 - If you had no status line of your own, the app shows a default two-line status line (connection and model / context, 5-hour, weekly). This text is only printed to the screen; only the limit numbers are sent to the app.
 - If you had a status line of your own, the app runs its command the way Claude Code does, with Git Bash or, without Git Bash, Windows PowerShell, and shows its output unchanged. The shell is found by absolute path only (`SHELL`, `CLAUDE_CODE_GIT_BASH_PATH`, next to `git.exe` on `PATH`, the default install folders). A file of the same name in the project you are working in is never run.
 
@@ -138,6 +138,7 @@ The VS Code extension's terminal mode (`claudeCode.useTerminal`) runs the CLI, s
 ## What the app does not do
 
 - It does not send work to Claude Code or approve or reject permission requests on your behalf.
+- The app does not extract or refresh sign-in tokens. Limits come from `rate_limits` in the [official status line](https://code.claude.com/docs/en/statusline). See [Privacy and storage](privacy-and-storage.en.md) for account identification and backups.
 - It does not read the graphical panel's limits through the undocumented OAuth usage API (that would require using your sign-in token directly).
 - It does not show cost (USD) or git branches.
 - It does not jump directly to a specific VS Code terminal tab. VS Code does not allow external links to run a command that selects a terminal, so without a dedicated VS Code extension the app brings forward only the folder window (decided 2026-10-04).

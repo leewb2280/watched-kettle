@@ -6694,25 +6694,29 @@
     "sourceRevision": 1,
     "value": "Zoom with the wheel. Pan with Space+drag or the middle button."
   },
-  "whats_new.01516.antigravity_quota_failure": {
+  "whats_new.01517.claude_profile": {
     "sourceRevision": 1,
-    "value": "If the first check for Antigravity limits fails, the limits card now tells you what to check."
+    "value": "Claude Code limits for a custom settings folder no longer go to an account in the parent folder."
   },
-  "whats_new.01516.antigravity_terminal_focus": {
+  "whats_new.01517.claude_live_limits": {
     "sourceRevision": 1,
-    "value": "Fixed an issue where a terminal window briefly appeared and took focus while Watched Kettle checked Antigravity limits."
+    "value": "When the Claude Code account is unknown, you can still see live limits. They won’t be saved to history."
   },
-  "whats_new.01516.codex_long_reasoning": {
+  "whats_new.01517.claude_backup": {
     "sourceRevision": 1,
-    "value": "Fixed an issue where the bubble disappeared while Codex was thinking for a long time."
+    "value": "When updating Claude Code settings, the app encrypts and backs up only the section it changes."
   },
-  "whats_new.01516.widget_small_text": {
+  "whats_new.01517.claude_line": {
     "sourceRevision": 1,
-    "value": "Small text in the usage widget is easier to read."
+    "value": "New copies of your original Claude Code status line are encrypted for your Windows account."
   },
-  "whats_new.01516.codex_color": {
+  "claude_code.line_protection_failed": {
     "sourceRevision": 1,
-    "value": "The color for Codex changed from navy to purple, so it is easier to tell apart from Antigravity."
+    "value": "Couldn’t encrypt your original status line. Connection settings were left unchanged."
+  },
+  "claude_code.line_restore_failed": {
+    "sourceRevision": 1,
+    "value": "Can’t read the saved status line. Try again with the Windows account you used to connect."
   },
   "antigravity.default_title": {
     "sourceRevision": 1,

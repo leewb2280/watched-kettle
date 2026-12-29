@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[로드맵](ROADMAP.md) · [0.15.16 패치노트](docs/release-notes/v0.15.16.md) · [배포 준비 상태](RELEASE_READINESS.md)
+[로드맵](ROADMAP.md) · [0.15.17 패치노트](docs/release-notes/v0.15.17.md) · [배포 준비 상태](RELEASE_READINESS.md)
 
 **코딩 에이전트의 작업 상태를 알려 주는 데스크톱 펫**
 
@@ -237,6 +237,18 @@ node settings-ui/node_modules/electron/install.js
 Codex 연결 방식은 [Codex 연동](docs/codex-integration.md)에 있습니다. 보안 문제는 [SECURITY.md](SECURITY.md)를 따라 알려 주세요.
 
 </details>
+
+## AI를 활용한 개발
+
+Watched Kettle은 개인이 운영하는 오픈 소스 프로젝트입니다. 지금까지 개발에 활용한 AI 도구와 주요 역할은 다음과 같습니다.
+
+| 개발 도구 | 주요 역할 |
+|---|---|
+| OpenAI Codex (GPT) | 기능 구현, 리팩터링, 테스트 및 코드 리뷰 |
+| Google Antigravity (Gemini) | 요구사항 분석, 아키텍처 설계, 개발 조율 및 품질 검증 |
+| Anthropic Claude Code | 이전 버전의 개발 및 코드 리뷰 |
+
+프로젝트 관리자가 개발 방향을 정하고 최종 결정을 내리며, 배포와 유지보수를 책임집니다.
 
 ## 라이선스
 

@@ -13,6 +13,7 @@ from watched_kettle.localization.collections import MessageId, MessageMapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 
 from watched_kettle.usage.identifiers import hash_identifier
@@ -29,7 +30,6 @@ WINDOWS = MessageMapping(
         "seven_day": ("secondary", 7 * 24 * 60, MessageId("message.0334")),
     }
 )
-LOCAL_ACCOUNT = "claude_code:local"
 
 
 @dataclass(frozen=True)
@@ -48,23 +48,26 @@ class LimitNotice:
     replacement_key: str
 
 
-def account_hash(config_dir):
-    """Hash of the signed-in Claude account; ``claude_code:local`` without one.
+def account_file(config_dir=None):
+    """An explicit profile owns its file, even when missing or signed out."""
+    if config_dir is None:
+        config_dir = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
+    folder = Path(config_dir).expanduser() if config_dir else Path.home()
+    return folder / ".claude.json"
 
-    Claude Code keeps ``.claude.json`` next to its config folder by default and
-    inside it when ``CLAUDE_CONFIG_DIR`` is set.
-    """
-    folder = Path(config_dir)
-    for candidate in (folder / ".claude.json", folder.parent / ".claude.json"):
-        try:
-            value = json.loads(candidate.read_text(encoding="utf-8"))
-        except OSError, ValueError, UnicodeDecodeError:
-            continue
+
+def account_hash(path):
+    """Read only the profile's identifier. Unknown accounts are live-only."""
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            value = json.load(stream)
         account = value.get("oauthAccount") if isinstance(value, dict) else None
         uuid = account.get("accountUuid") if isinstance(account, dict) else None
-        if isinstance(uuid, str) and uuid:
+        if isinstance(uuid, str) and uuid.strip():
             return "claude_code:" + hash_identifier(uuid)
-    return LOCAL_ACCOUNT
+    except OSError, ValueError, RecursionError:
+        pass
+    return ""
 
 
 def samples_from_payload(payload, now=None):

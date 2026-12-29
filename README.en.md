@@ -2,7 +2,7 @@
 
 [한국어](README.md) · [English](README.en.md)
 
-[Roadmap (Korean)](ROADMAP.md) · [0.15.16 release notes](docs/release-notes/v0.15.16.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
+[Roadmap (Korean)](ROADMAP.md) · [0.15.17 release notes](docs/release-notes/v0.15.17.en.md) · [Release readiness (Korean)](RELEASE_READINESS.md)
 
 **A desktop pet that keeps you posted on your coding agents**
 
@@ -238,6 +238,18 @@ See [architecture (Korean)](docs/architecture.md), [bubble architecture and main
 and [Codex integration (Korean)](docs/codex-integration.md). Report security issues as described in [SECURITY.en.md](SECURITY.en.md).
 
 </details>
+
+## AI-assisted development
+
+Watched Kettle is an independently maintained open-source project. The following AI tools have supported its development.
+
+| Development tool | Main roles |
+|---|---|
+| OpenAI Codex (GPT) | Feature implementation, refactoring, testing, and code review |
+| Google Antigravity (Gemini) | Requirements analysis, architecture design, development coordination, and quality assurance |
+| Anthropic Claude Code | Development and code review for earlier versions |
+
+The maintainer sets the project's direction, makes final decisions, and takes responsibility for releases and maintenance.
 
 ## License
 

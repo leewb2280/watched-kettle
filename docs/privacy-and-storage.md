@@ -41,10 +41,11 @@
 | DB의 Claude Code 작업·한도 기록(스키마 v8) | 세션·턴·작업 폴더 해시, 시각, 결과, 모델 이름, 토큰 수; 한도는 Claude 계정 해시별 5시간·7일 사용률과 초기화 시각. 대화 제목·폴더 이름·프롬프트·경로는 저장하지 않고 제목·폴더 이름은 실행 중 메모리에만 둠 | 작업 기록 90일, 한도 표본 8일(같은 값은 10분에 한 번만 저장). 사용량 → 기록에서 Claude Code 기록만 지울 수 있으며 Claude Code의 대화 기록 파일은 건드리지 않음 |
 | DB의 Codex 프로젝트 분류(스키마 v9) | 계정·대화·프로젝트 해시, 명시적인 프로젝트 없음, 고정된 분류 근거, 마지막 확인 시각. 이름·제목·원본 ID·작업 경로는 저장하지 않음 | 참조하는 사용량 기록이 보존되는 동안 유지. 계정별 사용량 기록 삭제에 포함하고 참조가 사라지면 정기 정리. 로그아웃·계정 전환·재연결은 메모리만 초기화 |
 | DB의 Antigravity 작업·한도 기록(스키마 v10) | 세션·턴·프로젝트 해시, 시각, 결과, 모델 이름, 토큰 수; 한도는 모델 묶음(`gemini`·`argon`·`carbon`·`claude_gpt`·`claude`·`gpt`)별 5시간·7일 사용률과 초기화 시각. 대화 제목·폴더 이름·프롬프트·경로는 저장하지 않고 제목·폴더 이름은 실행 중 메모리에만 둠 | 작업 기록 90일, 한도 표본 8일(같은 값은 10분에 한 번만 저장). 사용량 → 기록에서 Antigravity 기록만 지울 수 있으며 Antigravity의 대화 기록·요약 DB 파일은 건드리지 않음 |
-| `runtime/claude-code-status-line.json` | Claude Code 한도 연결 전에 쓰던 사용자 status line 설정 | 한도 연결을 끄거나 앱 제거 도구가 원래 설정으로 되돌릴 때 삭제 |
+| Claude Code 설정 백업 | 변경 전 `hooks` 또는 `statusLine` 한 항목만 해당 Windows 사용자용 DPAPI로 암호화. 원래 없던 항목은 빈 객체로 표시 | 설정 폴더의 `settings.json.<항목>.dpapi.backup-<시각>`에 항목별 최근 5개 보관. 이전 버전의 전체 백업은 변경하지 않음 |
+| `runtime/claude-code-status-line.json` | Claude Code 한도 연결 전에 쓰던 사용자 status line 설정. 0.15.17부터 새로 보관하는 설정은 Windows 사용자용 DPAPI로 암호화. 기존 평문 파일도 읽을 수 있음 | 한도 연결을 끄거나 앱 제거 도구가 원래 설정으로 되돌릴 때 삭제 |
 | `runtime/antigravity-status-line.json` | Antigravity 한도 연결 전에 쓰던 사용자 `statusLine` 설정 | 한도 연결을 끄거나 앱 제거 도구가 원래 설정으로 되돌릴 때 삭제 |
 | `runtime/agent-quota-rules.json` | Release에서 받은 Antigravity 한도 분류 규칙(필드 이름·모델 묶음 이름·순서·표시 이름, 64KB 이하) | 다음 규칙을 받으면 교체. 없거나 손상되면 내장 규칙을 씀 |
-| Codex home의 hook/config, Claude Code `settings.json`의 hook·status line, Antigravity `config/hooks.json`과 `antigravity-cli/settings.json`의 `statusLine`, Windows 자동 시작 | 사용자가 설치·등록한 연결 설정 | 앱의 설치·제거 동작으로 관리 항목만 변경. 변경 전 같은 폴더에 `<파일명>.backup-<시각>` 백업(파일마다 최근 5개만 보관, 직접 만든 백업은 건드리지 않음) |
+| Codex home의 hook/config, Antigravity `config/hooks.json`과 `antigravity-cli/settings.json`의 `statusLine`, Windows 자동 시작 | 사용자가 설치·등록한 연결 설정 | 앱의 설치·제거 동작으로 관리 항목만 변경. 변경 전 같은 폴더에 `<파일명>.backup-<시각>` 백업(파일마다 최근 5개만 보관, 직접 만든 백업은 건드리지 않음) |
 | 레지스트리 `HKCU\Software\WatchedKettle`의 `Language` | 설치기에서 고른 언어(`ko`/`en`). 앱은 아직 읽지 않으며, 앱 다국어 지원 때 첫 실행 기본값으로 쓴다 | 설치기가 쓰고 제거할 때 항상 지운다 |
 
 보관량 정리는 저장 후와 앱 실행 중 정기 유지보수에서 수행한다. 조회는 만료된 새 기록을 표시하지 않지만 앱이 꺼진 동안 물리적 삭제가 실행되지는 않는다. 이전 기록은 새로운 정상 기록의 보관량 정리 대상에서 제외한다.
@@ -107,6 +108,10 @@
 ## 읽기 범위와 기능 제어
 
 JSONL 상태 관찰·사용량 비서는 로컬 Codex와 연결하며 설정창의 `연결·진단`·`사용량`에서 상태와 사용량 기능을 확인하고 끌 수 있다. Codex home은 `CODEX_HOME`이 지정되면 해당 위치, 없으면 `~/.codex`를 따른다. 기존 외부 hook 설정은 경로 변경만으로 자동 이전하지 않는다.
+
+Claude Code 한도는 상태 줄의 사용률과 초기화 시각으로 계산한다. 계정 구분에는 기본 `~/.claude.json` 또는 별도 `CLAUDE_CONFIG_DIR` 안의 `.claude.json` 하나를 파싱해 `oauthAccount.accountUuid`의 해시만 쓴다. 별도 폴더에서 계정을 찾지 못해도 상위 폴더는 확인하지 않는다. 계정이 불분명하면 한도 표본을 DB에 저장하거나 이전 기록과 합치지 않는다. 인증 파일 `.credentials.json`을 열거나 OAuth 토큰으로 서버에 한도를 요청하지 않는다.
+
+새 백업에는 최상위 `env`와 무관한 설정이 포함되지 않는다. hook이나 상태 줄 명령에 직접 넣은 값은 해당 항목에 포함될 수 있으므로 명령에 비밀값을 넣지 않는다. 기존 상태 줄 명령은 원래 입력으로 실행되므로 신뢰할 수 있는 명령만 등록한다. 연결 해제 시 앱이 기존 상태 줄을 복원한다. 수동 복구가 필요하면 같은 Windows 계정에서 DPAPI(CurrentUser, 추가 엔트로피는 UTF-8 `WatchedKettle.ClaudeBackup.v1`)로 해당 백업을 해독하고 JSON의 해당 키만 복원한다. 빈 객체라면 해당 키를 제거한다. 전체 설정 파일을 덮어쓰지 않는다.
 
 Claude Code 연동(13단계)은 hook 이벤트에서 상태 판단에 필요한 식별자와 종류만 받는다. Claude Code는 권한 거절·응답 중단 때 hook을 보내지 않으므로, 작업 중인 세션에 한해 대화 기록(`CLAUDE_CONFIG_DIR` 또는 `~/.claude`의 `projects/*/<세션 ID>.jsonl`)에 새로 추가된 줄의 종류(항목 type, 내용 항목 type, 메타·압축 표시)만 확인한다. 64KiB를 넘는 줄은 해석하지 않는다. 프롬프트·응답·도구 결과 원문은 메모리에 보관하지 않고 로그·DB·진단에 남기지 않으며, 턴이 끝나면 감시를 멈춘다.
 hook 이벤트는 세션의 실행 위치(`vscode-panel`·`vscode-terminal`·`terminal` 중 하나)도 함께 보내며 앱은 이를 실행 중 메모리에만 둔다. VS Code 터미널에서 실행 중인 대화의 `창 열기`를 누를 때만 그 세션의 대화 기록 앞부분(64KiB)에서 세션을 시작한 작업 폴더 경로를 읽어(앞부분에 없으면 끝부분 64KiB에서 가장 최근 폴더) VS Code에 넘기는 주소를 만들고, 경로는 보관하거나 로그에 남기지 않는다.

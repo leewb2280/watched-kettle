@@ -16,7 +16,6 @@ import base64
 import binascii
 from copy import deepcopy
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
 
@@ -26,6 +25,10 @@ from watched_kettle.integrations.claude_code_install import (
     bridge_invocation,
     shell_neutral_command,
 )
+from watched_kettle.integrations.claude_code_status_line import (
+    original_setting,
+    protect_original,
+)
 from watched_kettle.integrations.claude_code_transcript import claude_config_dir
 from watched_kettle.integrations.codex_install import (
     MANAGED_MARKER,
@@ -34,10 +37,7 @@ from watched_kettle.integrations.codex_install import (
     HookInstallError,
     StaleHookPlanError,
     _atomic_write_text,
-    _backup,
-    prune_backups,
     _fingerprint,
-    _read_utf8,
 )
 from watched_kettle.integrations.codex_spool import DEFAULT_USER_RUNTIME_ROOT
 
@@ -165,7 +165,16 @@ class ClaudeCodeStatusLineInstaller:
         sidecar = None
         warnings = []
         if current and not is_managed_status_line(current):
-            sidecar = json.dumps({"original": current}, ensure_ascii=False, indent=2)
+            if self.sidecar_path.exists() and not status.has_original:
+                return self._blocked(
+                    "install", status, t("claude_code.line_restore_failed")
+                )
+            try:
+                sidecar = protect_original(current)
+            except OSError, ValueError:
+                return self._blocked(
+                    "install", status, t("claude_code.line_protection_failed")
+                )
             changes = [t("message.0090")]
         else:
             changes = [t("message.0091")]
@@ -212,6 +221,8 @@ class ClaudeCodeStatusLineInstaller:
         original = self._original()
         warnings = [t("message.0084")]
         settings_text = None
+        if self.sidecar_path.exists() and original is None:
+            return self._blocked("remove", status, t("claude_code.line_restore_failed"))
         if is_managed_status_line(current):
             restored = deepcopy(payload)
             if original is not None:
@@ -237,15 +248,16 @@ class ClaudeCodeStatusLineInstaller:
         ):
             raise StaleHookPlanError(t("message.0070"))
         changed, backups = [], []
+        if plan.hooks_text is not None:
+            backup = self._hooks.backup_section("statusLine")
+            if backup is not None:
+                backups.append(backup)
         # The original line is saved before settings.json stops pointing at it.
         if plan.config_text:
             self.sidecar_path.parent.mkdir(parents=True, exist_ok=True)
             _atomic_write_text(self.sidecar_path, plan.config_text + "\n")
             changed.append(self.sidecar_path)
         if plan.hooks_text is not None:
-            backup = _backup(self.settings_path)
-            if backup is not None:
-                backups.append(backup)
             _atomic_write_text(self.settings_path, plan.hooks_text)
             changed.append(self.settings_path)
         if plan.config_text == "" and self.sidecar_path.exists():
@@ -260,18 +272,10 @@ class ClaudeCodeStatusLineInstaller:
         )
 
     def prune_backups(self):
-        prune_backups(self.settings_path)
+        self._hooks.prune_backups()
 
     def _original(self):
-        text, error = _read_utf8(self.sidecar_path)
-        if error or not text:
-            return None
-        try:
-            value = json.loads(text)
-        except json.JSONDecodeError:
-            return None
-        original = value.get("original") if isinstance(value, dict) else None
-        return original if isinstance(original, dict) else None
+        return original_setting(self.sidecar_path)
 
     def _status(self, state, detected, valid, message, has_original=False):
         return ClaudeCodeStatusLineStatus(

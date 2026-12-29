@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from watched_kettle.windows_protection import WindowsDataProtector
 from watched_kettle.integrations.claude_code_install import (
     BRIDGE_FLAG,
     MANAGED_HOOK_EVENTS,
@@ -102,9 +103,52 @@ class ClaudeCodeHookInstallerTests(unittest.TestCase):
         self.assertNotIn("matcher", settings["hooks"]["Stop"][1])
         self.assertEqual(len(result.backup_paths), 1)
         self.assertEqual(
-            json.loads(result.backup_paths[0].read_text(encoding="utf-8")),
-            USER_SETTINGS,
+            json.loads(
+                WindowsDataProtector().unprotect(
+                    result.backup_paths[0].read_bytes(),
+                    b"WatchedKettle.ClaudeBackup.v1",
+                )
+            ),
+            {"hooks": USER_SETTINGS["hooks"]},
         )
+
+    def test_section_backups_exclude_env_and_rotate_without_touching_legacy_files(self):
+        settings = {
+            **USER_SETTINGS,
+            "env": {"CLAUDE_CODE_OAUTH_TOKEN": "test-only"},
+            "statusLine": {"command": "mine"},
+        }
+        self.write_settings(settings)
+        legacy = self.settings_path.with_name(
+            "settings.json.backup-20261201-120000-000000"
+        )
+        legacy.write_bytes(b"old")
+        for _ in range(3):
+            self.install()
+            self.installer.apply(self.installer.preview_remove())
+        self.assertEqual(self.read_settings(), settings)
+        backups = list(
+            self.settings_path.parent.glob("settings.json.hooks.dpapi.backup-*")
+        )
+        self.assertEqual(len(backups), 5)
+        for backup in backups:
+            data = backup.read_bytes()
+            self.assertNotIn(b"my-own-guard", data)
+            restored = json.loads(
+                WindowsDataProtector().unprotect(data, b"WatchedKettle.ClaudeBackup.v1")
+            )
+            self.assertEqual(list(restored), ["hooks"])
+        self.assertEqual(legacy.read_bytes(), b"old")
+
+    def test_protection_failure_keeps_original_file_without_plaintext_fallback(self):
+        self.write_settings(USER_SETTINGS)
+        with (
+            patch.object(WindowsDataProtector, "protect", side_effect=ValueError),
+            self.assertRaises(HookInstallError),
+        ):
+            self.install()
+        self.assertEqual(self.read_settings(), USER_SETTINGS)
+        self.assertFalse(list(self.settings_path.parent.glob("*backup*")))
 
     def test_reinstall_is_idempotent(self):
         self.write_settings(USER_SETTINGS)

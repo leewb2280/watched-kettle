@@ -30,13 +30,13 @@
    설치할 때 이미 골랐다면 상태를 확인하면 됩니다. 변경 내용은 미리 보여 주며 `변경 적용`을 눌러야 반영됩니다.
 3. 이미 열려 있던 Claude Code 세션을 다시 시작하고 새 작업을 실행한 뒤 `연결 점검`에서 이벤트 수신을 확인합니다.
 4. `Claude Code 사용`을 켜면 같은 곳의 `한도 가져오기`도 함께 켜집니다. 한도만 끄려면 이 스위치를 끕니다.
-   지원되는 claude.ai Pro·Max 구독의 터미널 세션에서 첫 응답 이후에 갱신됩니다. VS Code 확장 패널만으로는 갱신되지 않습니다.
+   지원되는 claude.ai Pro·Max·Ultra 구독의 터미널 세션에서 첫 응답 이후에 갱신됩니다. VS Code 확장 패널만으로는 갱신되지 않습니다.
 
 전체 절차는 [첫 연결 확인](user-guide.md#첫-연결-확인)을 참고하세요. hook 연결과 사용량 수집은 `Claude Code 사용` 스위치 하나로 함께 켜고 끕니다([ADR 0006](decisions/0006-tool-activation-single-bundle.md)).
 
 | 기능 | 앱이 바꾸는 것 | 켜고 끌 때 |
 |---|---|---|
-| Claude Code 사용(기본 꺼짐, [ADR 0006](decisions/0006-tool-activation-single-bundle.md)) | 사용자 설정(`~/.claude/settings.json`, `CLAUDE_CONFIG_DIR`)의 `hooks`에 이 앱 hook 14개를 추가하고 작업 기록·한도 수집을 켠다 | 끄면 이 앱 hook과 이 앱 status line을 되돌리고 Claude Code 파일을 더 읽지 않으며 모든 화면에서 숨긴다. 다른 설정과 hook은 그대로 두고, 바꾸기 전 파일을 같은 폴더에 백업한다. 저장된 기록은 남는다 |
+| Claude Code 사용(기본 꺼짐, [ADR 0006](decisions/0006-tool-activation-single-bundle.md)) | 사용자 설정(`~/.claude/settings.json`, `CLAUDE_CONFIG_DIR`)의 `hooks`에 이 앱 hook 14개를 추가하고 작업 기록·한도 수집을 켠다 | 끄면 이 앱 hook과 이 앱 status line을 되돌리고 Claude Code 파일을 더 읽지 않으며 모든 화면에서 숨긴다. 다른 설정과 hook은 그대로 두고, 변경하는 항목만 같은 폴더에 암호화해 백업한다. 저장된 기록은 남는다 |
 | Claude Code 한도 가져오기(사용 중일 때만, `Claude Code 사용`을 켜면 함께 켜짐) | 사용자 설정의 `statusLine`을 이 앱 명령으로 바꾸고, 쓰던 status line은 앱 데이터에 보관 | 끄면 보관한 설정으로 되돌린다. 그 사이 사용자가 status line을 바꿨으면 덮어쓰지 않는다 |
 | 상태줄 항목(`세부 설정` 안) | 기본 상태줄에 보일 항목·줄·순서, 색 강조, 5시간 초기화 시각 | 쓰던 status line이 있으면 그 출력만 그대로 보여 주므로 적용되지 않는다 |
 
@@ -100,9 +100,9 @@ VS Code 확장의 터미널 모드(`claudeCode.useTerminal`)는 CLI로 실행되
 
 ### 한도
 
-- status line 입력의 `rate_limits`에서 5시간·7일 사용률과 초기화 시각만 받는다. claude.ai Pro·Max 구독에서, 세션의 첫 응답 이후에만 들어온다.
+- status line 입력의 `rate_limits`에서 5시간·7일 사용률과 초기화 시각만 받는다. claude.ai Pro·Max·Ultra 구독에서, 세션의 첫 응답 이후에만 들어온다.
 - 사용량 현황·홈·위젯·트레이에 표시하고, 같은 초기화 구간에서 70·90·100%를 처음 넘으면 알린다. 앱을 다시 켠 뒤 첫 값은 알리지 않는다.
-- 초기화 시각이 지난 값은 현재 값처럼 보이지 않게 뺀다. 한도 표본은 Claude Code 계정별로 8일 보관한다.
+- 초기화 시각이 지난 값은 현재 값처럼 보이지 않게 뺀다. 한도 표본은 Claude Code 계정별로 8일 보관한다. 계정을 확인할 수 없으면 실시간 한도만 표시하고 그동안의 표본은 DB에 저장하지 않는다. 계정을 바꾸면 해당 계정의 기록을 다시 불러온다.
 - 쓰던 status line이 없으면 앱이 두 줄짜리 기본 상태줄(연결·모델 / 컨텍스트·5시간·주간)을 보여 준다. 이 문구는 화면에만 출력하고 앱으로는 한도 숫자만 보낸다.
 - 쓰던 status line이 있으면 Claude Code처럼 Git Bash로, Git Bash가 없으면 Windows PowerShell로 그 명령을 실행해 출력을 그대로 보여 준다. 셸은 절대 경로로만 찾는다(`SHELL`·`CLAUDE_CODE_GIT_BASH_PATH`, `PATH`의 `git.exe` 옆, 기본 설치 위치). 작업 중인 프로젝트 폴더에 있는 같은 이름의 파일은 실행하지 않는다.
 
@@ -138,6 +138,7 @@ VS Code 확장의 터미널 모드(`claudeCode.useTerminal`)는 CLI로 실행되
 ## 하지 않는 것
 
 - Claude Code에 작업을 보내거나 권한 요청을 대신 승인·거절하지 않는다.
+- 로그인 토큰을 추출하거나 갱신하지 않는다. 한도는 [공식 상태 줄](https://code.claude.com/docs/en/statusline)의 `rate_limits`에서 받는다. 계정 구분과 백업 범위는 [개인정보와 저장소](privacy-and-storage.md)를 참고한다.
 - 문서화되지 않은 OAuth 사용량 API로 그래픽 패널의 한도를 읽지 않는다(사용자 로그인 토큰을 직접 써야 한다).
 - 비용(USD)과 git 브랜치는 표시하지 않는다.
 - VS Code 터미널의 특정 탭으로 바로 이동하지 않는다. VS Code가 바깥 링크로 터미널을 고르는 명령을 허용하지 않아, 전용 VS Code 확장 없이는 폴더 창까지만 가져온다(2026-10-04 결정).

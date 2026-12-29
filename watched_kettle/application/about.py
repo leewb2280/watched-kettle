@@ -10,7 +10,7 @@ from watched_kettle.localization import t
 
 # scripts.validate_project fails when this lags APPLICATION_VERSION, so a
 # version bump also rewrites what's new (docs/releasing.md).
-WHATS_NEW_VERSION = "0.15.16"
+WHATS_NEW_VERSION = "0.15.17"
 REPOSITORY_URL = f"https://github.com/{RELEASE_REPOSITORY}"
 # Bundled components named in THIRD_PARTY_NOTICES.md, as (name, license).
 THIRD_PARTY = (
@@ -30,11 +30,10 @@ THIRD_PARTY = (
 def whats_new():
     """This version's highlights, in the active language."""
     return [
-        t("whats_new.01516.codex_long_reasoning"),
-        t("whats_new.01516.antigravity_terminal_focus"),
-        t("whats_new.01516.antigravity_quota_failure"),
-        t("whats_new.01516.widget_small_text"),
-        t("whats_new.01516.codex_color"),
+        t("whats_new.01517.claude_profile"),
+        t("whats_new.01517.claude_live_limits"),
+        t("whats_new.01517.claude_backup"),
+        t("whats_new.01517.claude_line"),
     ]
 
 

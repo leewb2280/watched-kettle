@@ -24,6 +24,7 @@ from watched_kettle.integrations.claude_code_transcript import claude_config_dir
 from watched_kettle.storage.claude_code_repository import FileState
 from watched_kettle.usage.claude_code_limits import (
     QuotaSample,
+    account_file,
     account_hash,
     bucket,
     samples_from_payload,
@@ -184,6 +185,7 @@ class ClaudeCodeUsageService(QObject):
         self._job: tuple = ()
         self._named: set[str] = set()
         self._closed = False
+        self._account_file = account_file(config_dir)
         self._account = ""
         self._account_stamp = None
         self._latest: dict[str, QuotaSample] = {}
@@ -258,25 +260,21 @@ class ClaudeCodeUsageService(QObject):
 
     def _current_account(self):
         """Re-read the account only when Claude Code rewrote its account file."""
-        stamps = []
-        for candidate in (
-            self.config_dir / ".claude.json",
-            self.config_dir.parent / ".claude.json",
-        ):
-            try:
-                stamps.append(candidate.stat().st_mtime_ns)
-            except OSError:
-                stamps.append(None)
-        if stamps != self._account_stamp or not self._account:
-            self._account_stamp = stamps
-            self._account = account_hash(self.config_dir)
+        try:
+            stat = self._account_file.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        except OSError:
+            stamp = None
+        if stamp != self._account_stamp:
+            self._account_stamp = stamp
+            self._account = account_hash(self._account_file) if stamp else ""
         return self._account
 
     def _load_limits(self, account):
         self._latest = {}
         self._stored = {}
         self._history = []
-        if self.repository is not None:
+        if account and self.repository is not None:
             since = datetime.now(timezone.utc) - timedelta(days=8)
             try:
                 rows = self.repository.quota_samples(account, since)
@@ -322,7 +320,7 @@ class ClaudeCodeUsageService(QObject):
         cutoff = datetime.now(timezone.utc) - timedelta(days=2)
         self._history = [s for s in self._history if s.observed_at >= cutoff][-2000:]
         changed = [sample for sample in samples if self._worth_storing(sample)]
-        if self.repository is not None and changed:
+        if account and self.repository is not None and changed:
             try:
                 self.repository.append_quota_samples(account, changed)
                 self._stored.update({sample.window: sample for sample in changed})
@@ -393,7 +391,11 @@ class ClaudeCodeUsageService(QObject):
         changed = False
         try:
             if not self._queue and self._pass is None:
-                self._publish_limits()
+                account = self._current_account()
+                if account != self.snapshot.account_hash:
+                    self._load_limits(account)
+                else:
+                    self._publish_limits()
                 self._queue = self._changed_files()
                 if not self._queue:
                     self._refresh(ready=True)

@@ -1,5 +1,6 @@
 """Claude Code rate limits from the status line bridge (stage 13)."""
 
+import ast
 import io
 import json
 import os
@@ -28,6 +29,7 @@ from watched_kettle.storage.claude_code_repository import ClaudeCodeRepository
 from watched_kettle.storage.database import DatabaseManager
 from watched_kettle.usage.claude_code_limits import (
     QuotaSample,
+    account_file,
     account_hash,
     bucket,
     threshold_notices,
@@ -52,6 +54,63 @@ def status_input(five=23.5, seven=41.2, reset=RESET):
             "seven_day": {"used_percentage": seven, "resets_at": reset + 86400},
         },
     }
+
+
+class ClaudeCredentialBoundaryTests(unittest.TestCase):
+    def test_product_never_targets_claude_credentials_or_private_endpoints(self):
+        root = Path(__file__).resolve().parents[1]
+        forbidden = (
+            ".credentials.json",
+            "claude_code_oauth_token",
+            "claudeaioauth",
+            "anthropic_auth_token",
+            "api.anthropic.com",
+            "claude.ai/api",
+            "/api/oauth/usage",
+            "/v1/oauth/token",
+        )
+        files = list((root / "watched_kettle").rglob("*.py"))
+        for folder in ("src", "electron"):
+            files.extend(
+                path
+                for path in (root / "settings-ui" / folder).rglob("*")
+                if path.suffix in {".ts", ".tsx", ".cjs", ".js"}
+            )
+        for path in files:
+            source = path.read_text(encoding="utf-8").casefold()
+            for marker in forbidden:
+                self.assertNotIn(marker, source, f"{path.name}: {marker}")
+
+    def test_claude_modules_do_not_read_token_fields_or_use_http_clients(self):
+        root = Path(__file__).resolve().parents[1] / "watched_kettle"
+        for path in (*root.rglob("claude*.py"), root / "hook_bridge_entrypoint.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    self.assertNotIn(
+                        node.value.casefold().replace("_", ""),
+                        {"accesstoken", "refreshtoken", "idtoken", "sessiontoken"},
+                    )
+                if isinstance(node, ast.Import):
+                    imports = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    imports = [node.module or ""]
+                else:
+                    continue
+                for name in imports:
+                    self.assertNotIn(
+                        name.split(".")[0],
+                        {
+                            "requests",
+                            "http",
+                            "httpx",
+                            "aiohttp",
+                            "urllib3",
+                            "anthropic",
+                        },
+                        path.name,
+                    )
+                    self.assertNotEqual(name, "urllib.request", path.name)
 
 
 class StatusLineBridgeTests(unittest.TestCase):
@@ -156,7 +215,10 @@ class StatusLineBridgeTests(unittest.TestCase):
             self.assertIn("5시간", stdout.getvalue().decode("utf-8"))
 
     def test_only_limit_numbers_cross_the_pipe(self):
-        event = normalize_status_line(status_input())
+        payload = status_input()
+        payload["accessToken"] = "secret"
+        payload["rate_limits"]["five_hour"]["refreshToken"] = "secret"
+        event = normalize_status_line(payload)
 
         self.assertEqual(event["event"], "rate_limits")
         self.assertEqual(event["five_hour_percent"], 23.5)
@@ -392,11 +454,36 @@ class LimitPolicyTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            value = account_hash(folder)
+            with (
+                patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": ""}),
+                patch.object(Path, "home", return_value=Path(directory)),
+            ):
+                value = account_hash(account_file())
+            self.assertEqual(account_hash(account_file(folder)), "")
 
         self.assertTrue(value.startswith("claude_code:"))
         self.assertNotIn("uuid-1", value)
-        self.assertEqual(account_hash(Path("missing")), "claude_code:local")
+        self.assertEqual(account_hash(Path("missing")), "")
+
+    def test_explicit_profile_never_falls_back_to_parent(self):
+        with TemporaryDirectory() as directory:
+            parent = Path(directory)
+            (parent / ".claude.json").write_text(
+                json.dumps({"oauthAccount": {"accountUuid": "other"}})
+            )
+            profile = parent / "work"
+            profile.mkdir()
+            with patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": str(profile)}):
+                path = account_file()
+                self.assertEqual(path, profile / ".claude.json")
+                self.assertEqual(account_hash(path), "")
+                for contents in (
+                    "{broken",
+                    "{}",
+                    '{"oauthAccount":{"accountUuid":" "}}',
+                ):
+                    path.write_text(contents)
+                    self.assertEqual(account_hash(path), "")
 
 
 class LimitServiceTests(unittest.TestCase):
@@ -410,6 +497,19 @@ class LimitServiceTests(unittest.TestCase):
         self.database = DatabaseManager(root / "usage.sqlite3")
         self.assertTrue(self.database.start().available)
         self.notices = []
+        self.profile = root / "claude"
+        self.profile.mkdir()
+        self.account = account_file(self.profile)
+        self.account.write_text(
+            json.dumps(
+                {
+                    "oauthAccount": {
+                        "accountUuid": "private-account-uuid",
+                        "emailAddress": "private@example.invalid",
+                    }
+                }
+            )
+        )
 
     def tearDown(self):
         self.database.close()
@@ -426,6 +526,59 @@ class LimitServiceTests(unittest.TestCase):
 
     def observe(self, service, five, seven=10.0):
         service.observe_agent_payload(normalize_status_line(status_input(five, seven)))
+
+    def test_unknown_account_has_live_limits_without_sharing_history(self):
+        self.account.unlink()
+        service = self.service()
+        self.addCleanup(service.close)
+        with patch.object(service.repository, "append_quota_samples") as save:
+            self.observe(service, 52)
+            self.assertEqual(service.snapshot.buckets[0].primary.used_percent, 52)
+            save.assert_not_called()
+        service.close()
+        restarted = self.service()
+        self.addCleanup(restarted.close)
+        self.assertFalse(restarted.snapshot.buckets)
+
+    def test_switch_logout_and_return_reload_only_the_active_limits(self):
+        service = self.service()
+        self.addCleanup(service.close)
+        self.observe(service, 42)
+        first = service.snapshot.account_hash
+        self.assertTrue(first)
+        self.account.write_text(json.dumps({"oauthAccount": {"accountUuid": "second"}}))
+        service.tick()
+        self.assertFalse(service.snapshot.buckets)
+        self.assertNotEqual(first, service.snapshot.account_hash)
+        self.observe(service, 93)
+        self.assertEqual(self.notices, [])
+        self.account.unlink()
+        service.tick()
+        self.assertFalse(service.snapshot.buckets)
+        self.observe(service, 12)
+        self.account.write_text(
+            json.dumps({"oauthAccount": {"accountUuid": "private-account-uuid"}})
+        )
+        service.tick()
+        self.assertEqual(first, service.snapshot.account_hash)
+        self.assertEqual(service.snapshot.buckets[0].primary.used_percent, 42)
+
+    def test_extra_fields_do_not_reach_database_snapshot_or_log(self):
+        service = self.service()
+        self.addCleanup(service.close)
+        event = normalize_status_line(status_input())
+        event["accessToken"] = "test-secret"
+        with patch("watched_kettle.usage.claude_code_service.log_event") as log:
+            service.observe_agent_payload(event)
+        stored = "\n".join(service.repository.connection.iterdump())
+        for marker in (
+            "test-secret",
+            "private@example.invalid",
+            "private-account-uuid",
+        ):
+            self.assertNotIn(
+                marker, stored + repr(service.snapshot) + repr(log.call_args_list)
+            )
 
     def test_unchanged_values_are_not_stored_on_every_response(self):
         service = self.service()

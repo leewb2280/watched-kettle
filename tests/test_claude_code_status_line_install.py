@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from watched_kettle import hook_bridge_entrypoint
+from watched_kettle.windows_protection import WindowsDataProtector
 from watched_kettle.integrations import claude_code_status_line
 from watched_kettle.integrations.claude_code_status_line import (
     DEFAULT_STATUS_LINE_LAYOUT,
@@ -81,14 +82,61 @@ class StatusLineInstallTests(unittest.TestCase):
         installed = self.read()["statusLine"]
         self.assertEqual(installed["command"], COMMAND)
         self.assertEqual(installed["padding"], 2)
-        self.assertEqual(
-            json.loads(self.sidecar.read_text(encoding="utf-8"))["original"], MINE
-        )
+        self.assertEqual(claude_code_status_line.original_setting(self.sidecar), MINE)
         self.assertTrue(self.installer.inspect().has_original)
 
         self.apply("remove")
         self.assertEqual(self.read(), {"statusLine": MINE, "theme": "dark"})
         self.assertFalse(self.sidecar.exists())
+
+    def test_encrypted_backup_and_bridge_keep_only_the_original_line(self):
+        settings = {
+            "statusLine": MINE,
+            "hooks": {},
+            "env": {"CLAUDE_CODE_OAUTH_TOKEN": "test-only"},
+        }
+        self.write(settings)
+        result = self.apply("install")
+        data = result.backup_paths[0].read_bytes()
+        self.assertEqual(
+            json.loads(
+                WindowsDataProtector().unprotect(data, b"WatchedKettle.ClaudeBackup.v1")
+            ),
+            {"statusLine": MINE},
+        )
+        for copy in (data, self.sidecar.read_bytes()):
+            self.assertNotIn(b"my-line.sh", copy)
+            self.assertNotIn(b"test-only", copy)
+        self.assertEqual(
+            claude_code_status_line.read_original(self.sidecar), MINE["command"]
+        )
+        self.apply("remove")
+        self.assertEqual(self.read(), settings)
+
+    def test_failed_encryption_never_replaces_the_user_line(self):
+        self.write({"statusLine": MINE})
+        with patch.object(WindowsDataProtector, "protect", side_effect=ValueError):
+            self.assertFalse(self.installer.preview_install().can_apply)
+        self.assertFalse(self.sidecar.exists())
+        self.assertEqual(self.read(), {"statusLine": MINE})
+
+    def test_legacy_original_still_restores(self):
+        self.write({"statusLine": MINE})
+        self.apply("install")
+        self.sidecar.write_text(json.dumps({"original": MINE}))
+        self.apply("remove")
+        self.assertEqual(self.read(), {"statusLine": MINE})
+
+    def test_unreadable_original_is_not_deleted_or_overwritten_on_remove(self):
+        self.write({"statusLine": MINE})
+        self.apply("install")
+        self.sidecar.write_text('{"dpapi":"broken"}')
+        self.assertIsNone(claude_code_status_line.read_original(self.sidecar))
+        self.assertFalse(self.installer.preview_remove().can_apply)
+        self.assertTrue(self.sidecar.exists())
+        self.assertEqual(self.read()["statusLine"]["command"], COMMAND)
+        self.write({"statusLine": MINE})
+        self.assertFalse(self.installer.preview_install().can_apply)
 
     def test_old_bridge_path_is_repaired_without_losing_the_original(self):
         self.write({"statusLine": MINE})
@@ -101,9 +149,7 @@ class StatusLineInstallTests(unittest.TestCase):
         self.apply("repair")
 
         self.assertEqual(self.read()["statusLine"]["command"], COMMAND)
-        self.assertEqual(
-            json.loads(self.sidecar.read_text(encoding="utf-8"))["original"], MINE
-        )
+        self.assertEqual(claude_code_status_line.original_setting(self.sidecar), MINE)
 
     def test_a_line_changed_after_install_is_not_overwritten(self):
         self.write({"statusLine": MINE})
